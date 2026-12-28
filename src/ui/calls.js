@@ -266,7 +266,7 @@ export class Calls {
     if (l.indexOf('net:') === 0) return true;
     if (/^(lan|p2p):/.test(l)) return false;
     var c = this.call;
-    return !!(c && c.video && (!c.sinRed || videoBtOn()) && c.nx === _nid(nexoId)); // video_bt.js encendido: siempre (y _camSlideMs no manda ninguna): el codificador del Wi-Fi no trabaja para nada · // F-38: empezada sin Wi-Fi ni internet, solo la voz hasta que vuelva el enlace (dueño 27-12)
+    return !!(c && c.video && !c.sinRed && c.nx === _nid(nexoId)); // F-38: empezada sin Wi-Fi ni internet, solo la voz hasta que vuelva el enlace (dueño 27-12)
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
   _camSlideMs(link, nx) {
@@ -333,7 +333,7 @@ export class Calls {
     if (startLink && startLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
     var id = 'cl' + Date.now().toString(36) + _hex(4), key = _hex(32);
     self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video, sinRed: abrir };
-    if (abrir && self._btVideoOk(nx) && !self.videoAbriendo(nx)) self.call.sinRed = false; else if (abrir) self._abreVideo(nx).catch(function(e) { if (self.call && self.call.id === id) _emit('nexo:callAviso', { texto: e.message }); });
+    if (abrir && self._btVideoOk(nx) && !self.videoAbriendo(nx)) self.call.sinRed = false; else if (abrir) self._abreVideo(nx).catch(function(e) { var c1 = self.call; if (c1 && c1.id === id && !self._btVideoOk(nx, c1.state === 'active' ? c1 : null)) _emit('nexo:callAviso', { texto: e.message }); });
     else if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
     _emit(self._ev, self.state());
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
@@ -411,6 +411,7 @@ export class Calls {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || c.video || !c.media || typeof c.media.enableVideo !== 'function') return Promise.resolve(false);
     if (!self.canVideo(c.nx) && !self._btVideoOk(c.nx, c)) return self._abreVideo(c.nx).then(function() { if (self.call !== c) return false; c.sinRed = true; return self.toVideo(); });
+    if (videoBtOn() && self.videoAbriendo(c.nx)) self._abreVideo(c.nx).catch(function() {}); // la imagen sale ya por Bluetooth; la grande, en cuanto se unan por Wi-Fi
     c.video = true; c.cameraOff = false;
     if (self.lane === 1) _pipActive(true);
     console.log('[CALL] Pasa a videollamada (' + c.nx + ')');
@@ -544,7 +545,7 @@ export class Calls {
         // Compartir pantalla parte 3: por Bluetooth (sin vídeo) la pantalla va en diapositivas ('s')
         onSlidePacket: function(bytes) { if (self.call === c) self._sendPacket(bytes, 's'); },
         wantSlides: function() { return self.call === c && self._slidesLink(c); },
-        wantCamSlides: function() { return self.call === c && self._camSlidesLinkOk(self._link(c.nx), c.nx); },
+        wantCamSlides: function() { var l = self._link(c.nx); return self.call === c && (self._camSlidesLinkOk(l, c.nx) || (videoBtOn() && !!l && !/^(lan|net|p2p):/.test(l))); }, // con video_bt.js, por Bluetooth el codificador del Wi-Fi no trabaja (ni sale foto: _camSlideMs)
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
         // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
         chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
