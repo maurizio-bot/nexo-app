@@ -105,7 +105,7 @@ internal fun NexoBlePlugin.netBgAfterCall() {
 internal fun NexoBlePlugin.callForeground(on: Boolean): String {
     BleService.inCall = on
     val svc = BleService.live ?: return if (on) "sin servicio" else ""
-    return try { svc.foreground() } catch (e: Exception) { Log.w(TAG, "Servicio en llamada: ${e.message}"); "error (${e.javaClass.simpleName})" }
+    return try { svc.foreground().also { if (!on) svc.quitaAvisoLlamada() } } catch (e: Exception) { Log.w(TAG, "Servicio en llamada: ${e.message}"); "error (${e.javaClass.simpleName})" }
 }
 
 // 13-11 (dueño): COMPARTIR PANTALLA en la videollamada. Pide el permiso de Android (aviso del sistema, cada vez) y, si

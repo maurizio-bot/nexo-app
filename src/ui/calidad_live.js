@@ -110,6 +110,12 @@ CalidadLive.prototype.buenoTras = function(nx, carril, t) {
   var e = this.peer && this.peer.get(nx), s = e && e.r[carril];
   return this.rangoDe(nx, carril) === 'b' && !!s && s.r === 'b' && s.at > (t || 0) && Date.now() - s.at < CQ_VIGENTE_MS;
 };
+// F-261 (dueño 28-12, llamada de Katy: 8 min por Bluetooth con el Wi-Fi local «intermedio» en los dos): ¿vale para pasar la llamada a él? Lo mido
+// (contesta) y no va mal, ni él me dijo que vaya mal. Sin pedirle un «bueno»: solo avisa cuando cambia, y con el Wi-Fi de siempre no cambia.
+CalidadLive.prototype.sirve = function(nx, carril) {
+  nx = _nid(nx); var r = this.rangoDe(nx, carril);
+  return (r === 'b' || r === 'i') && this.pistaDe(nx, carril) !== 'm';
+};
 CalidadLive.prototype._actuar = function(nx, carril, de, now) {
   if (!CAMBIA[carril]) return;
   var r = this.rangoDe(nx, carril);

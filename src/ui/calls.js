@@ -716,9 +716,9 @@ export class Calls {
     if (!c || c.state !== 'active' || !c.cryptoKey) return;
     // Ronda 2768: la voz del otro llega por Bluetooth → la mía también (su Wi-Fi pudo caerse sin cierre limpio). E4: salvo que el Wi-Fi
     // VOLVIÓ: bueno en mi medida Y él me dijo «bueno» DESPUÉS de que la llamada lo dejara (si no, los dos se seguían por Bluetooth para
-    // siempre); si aun así su voz no llega, a los 3 s vuelve a Bluetooth (lastRx)
+    // siempre) o, si la llamada empezó por Bluetooth y aún no pasó por el Wi-Fi, que le sirva a los dos (F-261); si aun así su voz no llega, a los 3 s vuelve a Bluetooth (lastRx)
     var now = Date.now(), rxBle = !!(c.rxBleAt && now - c.rxBleAt < 2000), cal = self.ble && self.ble.calidad;
-    try { if (rxBle && c.lanFueraAt && cal && typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt)) rxBle = false; } catch (eB) {}
+    try { if (rxBle && cal && (c.lanFueraAt ? typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt) : typeof cal.sirve === 'function' && cal.sirve(c.nx, 'lan'))) rxBle = false; } catch (eB) {}
     if (rxBle && self._porAware(c.nx) && self.ble.caminos.enlace.nuevoDesde(c.lanFueraAt)) rxBle = false; // F-38: enlace recién abierto en la llamada: los dos pasan a él (si no, se seguían por Bluetooth)
     var link = self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle);
     if (!link) {

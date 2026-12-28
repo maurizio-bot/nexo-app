@@ -96,7 +96,7 @@ export function crearVideoBt(o) {
       var u = kb * USO, antes = apagado, ult = NIVELES.length - 1;
       if (apagado) {
         if (u >= NIVELES[ult].kbps && n < NMAX) sitioDe = sitioDe || now; else sitioDe = 0;
-        if (sitioDe && now - sitioDe >= (n === NMIN ? VUELVE_MS : espera)) { apagado = false; volvioAt = now; kb = NIVELES[ult].kbps / USO; cupo = CUPO_INI; prueba = true; nivel = ult; pideK = true; sitioDe = noCabeDe = cabeDe = 0; salidas = []; t0 = now + ARRANCA_MS; }
+        if (sitioDe && now - sitioDe >= espera) { apagado = false; volvioAt = now; kb = NIVELES[ult].kbps / USO; cupo = CUPO_INI; prueba = true; nivel = ult; pideK = true; sitioDe = noCabeDe = cabeDe = 0; salidas = []; t0 = now + ARRANCA_MS; }
       } else {
         if (u < NIVELES[nivel].kbps * 0.85) noCabeDe = noCabeDe || now; else noCabeDe = 0;
         if (nivel > 0 && u >= NIVELES[nivel - 1].kbps * 1.1) cabeDe = cabeDe || now; else cabeDe = 0;

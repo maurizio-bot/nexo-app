@@ -35,6 +35,9 @@ class BleService : Service() {
         internal const val CHANNEL_ID = "nexo_ble_quiet" // 3225: Ajustes abre directo esta categoría («Ocultar aviso fijo»)
         private const val OLD_CHANNEL_ID = "nexo_ble_foreground"
         private const val NOTIFICATION_ID = 1001
+        // F-262 (dueño 28-12, Samsung): colgada la llamada, la pantalla bloqueada seguía con ella y su tiempo corriendo. Era el aviso del servicio
+        // cambiado por dentro, y el teléfono se quedaba con lo primero que vio. Con número propio, Android QUITA el de la llamada al volver al normal
+        private const val CALL_NOTIFICATION_ID = 1004
         private const val MANUFACTURER_ID = 0xFFFF
         private const val NEXO_MAGIC_HIGH: Byte = 0x4E
         private const val NEXO_MAGIC_LOW: Byte = 0x58
@@ -142,14 +145,25 @@ class BleService : Service() {
         (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
          checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
 
+    private fun aviso() = if (builtCall) CALL_NOTIFICATION_ID else NOTIFICATION_ID // F-262
+
+    /** F-262: colgada la llamada, que no quede su aviso: se mira ya y otra vez en 2 s (Android los pone y los quita en otro hilo). */
+    fun quitaAvisoLlamada() {
+        val mira = Runnable {
+            if (inCall) return@Runnable // empezó otra
+            try { getSystemService(NotificationManager::class.java)?.cancel(CALL_NOTIFICATION_ID) } catch (e: Throwable) { Log.w(TAG, "Quitar el aviso de llamada: ${e.message}") }
+        }
+        handler.post(mira); handler.postDelayed(mira, 2000)
+    }
+
     private fun startFg(n: android.app.Notification, type: Int): Boolean {
         // Concierto: si el tipo «ubicación» no se deja (manifiesto de tienda, segundo plano), sigue como siempre sin él
         if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0 && Build.VERSION.SDK_INT >= 29) {
-            try { startForeground(NOTIFICATION_ID, n, type); fgFail = null; return true }
+            try { startForeground(aviso(), n, type); fgFail = null; return true }
             catch (e: Throwable) { Log.w(TAG, "startForeground con ubicación falló: ${e.javaClass.simpleName}; sin ella"); return startFg(n, type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.inv()) }
         }
         try {
-            if (type != 0 && Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, type) else startForeground(NOTIFICATION_ID, n)
+            if (type != 0 && Build.VERSION.SDK_INT >= 29) startForeground(aviso(), n, type) else startForeground(aviso(), n)
             fgFail = null
             return true
         } catch (e: Throwable) {
@@ -158,7 +172,7 @@ class BleService : Service() {
             // (la llamada no puede quedarse sin micrófono por un aviso)
             if (builtCall && !callStyleOff) { callStyleOff = true; Log.w(TAG, "Aviso de llamada rechazado: se usa el normal"); return startFg(buildNotification(), type) }
             var last = e
-            if (type != 0) { try { startForeground(NOTIFICATION_ID, n); fgFail = null; return true } catch (e2: Throwable) { Log.e(TAG, "startForeground sin tipo también falló: ${e2.message}"); last = e2 } }
+            if (type != 0) { try { startForeground(aviso(), n); fgFail = null; return true } catch (e2: Throwable) { Log.e(TAG, "startForeground sin tipo también falló: ${e2.message}"); last = e2 } }
             fgFail = "${last.javaClass.simpleName}: ${last.message}"
             try { stopSelf() } catch (e3: Throwable) {}
             return false
