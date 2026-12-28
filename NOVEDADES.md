@@ -14,19 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si escribes a alguien sin que haya camino, tu texto cerrado se deja a hasta 4 personas con Nexbeat que se crucen contigo. Si en 30 minutos una se encuentra con esa persona, se lo entrega. Nadie de los que lo llevan puede leerlo.
+- Sin camino hacia alguien, tu texto cerrado se deja a hasta 4 personas con Nexbeat que se crucen contigo; si una lo encuentra en 30 minutos, se lo entrega. No pueden leerlo.
+- Al colgar, el aviso de la llamada se quita de la pantalla bloqueada.
+- Una llamada que empieza por Bluetooth pasa al Wi-Fi si los dos lo tienen.
+- Por Bluetooth, la imagen ya no se enciende y se apaga a cada rato.
 </es-419>
 <it-IT>
-- Se scrivi a qualcuno e non c’è collegamento, il testo chiuso viene lasciato a un massimo di 4 persone con Nexbeat che incroci. Se entro 30 minuti una di loro incontra il destinatario, glielo consegna. Chi lo porta non può leggerlo.
+- Senza collegamento, il testo chiuso viene lasciato a un massimo di 4 persone con Nexbeat che incroci; se una trova il destinatario entro 30 minuti, glielo consegna. Non possono leggerlo.
+- A fine chiamata l’avviso sparisce dalla schermata di blocco.
+- Una chiamata iniziata via Bluetooth passa al Wi-Fi se lo avete entrambi.
+- Via Bluetooth l’immagine non si accende e spegne di continuo.
 </it-IT>
 <en-US>
-- If you write to someone and there is no way to reach them, your sealed text is left with up to 4 people with Nexbeat who cross your path. If one of them meets that person within 30 minutes, it is delivered. Nobody carrying it can read it.
+- With no way to reach someone, your sealed text is left with up to 4 people with Nexbeat you cross paths with; if one meets them within 30 minutes, it is delivered. They can’t read it.
+- After hanging up, the call notice leaves the lock screen.
+- A call that starts over Bluetooth moves to Wi-Fi if you both have it.
+- Over Bluetooth, the picture no longer keeps turning on and off.
 </en-US>
 <pt-BR>
-- Se você escreve para alguém e não há caminho, seu texto fechado fica com até 4 pessoas com Nexbeat que cruzarem com você. Se em 30 minutos uma delas encontrar essa pessoa, ele é entregue. Quem o leva não pode ler.
+- Sem caminho até alguém, seu texto fechado fica com até 4 pessoas com Nexbeat que cruzarem com você; se uma encontrar o destinatário em 30 minutos, entrega. Elas não podem ler.
+- Ao desligar, o aviso da chamada sai da tela bloqueada.
+- Uma chamada que começa por Bluetooth passa para o Wi-Fi se os dois tiverem.
+- Por Bluetooth, a imagem não fica mais ligando e desligando.
 </pt-BR>
 <fr-FR>
-- Si vous écrivez à quelqu’un sans chemin possible, votre texte scellé est confié à 4 personnes au plus avec Nexbeat croisées en route. Si l’une rencontre le destinataire dans les 30 minutes, il est remis. Ceux qui le portent ne peuvent pas le lire.
+- Sans chemin vers quelqu’un, votre texte scellé est confié à 4 personnes au plus avec Nexbeat ; si l’une croise le destinataire dans les 30 minutes, il est remis. Elles ne peuvent pas le lire.
+- Après l’appel, son avis quitte l’écran verrouillé.
+- Un appel commencé en Bluetooth passe au Wi-Fi si vous l’avez tous les deux.
+- En Bluetooth, l’image ne s’allume et ne s’éteint plus sans cesse.
 </fr-FR>
 <!-- /APK -->
 

@@ -263,7 +263,9 @@ export const COPIAS = {
     if (self._cpCalla()) return;
     self.copiasCarga().then(function() { return self._cpPrepara(); }).then(function() {
       self._cpCaduca();
-      e.l.forEach(function(c) { if (!c.nx) ajenas++; else if (c.n >= 2 && !self.nextHop(c.nx)) mias++; });
+      // F-210: con una llamada viva, por el camino que sea, buscar para lo viejo y para otros espera a colgar; lo escrito en la llamada, no
+      var b = self.ble, espera = function(nx, ajeno) { return typeof b._frenoPara === 'function' && b._frenoPara(nx, ajeno); };
+      e.l.forEach(function(c) { if (!c.nx) { if (!espera('', true)) ajenas++; } else if (c.n >= 2 && !self.nextHop(c.nx) && !espera(c.nx, false)) mias++; });
       if (!mias && !ajenas) return;
       self.copiasMira();
       if (!mias && !self.canRelay()) return;
