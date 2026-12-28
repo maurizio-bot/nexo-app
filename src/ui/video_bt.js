@@ -162,14 +162,14 @@ export function juntaVideoBt(pinta, falta) {
 // del camino. Los colores son los del símbolo del camino en el chat (nexo_theme.css).
 export var AROS = { azul: '0,80,255', amarillo: '255,200,97', rojo: '239,68,68' };
 export function mideAro() {
-  var ll = [], chicaAt = 0, justaAt = 0, col = '', candidato = '', desde = 0, t0 = 0;
+  var ll = [], chicaAt = 0, justaAt = 0, col = '', candidato = '', desde = 0, t0 = 0, vuelve = false;
   return {
-    llega: function(now, l, justa) { if (!t0 || (ll.length && now - ll[ll.length - 1] > 3000)) { t0 = now; ll = []; col = ''; } ll.push(now); if (ll.length > 60) ll.shift(); if (l && l <= NIVELES[NIVELES.length - 1].lado) chicaAt = now; if (justa) justaAt = now; }, // las dos medidas de arriba son lo bueno del Bluetooth; en lo más chico, amarillo
+    llega: function(now, l, justa) { if (!t0 || now - ll[ll.length - 1] > 3000) { vuelve = !!t0; t0 = now; ll = []; candidato = ''; col = vuelve ? 'rojo' : ''; } ll.push(now); if (ll.length > 60) ll.shift(); if (l && l <= NIVELES[NIVELES.length - 1].lado) chicaAt = now; if (justa) justaAt = now; }, // las dos medidas de arriba son lo bueno del Bluetooth; en lo más chico, amarillo
     color: function(now) {
       if (!ll.length) return '';
       var u = ll.filter(function(t) { return now - t <= 2000; }).length / 2, calla = now - ll[ll.length - 1], arranca = now - t0 < 2500;
       var c = (justaAt && now - justaAt < 1500) || calla > 900 || (!arranca && u < MIN_FPS) ? 'rojo' : now - chicaAt > 1500 && (arranca || u >= 8) ? 'azul' : 'amarillo';
-      if (arranca && c === 'rojo') c = 'amarillo';
+      if (arranca && c === 'rojo' && !vuelve) c = 'amarillo'; // tras un corte se vuelve en rojo hasta que la imagen se sostiene: una suelta que quedaba en la cola no es «muy buena»
       if (!col || c === col) { col = c; candidato = ''; return col; }
       if (c !== candidato) { candidato = c; desde = now; }
       if (now - desde >= (c === 'rojo' ? 300 : 1500)) { col = c; candidato = ''; } // a peor se dice ya; a mejor, cuando se sostiene
