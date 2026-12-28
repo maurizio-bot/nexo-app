@@ -29,7 +29,7 @@ import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, ROUTE_NET_TTL_MS, QUEUE_MAX_AGE
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
 import { FRENO, URGE_MS } from './ble_relay_freno.js'; import { BATERIA } from './ble_relay_bateria.js'; import { ESPERA } from './ble_relay_espera.js'; // F-210
-import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
+import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; import { COPIAS } from './ble_relay_copias.js'; // F-120, F-150, F-159
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, dadoA, confirmaTarde, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
@@ -117,7 +117,7 @@ export class BleRelay {
   // Llamar cuando un enlace queda listo o cae
   onLinkChange() {
     var self = this, prev = self.neighbors;
-    passCortes(self); self._pasoLimpia(); self._pasoLuego(); // F-164 · F-120
+    passCortes(self); self._pasoLimpia(); self._pasoLuego(); self.copiasMira(); // F-164 · F-120 · F-159
     self.neighbors = self._computeNeighbors();
     var changed = prev.size !== self.neighbors.size, otro = false; // otro: el mismo vecino por otro camino
     // Un enlace de paso que cae deja de contar (si no, no se volvía a conectar)
@@ -290,7 +290,7 @@ export class BleRelay {
     self.direct.forEach(function(e, x) { if (now - e.ts > (e.ttl || ROUTE_TTL_MS) || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
     self.seen.forEach(function(ts, id) { if (now - ts > SEEN_TTL_MS) self.seen.delete(id); });
     if (self.neighbors.size) self._advertise();
-    self._flushQueue();
+    self._flushQueue(); self.copiasRepasa(); // F-159
   }
 
   _onReachChanged(dests) {
@@ -320,6 +320,7 @@ export class BleRelay {
     var self = this, me = self.me();
     if (!p || typeof p !== 'object') return false;
     if (p.type === 'rt') { self._handleRouteAd(p, deviceId); return true; }
+    if (p.type === 'rp' && p.cp) { self.copiasLlega(p, deviceId); return true; } // F-159
     if (p.type === 'rk') {
       // T-J1: la custodia ('rk', «lo guardo yo») solo vale del teléfono al que se le dio ese salto; antes cualquiera cerca podía
       // decir «lo tengo» por un msgId visto en el aire y el emisor dejaba de reintentarlo por el puente bueno
@@ -570,7 +571,7 @@ export class BleRelay {
     var had = this.nearby.has(nx);
     setTope(this.nearby, nx, { deviceId: deviceId, ts: Date.now(), rssi: typeof rssi === 'number' ? rssi : -100 }, NEARBY_MAX, esContacto, this); // S13 P-11: tope global
     // ¿Alguien esperaba camino hacia este teléfono?
-    if (!had) this._connectNearbyIfWanted(nx);
+    if (!had) { this._connectNearbyIfWanted(nx); this.copiasVe(deviceId, '', nx); }
   }
 
   // Ronda 2755: NEXO con código rotativo que no es de un contacto. Si es el de un destino buscado ('dk'), es él.
@@ -580,7 +581,7 @@ export class BleRelay {
     if (anonAlreadyKnown(this, m, deviceId, rssi)) return; // 3303: ya dijo quién es: sin volver a sondearlo
     anonPut(this, m, { deviceId: deviceId, tok: tok, ts: now, rssi: typeof rssi === 'number' ? rssi : -100 }, now); // EDC: con tope
     var w = this.wantTok.get(tok);
-    if (w && now - w.ts < DISCOVER_WAIT_MS * 2) this.noteSeen(w.nx, deviceId, rssi);
+    if (w && now - w.ts < DISCOVER_WAIT_MS * 2) this.noteSeen(w.nx, deviceId, rssi); else this.copiasVe(deviceId, tok, '');
   }
 
   // Al conectar (kx) se sabe quién era un anónimo
@@ -971,5 +972,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
-Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW, BATERIA, FRENO, ESPERA);
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW, COPIAS, BATERIA, FRENO, ESPERA);
 export function createRelay(ble) { return new BleRelay(ble); }

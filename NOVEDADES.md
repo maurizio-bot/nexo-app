@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si escribes a alguien sin que haya camino, tu texto cerrado se deja a hasta 4 personas con Nexbeat que se crucen contigo. Si en 30 minutos una se encuentra con esa persona, se lo entrega. Nadie de los que lo llevan puede leerlo.
+</es-419>
+<it-IT>
+- Se scrivi a qualcuno e non c’è collegamento, il testo chiuso viene lasciato a un massimo di 4 persone con Nexbeat che incroci. Se entro 30 minuti una di loro incontra il destinatario, glielo consegna. Chi lo porta non può leggerlo.
+</it-IT>
+<en-US>
+- If you write to someone and there is no way to reach them, your sealed text is left with up to 4 people with Nexbeat who cross your path. If one of them meets that person within 30 minutes, it is delivered. Nobody carrying it can read it.
+</en-US>
+<pt-BR>
+- Se você escreve para alguém e não há caminho, seu texto fechado fica com até 4 pessoas com Nexbeat que cruzarem com você. Se em 30 minutos uma delas encontrar essa pessoa, ele é entregue. Quem o leva não pode ler.
+</pt-BR>
+<fr-FR>
+- Si vous écrivez à quelqu’un sans chemin possible, votre texte scellé est confié à 4 personnes au plus avec Nexbeat croisées en route. Si l’une rencontre le destinataire dans les 30 minutes, il est remis. Ceux qui le portent ne peuvent pas le lire.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4010 (F-39 y D-20 apagada; 28-12-2026)
+
+<es-419>
 - Internet por satélite, donde tu compañía lo ofrezca: salen los textos y los audios cortos. Las fotos, los archivos y las videollamadas esperan a que vuelva el Wi-Fi o los datos.
 - Durante una llamada, lo que queda detrás de la pantalla deja de gastar batería.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet par satellite, là où votre opérateur le propose : les textes et les audios courts partent. Photos, fichiers et appels vidéo attendent le retour du Wi-Fi ou des données.
 - Pendant un appel, ce qui reste derrière l’écran ne consomme plus de batterie.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4008 (F-252 y F-256; 28-12-2026)
 
