@@ -334,7 +334,11 @@ export class Calls {
     if (startLink && startLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
     var id = 'cl' + Date.now().toString(36) + _hex(4), key = _hex(32);
     self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video, sinRed: abrir };
-    if (abrir && self._btVideoOk(nx) && !self.videoAbriendo(nx)) self.call.sinRed = false; else if (abrir) self._abreVideo(nx).catch(function(e) { var c1 = self.call; if (c1 && c1.id === id && !self._btVideoOk(nx, c1.state === 'active' ? c1 : null)) _emit('nexo:callAviso', { texto: e.message }); });
+    if (abrir && self._btVideoOk(nx) && !self.videoAbriendo(nx)) self.call.sinRed = false; else if (abrir) self._abreVideo(nx).catch(function dice(e) { // con video por Bluetooth se espera a que conteste: ahí se sabe si el otro lo admite
+      var c1 = self.call, bt = self._btVideoOk(nx); if (!c1 || c1.id !== id) return;
+      if (bt && c1.state !== 'active') { setTimeout(function() { dice(e); }, 500); return; }
+      if (!bt || !self._btVideoOk(nx, c1)) _emit('nexo:callAviso', { texto: e.message });
+    });
     else if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
     _emit(self._ev, self.state());
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
