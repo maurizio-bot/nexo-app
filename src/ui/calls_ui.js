@@ -292,7 +292,7 @@ function _style() {
     '#nexo-call-screen.nc-video.nc-live .nc-center{opacity:0;pointer-events:none}',
     // Ronda 2769: sin imagen del otro (su cámara apagada, sin cámara o aún sin imagen): su foto y el motivo, no negro
     '#nexo-call-screen.nc-video.nc-live.nc-novideo .nc-center{opacity:1}',
-    '#nexo-call-screen.nc-novideo .call-remote-video{visibility:hidden}', '#nexo-call-screen.nc-bt .call-remote-video.nc-full{margin:auto;width:min(64vw,260px);height:auto;border-radius:24px;object-fit:cover}',
+    '#nexo-call-screen.nc-novideo .call-remote-video{visibility:hidden}',
     // 13-11 (dueño): compartir pantalla. Barra roja arriba mientras comparto (tocarla detiene); el aviso antes de empezar;
     // la pantalla del otro se ve ENTERA (nunca recortada) y sin espejo, y se puede ampliar con dos dedos
     '#nexo-call-screen .nc-scrbar{position:absolute;left:0;right:0;top:0;z-index:12;background:#dc2626;color:#fff;font-size:14px;font-weight:600;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;cursor:pointer}',
@@ -353,7 +353,7 @@ function _screen() {
   bindCallGestures(el, {
     miniOpen: miniOpen, autoHide: _autoHide,
     isLive: function(e) { return e.classList.contains('nc-live'); },
-    target: function() { var c = _calls(), v = c && typeof c.videoViews === 'function' ? c.videoViews() : null, r = v && v.remote; return r && r.classList.contains('nc-full') && r.parentNode === el ? r : null; },
+    target: function() { var c = _calls(), v = c && typeof c.videoViews === 'function' ? c.videoViews() : null, r = v && v.remote; return r && r.classList.contains('nc-full') && r.parentNode === el && !el.classList.contains('nc-bt') ? r : null; },
     toggleFill: function(e) { _fit.user = e.classList.contains('nc-fill') ? 'fit' : 'fill'; e.classList.toggle('nc-fill', _fit.user === 'fill'); }
   });
   document.body.appendChild(el);
@@ -474,7 +474,7 @@ function _makeDraggable(el, node) {
   node._ncDrag = true;
   var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, down = false;
   node.addEventListener('pointerdown', function(e) {
-    if (!node.classList.contains('nc-pip')) return;
+    if (!node.classList.contains('nc-pip') || el.classList.contains('nc-bt')) return; // por Bluetooth, dos círculos fijos (video_bt.js)
     down = true; moved = false; sx = e.clientX; sy = e.clientY; ox = node.offsetLeft; oy = node.offsetTop;
     node.style.transition = 'none';
     try { node.setPointerCapture(e.pointerId); } catch (x) {}
@@ -523,21 +523,21 @@ function _videoLayout(el, st) {
   if (v.local) v.local.classList.remove('nc-preview'); // 3152: la vista previa de mientras sonaba pasa a ser la pequeña
   Array.prototype.forEach.call(el.querySelectorAll('.call-local-video, .call-remote-video'), function(n) { if (n !== v.local && n !== v.remote) n.remove(); }); // (de una llamada anterior: cruce)
   var sinMia = !!st.vbt && (st.btNo || (st.btVuelve && st.vbt.activo())); // dueño 28-12: mientras mi imagen no sale (no cabe por Bluetooth), mi recuadro tampoco
-  var cambiadas = _pip.swapped && !sinMia, big = cambiadas ? v.local : v.remote, small = cambiadas ? v.remote : v.local;
+  var bt = !st.peerScreen && (calls.btVista() || !!(st.vbt && st.vbt.activo())), cambiadas = _pip.swapped && !sinMia && !bt, big = cambiadas ? v.local : v.remote, small = cambiadas ? v.remote : v.local;
   if (big) { big.classList.remove('nc-pip'); big.classList.add('nc-full'); big.style.left = ''; big.style.top = ''; }
   if (small) { small.classList.remove('nc-full'); small.classList.add('nc-pip'); _placePip(el, small); _makeDraggable(el, small); }
   if (v.local) v.local.style.transform = (st.facing || 'user') === 'user' ? 'scaleX(-1)' : 'none'; // la de delante, como un espejo
   // 13-11: la pantalla del otro, entera y sin espejo (con el zoom de dos dedos si lo hay)
   el.classList.toggle('nc-peer-screen', !!st.peerScreen);
   // zoom (call_gestos.js) solo de la imagen del otro cuando es la grande; con la mía grande o sin imagen, tamaño normal
-  if (cambiadas || !v.remote) zoomReset();
+  if (cambiadas || bt || !v.remote) zoomReset();
   if (v.remote) v.remote.style.transform = peerTransform(!st.peerScreen && st.peerFront === true && mirrorPeerPref());
   el.classList.toggle('nc-fill', !st.peerScreen && (_fit.user ? _fit.user === 'fill' : _autoFill(el, big)));
   if (v.local) v.local.style.visibility = st.screen || st.cameraOff || sinMia || (st.camState && st.camState !== 'on') ? 'hidden' : '';
   _screenBar(el, st);
   el.classList.add('nc-live');
   // Ronda 2769: sin imagen del otro, su foto y el motivo (antes la pantalla quedaba negra)
-  el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive()); el.classList.toggle('nc-bt', !st.peerScreen && calls.btVista()); // video_bt.js: es chica, en un recuadro
+  el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive()); el.classList.toggle('nc-bt', bt); if (st.vbtPinta) st.vbtPinta(el, v.remote, bt && calls.btVista() ? st.vbtAro.color(Date.now()) : ''); // video_bt.js: dos círculos y el marco
 }
 
 // 13-11: compartir pantalla — barra roja mientras comparto (tocarla detiene) y aviso antes de empezar

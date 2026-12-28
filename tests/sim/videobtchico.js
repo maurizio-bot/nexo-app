@@ -17,6 +17,7 @@
 //  P  lo mismo en la app entera: escrituras que tardan por su tamaño
 //  H  en la segunda llamada también hay imagen; tras una espera, lo primero que se pinta es una completa; si cae una de las dos conexiones Bluetooth, la
 //     escritura sigue por la otra
+//  C  (dueño 28-12) el marco de la pantalla: azul buena, amarillo no es la mejor, rojo antes de quitarse, sin parpadear; justo en el borde, y fuera sin imagen
 //  M  escrituras chicas (MTU 23): solo voz, como hoy
 // Uso: node tests/sim/zona.js videobtchico.js (SALIDA_FOTO=<carpeta>: capturas; para medir: SOLO_T=1, solo la tabla de T; CASOS=EP, solo esos; MIDE=15,47,90, tamaño e imágenes por segundo
 //      con esos ms por escritura (el simulador suma 10: 40, 17 y 10 por segundo); CAMARA=<.mjpeg>: con una persona)
@@ -26,12 +27,12 @@ const { importSrc } = require('./srcmod'), { callHarness, waitFor, clickRowNamed
 const buildDir = path.resolve(process.argv[2]), SALIDA = path.join(__dirname, 'last_logs_videobtchico.txt');
 
 const mide = (page) => page.evaluate(() => {
-  const bi = window.bleInterface, m = window.__m = { pip: [], avisos: [], tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [] };
+  const bi = window.bleInterface, m = window.__m = { pip: [], avisos: [], tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [], aro: [] };
   const b0 = bi._sendBinaryNative.bind(bi); bi._sendBinaryNative = function (l, h, d, a) { const p = JSON.parse(h); if (p.type === 'vf') m.tx[p.k + p.s] = Date.now(); return b0(l, h, d, a); };
   const s0 = bi._sendMessageNative.bind(bi); bi._sendMessageNative = function (l, tx, x) { if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); m.tx[(p.k || 'a') + p.s] = Date.now(); if (p.k === 's') m.fotos++; } return s0(l, tx, x); };
   const f0 = bi.calls.onFrame.bind(bi.calls); bi.calls.onFrame = function (p, v, b) { const k = (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = Date.now(); return f0(p, v, b); };
   window.addEventListener('nexo:callAviso', (e) => m.avisos.push(String((e.detail || {}).texto)));
-  let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n; if (c.call && c.call.btNo) m.ha = true; const lv = document.querySelector('#nexo-call-screen .call-local-video.nc-pip, #nexo-call-screen .call-local-video.nc-full'), ve = !!lv && getComputedStyle(lv).visibility === 'visible'; if (lv && m.pip[m.pip.length - 1] !== ve) m.pip.push(ve);
+  let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n; if (c.call && c.call.btNo) m.ha = true; const lv = document.querySelector('#nexo-call-screen .call-local-video.nc-pip, #nexo-call-screen .call-local-video.nc-full'), ve = !!lv && getComputedStyle(lv).visibility === 'visible', ar = document.querySelector('#nexo-call-screen .nc-btaro'), co = ar && ar.offsetWidth ? ar.dataset.color : ''; if (co !== m.co) { m.co = co; m.aro.push([Date.now(), co]); if (co) { const p = ar.getBoundingClientRect(), q = document.querySelector('#nexo-call-screen').getBoundingClientRect(); m.cuadra = Math.abs(p.left - q.left) < 3 && Math.abs(p.top - q.top) < 3 && Math.abs(p.height - q.height) < 3; } } if (lv && m.pip[m.pip.length - 1] !== ve) m.pip.push(ve);
     const t = Array.from(document.querySelectorAll('#nexo-call-screen *')).filter((e) => !e.children.length && e.offsetParent && /solo voz|Señal débil/.test(e.textContent)).map((e) => e.textContent).join('|'); if (t !== m.nota) { m.nota = t; m.notas.push([Date.now(), t]); } }, 20);
 });
 const lee = (page) => page.evaluate(() => { const c = window.bleInterface.calls, k = c.call; return Object.assign({ camara: k && k.media ? ((k.media.stats().video || {}).track) : '', no: !!(k && k.btNo), lado: k && k.vbt ? k.vbt.lado() : 0, texto: k && k.vbt ? k.vbt.texto() : '', soltadas: ((k && k.vozBt && k.vozBt.soltadas) || 0) + ((k && k.vbt && k.vbt.soltadas) || 0), estado: k && k.state }, JSON.parse(JSON.stringify(window.__m))); });
@@ -78,6 +79,14 @@ async function formato() {
   una(1, 1); una(2, 0); espera = true; una(3, 0); espera = false; una(4, 0); una(5, 1); una(6, 0); if (v2.join() !== '1,0,1,0' || !p2) mal.push('tras una espera pinta sobre una vieja: ' + v2);
   return mal;
 }
+async function aros() { // reloj de mentira, por la pieza de verdad
+  const M = await importSrc('ui/video_bt.js'), mal = []; if (!M.mideAro) return ['sin aros'];
+  const pasa = (plan) => { const a = M.mideAro(), v = []; let now = 1e6, foto = 0; plan.forEach(([seg, fps, lado, justa]) => { for (const z = now + seg * 1000; now < z; now += 20) { if (fps && now - foto >= 1000 / fps) { foto = now; a.llega(now, lado, !!justa); } if (now % 1000 === 0) { const c = a.color(now); if (v[v.length - 1] !== c) v.push(c); } } }); return v.join(); };
+  const igual = (n, plan, q) => { const v = pasa(plan); if (v !== q) mal.push(n + ': ' + v + ' en vez de ' + q); };
+  igual('muy buena', [[20, 12, 144]], 'azul'); igual('buena en mediana', [[20, 10, 112]], 'azul'); igual('no es la mejor', [[20, 8, 80]], 'amarillo'); igual('baja, rojo y vuelve', [[8, 12, 144], [6, 8, 80], [4, 8, 80, true], [8, 8, 80], [8, 12, 144]], 'azul,amarillo,rojo,amarillo,azul');
+  igual('un tropiezo de medio segundo no cambia nada', [[8, 12, 144], [0.5, 0, 0], [8, 12, 144]], 'azul'); igual('se corta', [[8, 12, 144], [2.5, 0, 0]], 'azul,rojo'); igual('va y viene cada 0,6 s', Array.from({ length: 20 }, (_, i) => [0.6, 10, i % 2 ? 144 : 80]), 'amarillo');
+  return mal;
+}
 // [ms fijos por escritura, ms por KB]: 512 bytes tardan 25, 55, 85, 115 y 155 ms; la voz sola pide ~4 a 5,5 KB/s
 const RADIOS = [[5, 40], [5, 100], [5, 160], [5, 220], [5, 300], [25, 0], [60, 0], [110, 0]];
 async function radios() { // reloj de mentira: dos minutos de llamada, con y sin video, por la pieza de verdad
@@ -112,7 +121,7 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   return tabla;
 }
 (async () => {
-  fs.writeFileSync(SALIDA, ''); const r = { formato: await formato() }; r.F = !r.formato.length;
+  fs.writeFileSync(SALIDA, ''); const r = { formato: await formato(), aros: await aros() }; r.F = !r.formato.length; if (process.env.SOLO_C) { console.log('VIDEOBTCHICO aros ' + JSON.stringify([r.formato, r.aros])); process.exit(r.aros.length ? 1 : 0); }
   r.radios = (await radios()).map((x) => [x.radio, x.bien ? 'bien' : 'MAL', 'sola ' + [x.sola.p95, x.sola.max, x.sola.soltadas], 'con ' + [x.con.p95, x.con.max, x.con.soltadas], x.con.img_s + '/s ' + (x.con.no ? 'apagado' : x.con.lado), 'cambios ' + x.con.cambios + ' ' + x.con.cuando].join(' · ')); r.T = r.radios.every((x) => / · bien · /.test(x));
   if (process.env.SOLO_T) { console.log('VIDEOBTCHICO radios\n' + r.radios.join('\n')); process.exit(r.T ? 0 : 1); }
   if (process.env.MIDE) {
@@ -129,9 +138,9 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   ]);
   const [e, w, m] = await Promise.all([
     caso('E', { ms: 25 }, async (X, out) => {
-      await llama(X, out); await sleep(6000); X.ms(160);
+      await llama(X, out); await sleep(8000); if (process.env.SALIDA_FOTO) await X.H.P.A.evaluate(() => document.querySelector('#nexo-call-screen').classList.remove('nc-hide')); await foto(X, 'aro_antes'); X.ms(160); const rojo = waitFor(() => X.H.P.A.evaluate(() => window.__m.co === 'rojo'), 30000).then(async (v) => { if (v !== null) await foto(X, 'aro_rojo'); });
       out.apaga_s = await waitFor(async () => { const v = await X.ve(0, 1); return v.A.no && v.B.no && /solo voz/.test(v.A.nota) && /solo voz/.test(v.B.nota); }, 30000);
-      await sleep(1500); /* la última imagen, aún en la cola */ const t0 = Date.now(); await sleep(8000); out.solo_voz = await X.ve(t0, Date.now()); await foto(X, 'solo_voz'); out.nota = [out.solo_voz.A.nota, out.solo_voz.B.nota]; X.ms(25); const t1 = Date.now();
+      await rojo; await sleep(1500); /* la última imagen, aún en la cola */ const t0 = Date.now(); await sleep(8000); out.solo_voz = await X.ve(t0, Date.now()); await foto(X, 'solo_voz'); out.nota = [out.solo_voz.A.nota, out.solo_voz.B.nota]; X.ms(25); const t1 = Date.now();
       out.vuelve_s = await waitFor(async () => { const v = await X.ve(Date.now() - 3000, Date.now()); return Date.now() - t1 > 3000 && v.AB.img_s >= 5 && v.BA.img_s >= 5 && !v.A.nota && !v.B.nota; }, 60000); await foto(X, 'vuelven_los_dos');
     }),
     caso('W', { ms: 25, wifi: 'casa' }, async (X, out) => {
@@ -176,6 +185,9 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   r.D = dos(d.v, (x) => x.p95 < 600 && x.perdidas <= 2) && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => d.v[k].img_s >= 5 || d.v[q].ha);
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
+  const col = (x, q) => (((x.v || x.solo_voz || {})[q] || {}).aro || []).map((y) => y[1]); // los colores que se vieron, en orden
+  r.colores = { B: ['A', 'B'].map((q) => col(b, q)), D: ['A', 'B'].map((q) => col(d, q)), E: ['A', 'B'].map((q) => col(e, q)), cuadra: b.v && [b.v.A.cuadra, b.v.B.cuadra] };
+  r.C = !r.aros.length && ['A', 'B'].every((q) => b.v && b.v[q].cuadra === true && col(b, q).length <= 6 && col(b, q).some((x) => x === 'azul' || x === 'amarillo') && /rojo,$/.test(col(e, q).join()));
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
   r.U = u.fuera !== null && u.vuelve !== null && u.vuelve < 25 && !!u.v && u.v.AB.img_s >= 5 && JSON.stringify(u.fin) === '[[true,false,true],"viva",false,false,"no"]';
   r.I = i1.fuera !== null && /no ves a B, pero B sí te ve/.test((i1.dice || [])[0]) && !/solo voz/.test((i1.dice || []).join()) && /A no te ve por ahora/.test((i1.dice || [])[1]) && !!i1.v && i1.v.AB.img_s >= 5 && i1.v.BA.img_s === 0 && JSON.stringify(i1.fin) === '[true,"viva",false,"no"]';
@@ -184,6 +196,6 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   r.H = dos(h.v, (x) => x.img_s >= 5) && h.vuelve !== null && h.primera === 1 && h.otra === true;
   r.medidas = { U: [u.fuera, u.ella, u.vuelve, u.fin], I: [i1.fuera, i1.fin, i1.dice, corto(i1.v)], cod: b.cod, Z: [z.sale, z.intenta, z.v && z.v.A.avisos, corto(z.v)], H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
   r.errores = [a, b, d, e, w, m, p, h, z, u, i1].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
-  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H', 'Z', 'U', 'I'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
+  r.resultado = ['F', 'C', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H', 'Z', 'U', 'I'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('VIDEOBTCHICO ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })();

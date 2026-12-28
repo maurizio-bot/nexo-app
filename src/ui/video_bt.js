@@ -9,7 +9,7 @@
  */
 import { leeVoz, armaVoz, mezclaArma, SUELTA_MS, ESPERA_MAX_MS } from './voz_bt.js';
 
-export var NIVELES = [{ lado: 160, fps: 12, kbps: 44 }, { lado: 128, fps: 10, kbps: 20 }, { lado: 96, fps: 8, kbps: 9 }];
+export var NIVELES = [{ lado: 144, fps: 12, kbps: 44 }, { lado: 112, fps: 10, kbps: 20 }, { lado: 80, fps: 8, kbps: 9 }]; // cuadradas: se ven en un círculo, lo de fuera no se manda (los mismos puntos que 160, 128 y 96 a lo largo)
 export var MIN_FPS = 5, MIRA_MS = 1000, FLOJO_MS = 4000, VUELVE_MS = 4000, SUBE_MS = 5000;
 var NMIN = 2, NMAX = 6, APRIETA_MS = 60, MUCHO_MS = 150, CALMA_MS = 4000, CALMA_MAX_MS = 12000, CUPO_MIN = 0.125, CUPO_INI = 0.25, CUPO_PASO = 0.7, CEDE_MS = 300, CRECE_MS = 1000, ARRANCA_MS = 3000, CRECE_MAX_MS = 8000, DURA_MS = 12000, VUELVE_MAX_MS = 120000, TROZO = 6, KBPS_MAX = 80, USO = 0.75, INI = 1;
 
@@ -45,6 +45,8 @@ export function crearVideoBt(o) {
     apagado: function() { return apagado; },
     tramas: function() { return n; },
     lado: function() { return NIVELES[nivel].lado; },
+    /** Ya va en lo más chico y tampoco cabe: si sigue así, se apaga. */
+    justa: function() { return !apagado && nivel === NIVELES.length - 1 && !!noCabeDe && miraAt - noCabeDe >= MIRA_MS; },
     texto: function() { return ', video por Bluetooth: ' + (apagado ? 'apagado (no cabe)' : NIVELES[nivel].lado + ' px') + ', ' + me.mandadas + ' imágenes en ' + me.escrituras + ' escrituras, sitio ' + Math.round(kb) + ' kb/s, ' + n + ' tramas de voz por escritura, imagen hasta el ' + Math.round(cupo * 100) + ' %' + (me.soltadas ? ', voz vieja soltada ' + me.soltadas : ''); }, // i18n-ok: registro
     /** Lo que dijo el nativo: ms que lleva esperando lo primero de la cola. */
     atraso: function(ms, now) {
@@ -128,18 +130,18 @@ export function crearVideoBt(o) {
     try { _comprime(v, now); } catch (e) { cfg = ''; }
   }
   function _comprime(v, now) {
-    var k = Math.min(1, NIVELES[nivel].lado / Math.max(v.videoWidth, v.videoHeight)), w = Math.max(2, Math.round(v.videoWidth * k / 2) * 2), h = Math.max(2, Math.round(v.videoHeight * k / 2) * 2), kbn = Math.round(me.kbps() / 8) * 8 || 8, q = w + 'x' + h + '@' + kbn;
+    var c = Math.min(v.videoWidth, v.videoHeight), w = Math.max(2, Math.floor(Math.min(NIVELES[nivel].lado, c) / 2) * 2), h = w, kbn = Math.round(me.kbps() / 8) * 8 || 8, q = w + 'x' + h + '@' + kbn;
     if (!cv) { cv = document.createElement('canvas'); cx = cv.getContext('2d'); }
     if (!enc || enc.state === 'closed') { cfg = ''; enc = new window.VideoEncoder({ output: _listo, error: function(e) { console.warn('[CALL] Video por Bluetooth (codificar): ' + (e && e.message)); cfg = ''; enc = null; } }); } // i18n-ok: registro
     if (q !== cfg) { if (cfg.split('@')[0] !== q.split('@')[0]) pideK = true; cfg = q; cv.width = w; cv.height = h; enc.configure({ codec: 'vp8', width: w, height: h, bitrate: kbn * 1000, framerate: NIVELES[nivel].fps, latencyMode: 'realtime', bitrateMode: 'constant' }); }
-    cx.drawImage(v, 0, 0, w, h);
+    cx.drawImage(v, (v.videoWidth - c) / 2, (v.videoHeight - c) / 2, c, c, 0, 0, w, h); // el centro, lo mismo que se ve en mi círculo
     var f = new window.VideoFrame(cv, { timestamp: now * 1000 }); enc.encode(f, { keyFrame: pideK }); f.close(); pideK = false;
   }
-  function _listo(c) { if (!vivo || apagado || c.byteLength > 32000) return; var b = new Uint8Array(1 + c.byteLength); b[0] = c.type === 'key' ? 1 : 0; c.copyTo(b.subarray(1)); me.imagen(b); }
+  function _listo(c) { if (!vivo || apagado || c.byteLength > 32000) return; var b = new Uint8Array(1 + c.byteLength); b[0] = (c.type === 'key' ? 1 : 0) | (me.justa() ? 2 : 0); c.copyTo(b.subarray(1)); me.imagen(b); }
   return me;
 }
 
-/** Quien recibe: junta los trozos en orden. pinta(imagen: [1 = completa, …VP8]) → false si no se pintó; falta() = pedir una completa */
+/** Quien recibe: junta los trozos en orden. pinta(imagen: [1 = completa, …VP8], justa: quien manda está por quitarla) → false si no se pintó; falta() = pedir una completa */
 export function juntaVideoBt(pinta, falta) {
   var x = null, ult = -1, roto = true;
   return function(trozos) {
@@ -148,9 +150,53 @@ export function juntaVideoBt(pinta, falta) {
       if (!x || x.n !== p.n || x.got !== p.o || p.total !== x.b.length || p.o + p.b.length > p.total) { x = null; roto = true; falta(); return; }
       x.b.set(p.b, p.o); x.got += p.b.length;
       if (x.got < p.total) return;
-      var b = x.b, key = b[0] === 1; if (ult >= 0 && x.n !== ((ult + 1) & 65535)) roto = true; ult = x.n; x = null;
+      var b = x.b, key = (b[0] & 1) === 1, justa = (b[0] & 2) === 2; b[0] &= 1; if (ult >= 0 && x.n !== ((ult + 1) & 65535)) roto = true; ult = x.n; x = null;
       if (key) roto = false;
-      if (roto) falta(); else if (pinta(b) === false) roto = true; // no se pintó (en espera): la siguiente se apoyaría en ella · sin la anterior, lo que se apoya en ella no vale
+      if (roto) falta(); else if (pinta(b, justa) === false) roto = true; // no se pintó (en espera): la siguiente se apoyaría en ella · sin la anterior, lo que se apoya en ella no vale
     });
   };
+}
+
+// F-241 (dueño 28-12): dos círculos, arriba el otro y abajo yo; un marco esfumado, pegado al borde de toda la pantalla, dice cómo va la conexión con la que me
+// llega su imagen: azul muy buena, amarillo no es la mejor, rojo antes de que se quite. Sale de lo que llega (tamaño y ritmo de las imágenes, y el aviso de quien manda), no
+// del camino. Los colores son los del símbolo del camino en el chat (nexo_theme.css).
+export var AROS = { azul: '0,80,255', amarillo: '255,200,97', rojo: '239,68,68' };
+export function mideAro() {
+  var ll = [], chicaAt = 0, justaAt = 0, col = '', candidato = '', desde = 0, t0 = 0;
+  return {
+    llega: function(now, l, justa) { if (!t0 || (ll.length && now - ll[ll.length - 1] > 3000)) { t0 = now; ll = []; col = ''; } ll.push(now); if (ll.length > 60) ll.shift(); if (l && l <= NIVELES[NIVELES.length - 1].lado) chicaAt = now; if (justa) justaAt = now; }, // las dos medidas de arriba son lo bueno del Bluetooth; en lo más chico, amarillo
+    color: function(now) {
+      if (!ll.length) return '';
+      var u = ll.filter(function(t) { return now - t <= 2000; }).length / 2, calla = now - ll[ll.length - 1], arranca = now - t0 < 2500;
+      var c = (justaAt && now - justaAt < 1500) || calla > 900 || (!arranca && u < MIN_FPS) ? 'rojo' : now - chicaAt > 1500 && (arranca || u >= 8) ? 'azul' : 'amarillo';
+      if (arranca && c === 'rojo') c = 'amarillo';
+      if (!col || c === col) { col = c; candidato = ''; return col; }
+      if (c !== candidato) { candidato = c; desde = now; }
+      if (now - desde >= (c === 'rojo' ? 300 : 1500)) { col = c; candidato = ''; } // a peor se dice ya; a mejor, cuando se sostiene
+      return col;
+    }
+  };
+}
+/** Los dos círculos (clase nc-bt de la pantalla de llamada) y el marco de la pantalla (color '' = fuera). */
+export function pintaAro(el, video, color) {
+  if (!document.getElementById('nexo-btaro-style')) {
+    var st = document.createElement('style'), P = '#nexo-call-screen.nc-bt:not(.nc-appmini):not(.nc-pipwin):not(.nc-minimized)', Q = 'html:not(.nx-pip) ' + P; st.id = 'nexo-btaro-style';
+    st.textContent = '@media (min-width:301px){' + Q + '{--d:min(58vw,27vh,260px);--x1:50%;--x2:50%;--y1:28%;--y2:60%}' +
+      'html.nc-split:not(.nx-pip) ' + P + '{--d:min(36vw,20vh);--x1:27%;--x2:73%;--y1:42%;--y2:42%}' +
+      Q + ' .call-remote-video.nc-full,' + Q + ' .call-local-video.nc-pip{position:absolute;inset:auto;left:calc(var(--x1) - var(--d)/2)!important;top:calc(var(--y1) - var(--d)/2)!important;width:var(--d);height:var(--d);box-sizing:border-box;border:2px solid rgba(255,255,255,.35);border-radius:50%;object-fit:cover;transition:none}' +
+      Q + ' .call-local-video.nc-pip{left:calc(var(--x2) - var(--d)/2)!important;top:calc(var(--y2) - var(--d)/2)!important}' +
+      Q + ' .nc-btaro{display:block}}' +
+      '@media (min-width:301px) and (orientation:landscape){' + Q + '{--d:min(36vw,50vh,260px);--x1:28%;--x2:72%;--y1:46%;--y2:46%}}' +
+      '.nc-btaro{display:none;position:absolute;inset:0;z-index:2;pointer-events:none;--c:' + AROS.azul + '}' +
+      '.nc-btaro::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 3px 1px rgb(var(--c)),inset 0 0 14px 2px rgba(var(--c),.75)}' +
+      '.nc-btaro::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 38px 6px rgba(var(--c),.6);animation:nxBtMarco 3s ease-in-out infinite alternate}' + // respira: solo opacidad
+      '@keyframes nxBtMarco{0%{opacity:.35}100%{opacity:1}}' +
+      '@media (prefers-reduced-motion:reduce){.nc-btaro::after{animation:none}}';
+    document.head.appendChild(st);
+  }
+  var a = el.querySelector('.nc-btaro');
+  if (!color || !video || !video.classList.contains('nc-full') || !el.classList.contains('nc-bt') || el.classList.contains('nc-novideo')) { if (a) a.remove(); return; }
+  if (!a) { a = document.createElement('div'); a.className = 'nc-btaro'; a.setAttribute('aria-hidden', 'true'); }
+  if (a.parentNode !== el) el.appendChild(a);
+  if (a.dataset.color !== color) { a.dataset.color = color; a.style.setProperty('--c', AROS[color]); }
 }
