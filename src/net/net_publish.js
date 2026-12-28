@@ -213,7 +213,7 @@ export const netPublish = {
   // abierto (sin internet) la lista no cambia. El freno: 30 s caído y el mismo conjunto dos latidos seguidos.
   myReads() {
     var self = this, out = [], now = Date.now(), dn = this._leeDown || (this._leeDown = new Map()), alguno = false;
-    this.relays.forEach(function(r) { if (r.open) alguno = true; });
+    if (!this._oida && !this._oidaVuelve) this.relays.forEach(function(r) { if (r.open) alguno = true; }); // F-226: sueltos no son caídos: lo que anuncio no cambia
     if (!alguno) dn.clear();
     this.relays.forEach(function(r, u) {
       if (r.gw || r.fetchOnly || !(typeof self._subWanted !== 'function' || self._subWanted(r))) return;
@@ -360,7 +360,7 @@ export const netPublish = {
     var self = this, now = Date.now(), f = this._leoFuera || (this._leoFuera = new Map());
     return this.myReads().filter(function(u) {
       var r = self.relays.get(u);
-      if (r && (r.open || self._vuelveYa(r))) { f.delete(u); return true; } // F-33: el que se reabre por el reparto sigue contando
+      if (r && (r.open || (self._oida && self._oida.sueltos.has(u)) || self._vuelveYa(r))) { f.delete(u); return true; } // F-33: el que se reabre por el reparto sigue contando
       if (!f.has(u)) f.set(u, now);
       return now - f.get(u) < LEE_CAIDO_MS;
     });

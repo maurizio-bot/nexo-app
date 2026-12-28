@@ -61,7 +61,7 @@ export const netRelays = {
   sinInternet() { return this._offlineNow() || this._sinSalida(Date.now()); },
   _salidaMargen() { return typeof this.torAlways === 'function' && this.torAlways() ? SALIDA_TOR_MS : NO_NET_AFTER_MS; },
   _sinSalida(now) {
-    if (this.wifi !== true || this._realOpenCount() || !this.relayUrls().length) { this._sinSalidaAt = 0; return false; }
+    if (this.wifi !== true || this._oida || this._realOpenCount() || !this.relayUrls().length) { this._sinSalidaAt = 0; return false; }
     if (!this._sinSalidaAt) this._sinSalidaAt = now;
     return now - Math.max(this._sinSalidaAt, _pgVisibleAt) >= this._salidaMargen(); // congelada en segundo plano no cuenta como rato sin salida
   },
@@ -97,15 +97,15 @@ export const netRelays = {
   // ya (F-88): conexión ya abierta que ocupa el sitio de la de antes (_relevo)
   _connect(url, ya) {
     var self = this, r = self.relays.get(url) || { backoff: 2000, waits: new Map() };
-    self.relays.set(url, r); if (self._oida && !ya) return; // F-212: escucha el teléfono
+    self.relays.set(url, r); if (self._oida && !ya && !self._oida.queda.has(url)) return; // F-212: escucha el teléfono; F-226: menos los que él no oye
     r.url = url; // 3151: para saber qué suscripción le toca (net_own.js)
     // F-33: limitó la identificación: no se reabre hasta que pase, salvo que sea el único camino (se vuelve a mirar en cada latido)
-    if (!ya && !r.gw && self._authNoHasta(r) && self._realOpenCount()) { r.retryAt = Math.min(self._authNoHasta(r), Date.now() + 15000); return; }
+    if (!ya && !r.gw && self._authNoHasta(r) && (self._realOpenCount() || self._oida)) { r.retryAt = Math.min(self._authNoHasta(r), Date.now() + 15000); return; }
     var ws;
     // 3081: desde cuándo se intenta tener internet. 3185 (AREAS «medición engañosa»: Yaelito 15-11, «internet listo» de media 90 s y
     // hasta 452 s): sin red en el teléfono (aviso «sin red» del sistema o navigator.onLine falso) no corre el reloj: no es lentitud de NEXO.
     var offline = self._noNet || (typeof navigator !== 'undefined' && navigator.onLine === false);
-    if (!self._openCount() && !offline) self._netTryAt = self._netTryAt || Date.now();
+    if (!self._openCount() && !offline && !self._oida) self._netTryAt = self._netTryAt || Date.now();
     var lado = ya ? null : self._ladoToma(r); if (lado) ya = lado; r._sube = null; // F-102
     r.connAt = Date.now(); // 3193: desde cuándo intenta abrir (con datos móviles, un preferido que conecta se espera un poco)
     // 13A: con «Usar Tor siempre» el relé se abre por Tor (_newSocket); si Tor aún no está, null: se espera (nunca directo)
@@ -131,7 +131,7 @@ export const netRelays = {
         self._netChangeAt = 0;
       }
       self._sinRedFin(); // F-191
-      if (self._openCount() === 1) {
+      if (self._oidaVuelta(r) || self._openCount() === 1) {
         self._deafEnd(Date.now()); // a0 (diag. S24 3239 16:49): fin del rato sin relés (no cuenta como silencio de nadie)
         console.log('[NET] Conectado a internet por ' + (self._isOwn(url) ? 'el relé propio ' + _relayHost(url) : 'relés públicos')); // i18n-ok: registro
         try { if (self._netTryAt && !noted && typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('internet', Date.now() - self._netTryAt); } catch (e) {} // 3081
@@ -171,8 +171,8 @@ export const netRelays = {
       self._ownSync(); // 3151: se cayó el propio → a leer de todos los públicos ya; se cayó el lector → el siguiente
       // 3151: el propio caído se reintenta a su hora (≤ OWN_RETRY_MAX_MS) aunque haya otros abiertos: se vuelve a él en segundos
       if (self._isOwn(url) && !r._sidelined) setTimeout(function() { if (!r.ws && self.relays.get(url) === r) self._connect(url); }, delay + 50);
-      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._deafStart(self._ownNetAt); self._peersDownSoon(); }
-      if (was && !r.gw && !self._realOpenCount() && self.gw && typeof self.gw.realLost === 'function') self.gw.realLost();
+      if (was && !self._oida && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._deafStart(self._ownNetAt); self._peersDownSoon(); }
+      if (was && !r.gw && !self._oida && !self._realOpenCount() && self.gw && typeof self.gw.realLost === 'function') self.gw.realLost();
       if (!was && r.fails >= RELAY_DEAD_FAILS) self._spareCheck(); // 3114: no conecta → reserva al momento (sin esperar al latido)
       // 3114: un relé que se cae (o cuyo primer reintento falla) vuelve a probarse a su hora (unos segundos) aunque haya otros abiertos:
       // así uno caído de verdad se nota en segundos y entra el de reserva (antes esperaba al latido de 15 s y tardaba ~30 s)
@@ -265,7 +265,7 @@ export const netRelays = {
     var never = !own && !r.gw && !stableFor && (r.fails || 0) >= RELAY_NEVER_FAILS;
     // Revisión F-17 S5: para el que no abre, «quedan otros» son relés REALES abiertos (los puentes Bluetooth no: sin internet propio y
     // con 2 puentes, cada relé real quedaba apartado 5 → 30 min y al volver internet se seguía solo por puentes)
-    if (((r.flapTimes || []).length >= RELAY_FLAP_MAX && this._openRelaysExcept(url) >= RELAY_MIN_OTHERS) || (never && this._realOpenCount() >= RELAY_MIN_OTHERS)) {
+    if (((r.flapTimes || []).length >= RELAY_FLAP_MAX && (this._oida || this._openRelaysExcept(url) >= RELAY_MIN_OTHERS)) || (never && (this._oida || this._realOpenCount() >= RELAY_MIN_OTHERS))) { // F-226: él oye en 2 o más
       var pen = own ? OWN_FLAP_PENALTY_MS : RELAY_FLAP_PENALTY_MS;
       // 01-12 (diag. S24 3190 30-11: nostr.oxtr.dev «lo aparto ~5 min» una y otra vez; DECISIONES_30-11 §6.4, como NetBg.kt): cada
       // vez que se vuelve a apartar sin haber estado estable, la espera se dobla (5, 10, 20 min) hasta 30 min; un rato estable o un
@@ -280,7 +280,7 @@ export const netRelays = {
     // Medición de caminos (dueño 13-11, 3050): sin internet propio la pausa crecía hasta 2 min; al volver la señal (datos
     // móviles o Wi-Fi) la app tardaba ~75 s en darse cuenta y seguía por el puente. Sin ningún relé propio abierto, como mucho
     // RELAY_OFFLINE_RETRY_MS (sin red, el intento falla al instante y no gasta). Con otros relés abiertos, la pausa de siempre.
-    if (!this._realOpenCount()) delay = Math.min(delay, RELAY_OFFLINE_RETRY_MS);
+    if (!this._oida && !this._realOpenCount()) delay = Math.min(delay, RELAY_OFFLINE_RETRY_MS);
     if (own) delay = Math.min(delay, OWN_RETRY_MAX_MS);
     // 30-11: no se ACORTA una espera más larga puesta a propósito antes del cierre (el cierre de un socket llega después de pedirlo:
     // pisaba la espera con la de siempre, ~2 s, y el relé volvía a abrirse solo; en las pruebas, 41 lo sufrían al cortar internet)
@@ -307,7 +307,7 @@ export const netRelays = {
   // reserva (en orden fijo). Solo si hay internet: algún relé abierto o, si caen TODOS los de siempre, la red dice que hay conexión
   // (sin red fallan todos y no tiene sentido probar más). Cuando los de siempre vuelven a bastar, se sueltan los de reserva.
   _spareCheck() {
-    var self = this, pool = self._sparePool(); if (!pool.length) return;
+    var self = this, pool = self._sparePool(); if (!pool.length || self._oida) return;
     var base = self._baseRelayUrls(); self._spareOn = self._spareOn || [];
     var nowS = Date.now(), cool = function(r) { return typeof self.relayCooling === 'function' && self.relayCooling(r, nowS, true); }; // 3348: en pausa para publicar = caído para esto; 29-11: también si solo está en pausa para lo PESADO (que entre una reserva para los archivos)
     var isDown = function(u) { var r = self.relays.get(u); return !!(r && ((!r.open && ((r.fails || 0) >= RELAY_DEAD_FAILS || r._sidelined)) || cool(r))); };
@@ -505,7 +505,7 @@ export const netRelays = {
     if (was) medCierra(r, why);
     r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
     if (/^cambio de/.test(why)) this._ladoFin(r, true); this._sueltaWaits(r, 'conexión muerta');
-    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._deafStart(this._ownNetAt); this._peersDownSoon(); }
+    if (was && !this._oida && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._deafStart(this._ownNetAt); this._peersDownSoon(); }
     r.retryAt = 0; r.backoff = 2000;
     this._connect(url);
     // 3151: el propio muerto → leer de todos los públicos mientras se reconecta. 3193: después de volver a conectar (no antes): con datos

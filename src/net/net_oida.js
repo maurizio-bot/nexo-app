@@ -6,13 +6,22 @@
 // espera a un relé (_oidaManda, _oidaLista). Métodos de NetLink.
 // Lo chico NO reabre: la app cierra y firma su sobre como siempre y lo publica el teléfono por las conexiones que ya tiene (netBgPublica →
 // { ok: un relé lo aceptó }); si no puede, se reabre y sale por aquí. Y la ✓✓ que él ya dio (netBgDrain: acuses) la app no la repite.
-import { _plugin, TTL_CHUNK } from './net_link_shared.js';
-import { medCierra } from './net_medida.js';
+// F-226: bastaba un relé que él aún no oyera (offchain.pub, que le hace firmar por lotes) para no soltar ninguno. Ahora se sueltan los que él oye
+// (con 2 o más) y la app se queda SOLO con los que faltan (_oida.queda), que siguen entrando en vivo; para todo lo demás (mandar, «¿hay internet?»,
+// dónde leo) es lo mismo que soltarlos todos. Si él deja de oír uno de los sueltos (_oida.sueltos) y no lo recupera en RETOMA_MS, la app retoma ese.
+import { _plugin, _relayHost, TTL_CHUNK } from './net_link_shared.js';
+import { medCierra, medOida } from './net_medida.js';
 export var OIDA_LISTOS = 3, OIDA_SIGUE = 2, OIDA_ESPERA_MS = 30000;
-var CONTESTA_MS = 5000, ABRE_MS = 8000, PEND_MS = 300000, PUBLICA_MS = 10000, CHICO_MAX = 8000, ACUSE_VIVE_MS = 600000, CORTO_S = 10;
+var CONTESTA_MS = 5000, ABRE_MS = 8000, PEND_MS = 300000, PUBLICA_MS = 10000, CHICO_MAX = 8000, ACUSE_VIVE_MS = 600000, CORTO_S = 10, RETOMA_MS = 5000;
 
 function _oculta() { return typeof document !== 'undefined' && document.visibilityState === 'hidden'; }
 function _hoy() { return Math.floor(Date.now() / 86400000); }
+/** Los relés que oye la app y él no, con el porqué que da él (NetBgRele.oyeTodo). */
+function _faltan(x, net) {
+  var urls = x && Array.isArray(x.urls) ? new Set(x.urls) : null, f = (x && x.faltan) || {}, l = []; if (!urls) return l;
+  net.relays.forEach(function(r) { if (r.open && !r.gw && !r.fetchOnly && r.sub && !urls.has(r.url)) l.push(_relayHost(r.url) + ' (' + (f[r.url] || '?') + ')'); });
+  return l;
+}
 function _n(m) { return (m && m.size) || 0; }
 
 /** ¿Hay internet? Con las conexiones sueltas también: escucha el teléfono y al mandar o bajar se reabre (abreNet). Para lo que preguntaba net.online(). */
@@ -25,21 +34,50 @@ export const netOida = {
     var self = this;
     if (pl && typeof pl.netBgEscucha === 'function') pl.addListener('onNetBgEscucha', function(x) { self._oidaDice(x); });
   },
-  /** ¿Oye él todo lo que oye la app? Con datos móviles son 2 relés: con 3 fijos no soltaría nunca. Sin la lista de cuáles, los 3 de siempre. */
+  /** De los relés que oye la app, los que también oye él (si) y los que no (no). null = no toca soltar: él oye en menos de 2, o ninguno de los míos.
+   *  Sin la lista de cuáles, los 3 de siempre. */
   _oidaCubre(x) {
-    var n = Number(x.listos) || 0, urls = Array.isArray(x.urls) ? new Set(x.urls) : null, mios = [];
-    if (!urls) return n >= OIDA_LISTOS;
-    this.relays.forEach(function(r) { if (r.open && !r.gw && !r.fetchOnly) mios.push(r.url); });
-    return mios.length > 0 && mios.every(function(u) { return urls.has(u); }) && n >= Math.max(OIDA_SIGUE, Math.min(OIDA_LISTOS, mios.length));
+    var self = this, n = Number(x.listos) || 0, urls = Array.isArray(x.urls) ? new Set(x.urls) : null, si = [], no = [];
+    this.relays.forEach(function(r) { if (r.open && !r.gw && !r.fetchOnly && (r.sub || self._subWanted(r))) (!urls || urls.has(r.url) ? si : no).push(r.url); }); // uno en el que solo publico no se pierde nada
+    return si.length && n >= (urls ? OIDA_SIGUE : OIDA_LISTOS) ? { si: si, no: no } : null;
   },
   /** Lo que dice el teléfono de su escucha. */
   _oidaDice(x) {
     var bien = !!x && x.corre === true && !x.llamada, n = bien ? Number(x.listos) || 0 : 0;
-    if (this._oida) { if (n < OIDA_SIGUE || !_oculta()) this._oidaReabre('el teléfono oye en ' + n + ' relé(s)'); return; } // i18n-ok: registro
+    if (this._oida) { if (n < OIDA_SIGUE || !_oculta()) this._oidaReabre('el teléfono oye en ' + n + ' relé(s)'); else this._oidaAjusta(x); return; } // i18n-ok: registro
     if (n < OIDA_SIGUE || !_oculta()) { this._oidaFin(); this._oidaLarga(); return; }
     this._oidaLarga(x.urls);
     this._oidaEspera();
   },
+  /** Con relés sueltos, cambió lo que él oye: el que me quedé y ya oye se suelta en 30 s; uno suelto que dejó de oír, lo retomo. */
+  _oidaAjusta(x) {
+    if (!Array.isArray(x.urls)) return;
+    var self = this, o = this._oida, oye = new Set(x.urls), falta = function(y) { var s = new Set(y.urls); return Array.from(o.sueltos).filter(function(u) { return !s.has(u); }); };
+    o.urls = x.urls;
+    if (Array.from(o.queda).some(function(u) { return oye.has(u); })) this._oidaEspera();
+    if (o.falta || !falta(x).length) return;
+    o.falta = setTimeout(async function() { // se cae y vuelve en segundos: no merece otra conexión ni otra identificación
+      var y = await self._oidaPregunta(true); o.falta = null; if (self._oida !== o) return;
+      if (!y || y.corre !== true || y.llamada || !(Number(y.listos) >= OIDA_SIGUE) || !Array.isArray(y.urls)) { self._oidaDice(y); return; }
+      var us = falta(y); if (!us.length) return;
+      console.log('[NET] El teléfono dejó de oír ' + us.map(_relayHost).join(', ') + ': lo escucha la app'); // i18n-ok: registro
+      medOida('retoma', us.map(_relayHost)); self._oidoIni(); // F-215: se le pide desde donde él lo dejó
+      us.forEach(function(u) { var r = self.relays.get(u); o.sueltos.delete(u); o.queda.add(u); if (r && !r.ws) { if (!r._sidelined) { r.retryAt = 0; r.backoff = 2000; } if (Date.now() >= (r.retryAt || 0)) self._connect(u); } });
+      self._bgNuevo();
+    }, RETOMA_MS);
+  },
+  /** Los que me quedé siguen vivos: el caído se reintenta a su hora, y lo de ayer se le pide cuando toca (como en el latido de siempre). */
+  _oidaCuida() {
+    var self = this, now = Date.now(); if (!this._oida) return;
+    this._oida.queda.forEach(function(u) {
+      var r = self.relays.get(u); if (!r) return;
+      if (!r.ws) { if (now >= (r.retryAt || 0)) self._connect(u); }
+      else if (r.open && self._ayerToca(r)) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r, 0, true); }
+    });
+  },
+  /** Se abrió r. true = es el primero de los sueltos que vuelve: hay internet otra vez para mandar. */
+  _oidaVuelta(r) { if (!this._oidaVuelve || this._oidaVuelve.queda.has(r.url)) return false; this._oidaVuelveFin(); return true; },
+  _oidaVuelveFin() { if (this._oidaVuelve) clearTimeout(this._oidaVuelve.t); this._oidaVuelve = null; },
   _oidaEspera() {
     var self = this;
     if (!self._oidaT) self._oidaT = setTimeout(function() { self._oidaT = null; self._oidaSuelta(); }, OIDA_ESPERA_MS);
@@ -60,24 +98,27 @@ export const netOida = {
   },
   async _oidaSuelta() {
     var self = this;
-    if (self._oida || !_oculta()) return;
-    if (self._oidaOcupada()) { self._oidaEspera(); return; }
-    var x = await self._oidaPregunta(true);
+    if (!_oculta()) return;
+    var antes = self._oida, ocupa = self._oidaOcupada(); if (ocupa) { if (!antes) { medOida('no', [ocupa]); self._oidaEspera(); } return; }
+    var x = await self._oidaPregunta(true), cubre;
     // mientras contestaba pudo volver la app o empezar algo
-    if (!_oculta() || self._oida) return;
-    if (!x || x.corre !== true || x.llamada || !self._oidaCubre(x)) { self._oidaPregunta(!!self._oidaCorta).then(function(y) { self._oidaDice(y); }); return; } // si oye en 2 o más, otra vez en 30 s
-    if (self._oidaOcupada()) { self._oidaPregunta(!!self._oidaCorta); self._oidaEspera(); return; }
-    self._oida = { at: Date.now(), dia: _hoy(), urls: x.urls }; self._oidaCorta = null;
+    if (!_oculta() || self._oida !== antes) return;
+    if (!x || x.corre !== true || x.llamada || !(cubre = self._oidaCubre(x))) { if (antes) { self._oidaDice(x); return; } medOida('no', [!x ? 'no contesta' : x.corre !== true ? 'parado' : x.llamada ? 'llamada' : 'oye en ' + (Number(x.listos) || 0)].concat(_faltan(x, self))); self._oidaPregunta(!!self._oidaCorta).then(function(y) { self._oidaDice(y); }); return; } // si oye en 2 o más, otra vez en 30 s
+    if (self._oidaOcupada()) { if (!antes) { self._oidaPregunta(!!self._oidaCorta); self._oidaEspera(); } return; }
+    var queda = new Set(cubre.no), o = self._oida || { at: Date.now(), dia: _hoy(), sueltos: new Set() }; self._oidaVuelveFin();
+    if (antes) antes.queda.forEach(function(u) { var r = self.relays.get(u); if (!(r && r.open) && x.urls && x.urls.indexOf(u) < 0) queda.add(u); }); // aún abriendo
+    cubre.si.forEach(function(u) { o.sueltos.add(u); }); o.queda = queda; o.urls = x.urls; self._oida = o; self._oidaCorta = null;
     self.relays.forEach(function(r) {
-      var ws = r.ws; if (!ws) return;
+      var ws = r.ws; if (!ws || queda.has(r.url)) return;
       // sin su onclose: no es una caída (ni «sin internet», ni reintento, ni pedir un puente)
       ws.onopen = ws.onmessage = ws.onclose = null; self._ayerOido(r); if (r.open) medCierra(r, 'oida');
       r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false; r.openedAt = 0; r.closedAt = Date.now();
       try { ws.close(); } catch (e) {}
     });
-    self._deafStart(Date.now());
+    if (!antes) self._deafStart(Date.now());
+    if (!antes || cubre.si.length) medOida(queda.size ? 'parte' : 'todo', _faltan(x, self));
     self._oidaNuevo(); // lo que él guardó justo antes de soltar yo, que ya no me llegó
-    console.log('[NET] Con la app detrás escucha el teléfono (' + x.listos + ' relés): suelto mis conexiones'); // i18n-ok: registro
+    console.log('[NET] Con la app detrás escucha el teléfono (' + x.listos + ' relés): suelto mis conexiones' + (queda.size ? ' menos ' + Array.from(queda).map(_relayHost).join(', ') : '')); // i18n-ok: registro
   },
   /** En cada latido: true = sigue escuchando solo el teléfono y no hay nada más que hacer. */
   async _oidaTick() {
@@ -85,6 +126,7 @@ export const netOida = {
     if (this._oida.dia !== _hoy()) this._oidaReabre('día nuevo'); // etiquetas nuevas: las calcula la app y se las da al teléfono // i18n-ok: registro
     else if (_oculta() && !this._oidaOcupada()) this._oidaDice(await this._oidaPregunta(true));
     else { var o = this._oidaOcupada(); this._oidaReabre(o || 'app a la vista', !!o && _oculta()); } // i18n-ok: registro
+    if (this._oida) this._oidaCuida();
     return !!this._oida;
   },
   /** Vuelve a escuchar la app. oye: el teléfono sigue oyendo (se reabre para mandar o bajar algo): a los relés que él oye se les pide solo desde lo
@@ -171,5 +213,15 @@ export const netOida = {
     this._oidaManda('hay algo que mandar' + (que ? ' (' + que + ')' : '')); // i18n-ok: registro
     while (this._oidaAun()) await new Promise(function(ok) { setTimeout(ok, 50); });
   },
-  _oidaFin() { this._oida = null; clearTimeout(this._oidaT); this._oidaT = null; }
+  _oidaFin() {
+    var o = this._oida, self = this; this._oida = null; clearTimeout(this._oidaT); this._oidaT = null; if (!o) return;
+    clearTimeout(o.falta); medOida('vuelve', [], Date.now() - o.at);
+    if (!o.sueltos.size || !Array.from(o.queda).some(function(u) { var r = self.relays.get(u); return r && r.open; })) return;
+    // Con uno propio abierto, «hay internet» vuelve a contar al abrirse el primero de los sueltos, como cuando no quedaba ninguno; ABRE_MS como mucho
+    this._oidaVuelve = { queda: o.queda, t: setTimeout(function() {
+      self._oidaVuelve = null; if (!self.online()) return;
+      self._deafEnd(Date.now()); self._helloAll(!self._greeted);
+      if (self.ble && typeof self.ble._netOnline === 'function') self.ble._netOnline();
+    }, ABRE_MS) };
+  }
 };
