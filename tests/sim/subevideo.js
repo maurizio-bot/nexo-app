@@ -71,7 +71,7 @@ poner('crypto', { subtle: sub, getRandomValues: (a) => webcrypto.getRandomValues
 const mem = {}; poner('localStorage', { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } });
 let lecturas = [];
 const ultFmt = () => { const e = encs.filter((x) => x.state === 'configured').pop(); return e && h264(e.c) ? 1 : 0; };
-global.Capacitor = { Plugins: { NexoBLE: { getPowerStatus: (o) => { if (o && o.corriente) { lecturas.push(ahora); return Promise.resolve({ charging: false, ua: S.ua[ultFmt()], temp: 30 + lecturas.length / 100 }); } return Promise.resolve({ level: S.nivel, charging: S.carga, temp: 30, thermal: S.termico }); } } } };
+global.Capacitor = { Plugins: { NexoBLE: { getPowerStatus: (o) => { if (o && o.corriente) { lecturas.push(ahora); return Promise.resolve({ charging: false, ua: S.ua[ultFmt()], temp: 30 + lecturas.length / 100 }); } return Promise.resolve({ level: S.nivel, charging: S.carga, temp: S.temp, thermal: S.termico }); } } } };
 // La pantalla del teléfono: 120 Hz y, si la app se lo pide y la acepta, 60 (gasta menos)
 const P = { hz: 120, pide: [], no: '', sorda: false };
 if (PANTALLA) { const b = global.Capacitor.Plugins.NexoBLE;
@@ -91,7 +91,7 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
     const mk = (yo, otro) => {
       const t = T[yo] = { v: [], c: [], fin: null };
       const ble = { localNexoId: yo, _quietOut: new Set(), _callOut: new Set(), _bleReadyFor: () => null,
-        lan: { quality: () => ({ up: link === 'lan' }), canReach: () => link === 'lan' }, net: { canReach: () => link === 'net', mailboxOk: () => false, via: () => 'tor', tor: { ready: true }, peers: new Map(), ensureTor() {} },
+        lan: { quality: () => ({ up: link === 'lan' }), canReach: () => link === 'lan' }, net: { bothWifi: () => S.wifi, canReach: () => link === 'net', mailboxOk: () => false, via: () => 'tor', tor: { ready: true }, peers: new Map(), ensureTor() {} },
         sendChatMessage(to, s) { pon(() => { const o = JSON.parse(s); T[otro].calls.onSignal(yo, o.call || o, 'm' + nT); }, 5); return Promise.resolve(); },
         _sendMessageNative(l, tx) { const p = JSON.parse(tx); pon(() => T[otro].calls.onFrame(p, l), S.lat); return Promise.resolve(); } };
       const mf = (o) => { if (cfg.viejo && yo === 'nxb0000002') o = Object.assign({}, o, { chip: null }); /* la anterior no sabe mandarlo */ const ov = o.onVideoPacket; const m = M.createCallMedia(Object.assign({}, o, { onVideoPacket: (b) => { t.v.push([ahora, b[2] * 4, b[3] * 4]); ov(b); } })); t.media = m; return m; };
@@ -110,7 +110,7 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
   const sale = (t, ms) => { const d = t.v.filter((x) => x[0] >= ahora - ms), n = {}; d.forEach((x) => { n[lado(x)] = (n[lado(x)] || 0) + 1; }); return [+(Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 0), Math.round(d.length * 1000 / ms)]; };
   /** Cuántas veces cambió de tamaño */
   const cambios = (t, d) => { let c = 0, u = 0; t.v.filter((x) => x[0] >= d).forEach((x) => { if (u && u !== lado(x)) c++; u = lado(x); }); return c; };
-  const nuevo = (o) => { Object.assign(S, { cam: [480, 640], termico: 0, nivel: 60, carga: false, enc: 4, dec: 3, lat: 5 }, o || {}); };
+  const nuevo = (o) => { Object.assign(S, { cam: [480, 640], temp: 30, wifi: true, termico: 0, nivel: 60, carga: false, enc: 4, dec: 3, lat: 5 }, o || {}); };
   const casos = {
     E1: async () => {
       const L = await llama(); await pasa(3000); const c0 = encs.filter((e) => e.c).map((e) => e.c.width * e.c.height * e.c.framerate), p = sale(L.A, 2000); await pasa(60000); const a = sale(L.A, 5000), b = sale(L.B, 5000), t1 = ahora; await pasa(120000);
@@ -130,6 +130,15 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
     E4: async () => {
       nuevo(); const L = await llama(); await pasa(60000); const a = sale(L.A, 5000); S.termico = 2; await pasa(17000); const b = sale(L.A, 1000); S.termico = 3; await pasa(17000); const c = sale(L.A, 2000); S.termico = 0; await pasa(180000); const d = sale(L.A, 5000);
       ok('E4_calor', a[0] === 640 && b[0] === 240 && b[1] >= 20 && c[0] === 240 && c[1] <= 13 && d[0] === 640, [a, b, c, d]); await L.cuelga();
+    },
+    // Dueño 28-12: «que no caliente de más el teléfono ni drene la batería»: se cuida por la temperatura, antes de que Android avise; y nítida, solo sin gastar datos móviles
+    EC: async () => {
+      nuevo(); const L = await llama(); await pasa(60000); const f = []; for (const t of [30, 37.5, 39.5, 42.5, 41.5, 38.5, 35]) { S.temp = t; await pasa(t === 38.5 || t === 35 ? 300000 : 17000); f.push(sale(L.A, 1000)[0]); }
+      ok('EC_temperatura', f.join() === '640,480,360,240,240,360,640', f); await L.cuelga();
+    },
+    ED: async () => {
+      nuevo({ wifi: false }); const L = await llama(); [L.A, L.B].forEach((t, i) => { const o = i ? L.A : L.B, l = 'p2p:' + (i ? 'nxa0000001' : 'nxb0000002'); t.calls._link = () => l; Object.assign(t.calls.p2p, { ready: () => true, bin: () => false, send: (nx, x) => { pon(() => o.calls.onFrame(JSON.parse(x), 'p2p:de'), S.lat); return true; } }); }); await pasa(120000); const a = sale(L.A, 5000); S.wifi = true; await pasa(120000); const b = sale(L.A, 5000); S.wifi = false; await pasa(5000); const c = sale(L.A, 1000);
+      ok('ED_con_datos_mediana', a[0] === 480 && a[1] >= 23 && b[0] === 640 && c[0] === 480, [a, b, c]); await L.cuelga();
     },
     E5: async () => {
       nuevo({ nivel: 15 }); const L = await llama(); await pasa(90000); const a = sale(L.A, 5000); S.carga = true; await pasa(90000); const b = sale(L.A, 5000);

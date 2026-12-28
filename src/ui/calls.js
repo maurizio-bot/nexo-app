@@ -261,6 +261,7 @@ export class Calls {
   // 07:28: videollamada por Wi-Fi, se apagó el Wi-Fi y la imagen del otro se quedó congelada): en una VIDEOLLAMADA que sigue por
   // Bluetooth, también por Bluetooth, más espaciadas (_camSlideMs: la voz va primero). Empezar una videollamada solo con Bluetooth
   // sigue sin poder (canVideo).
+  _gastaDatos(nx) { var n = this.ble && this.ble.net; return /^p2p:/.test(String(this._link(nx))) && !(n && typeof n.bothWifi === 'function' && n.bothWifi(nx)); }
   _camSlidesLinkOk(link, nexoId) {
     if (!link || this._videoLinkOk(link, nexoId)) return false;
     var l = String(link);
@@ -553,7 +554,7 @@ export class Calls {
         wantCamSlides: function() { var l = self._link(c.nx); return self.call === c && (self._camSlidesLinkOk(l, c.nx) || (videoBtOn() && !!l && !/^(lan|net|p2p):/.test(l))); }, // con video_bt.js, por Bluetooth el codificador del Wi-Fi no trabaja (ni sale foto: _camSlideMs)
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
         // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
-        sube: function() { return self.call === c && c.state === 'active' && !c.held && /^(lan|p2p):/.test(String(self._link(c.nx))) ? { rtt: c.rttMs, lleno: c.vLleno || 0, pedidas: self.stats.vOtra || 0 } : null; }, onTope: function(i) { c.vTope = i; if (self.call === c) self._sendState(c); }, chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
+        sube: function() { return self.call === c && c.state === 'active' && !c.held && /^(lan|p2p):/.test(String(self._link(c.nx))) ? { rtt: c.rttMs, lleno: c.vLleno || 0, pedidas: self.stats.vOtra || 0, datos: self._gastaDatos(c.nx) } : null; }, onTope: function(i) { c.vTope = i; if (self.call === c) self._sendState(c); }, chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
           aviso: function() { c.sinChip = true; var di = function() { if (self.call === c) self._sendState(c); }; di(); setTimeout(di, 400); } },
         // Ronda 2769: la imagen del otro se paró: que mande una completa ('k'); estado de mi cámara y micrófono ('c')
         onNeedKey: function() { if (self.call === c) self._sendPacket(new Uint8Array([1]), 'k'); },

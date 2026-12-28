@@ -20,6 +20,13 @@ var LLENO = 0.7, SOBRA = 0.45;                   // parte del tiempo entre imág
 var MAL_MS = 2000, PRIMERA_MS = 5000, OTRA_MS = 30000, OTRA_MAX_MS = 240000, FALLO_MS = 60000, RED_MS = 6000, VENTANA_MS = 3000, MIN_MEDIDAS = 10;
 export var BATERIA_BAJA = 20;
 
+var TIBIO = [37, 39, 42], ENFRIA = 1.5;         // °C de la batería: de cada uno para arriba, un escalón menos; vuelve cuando baja 1,5 más (sin ir y venir)
+/** Dueño 28-12 («que no caliente de más el teléfono ni drene la batería»): se afloja por la temperatura, antes de que Android avise. antes: lo que había. */
+export function pisoTemp(temp, antes) {
+  if (typeof temp !== 'number') return 0;
+  var p = 0; TIBIO.forEach(function(g, i) { if (temp >= g - (antes > i ? ENFRIA : 0)) p = i + 1; });
+  return p;
+}
 /** Hasta dónde deja subir el teléfono: calor (Android ThermalStatus) y batería. */
 export function pisoEnergia(s) {
   if (!s) return 0;
@@ -50,10 +57,10 @@ export function crearReloj() {
 
 /** Sube y baja un escalón. o: { cambia(escalon|null, texto), avisa(tope) }: null = deja de mandar esto; avisa: lo que el otro no debe pasar. */
 export function crearEscala(o) {
-  var n = ESC_EMPIEZA, viva = false, energia = 0, otro = 0, mal = -1, bien = -1, espera = PRIMERA_MS, subidaAt = -Infinity, redAt = -Infinity, redMin = 0, lleno = -1, pedidas = -1;
+  var n = ESC_EMPIEZA, viva = false, energia = 0, tibio = 0, datos = 0, otro = 0, mal = -1, bien = -1, espera = PRIMERA_MS, subidaAt = -Infinity, redAt = -Infinity, redMin = 0, lleno = -1, pedidas = -1;
   var mio = 0, rMal = -1, rBien = -1, rEspera = OTRA_MS, rSubidaAt = -Infinity;
   var tx = crearReloj(), rx = crearReloj();
-  function piso() { return Math.min(ULT, Math.max(energia, otro)); }
+  function piso() { return Math.min(ULT, Math.max(energia, tibio, datos, otro)); }
   function pon(i, por) {
     if (i === n) return;
     n = i; mal = bien = -1; tx.limpia();
@@ -74,20 +81,21 @@ export function crearEscala(o) {
     nivel: function() { return n; }, ahora: function() { return ESCALA[n]; },
     tope: function() { return mio; },
     tx: tx, rx: rx,
-    energia: function(s) { if (s) energia = pisoEnergia(s); },
+    energia: function(s) { if (s) { energia = pisoEnergia(s); tibio = pisoTemp(s.temp, tibio); } },
     delOtro: function(i) { i = Math.floor(Number(i)); otro = i > 0 ? Math.min(ULT, i) : 0; },
-    /** red: null = por aquí no manda. x: { cola, quieta } (codificador atascado; en miniatura: no se sube) */
+    /** red: null = por aquí no manda; red.datos: alguno de los dos va con datos móviles. x: { cola, quieta } (codificador atascado; en miniatura: no se sube) */
     tick: function(now, red, x) {
       if (!red) { if (viva) { viva = false; mal = bien = -1; tx.limpia(); lleno = pedidas = -1; redMin = 0; o.cambia(null, 'como siempre'); } return; }
+      datos = red.datos ? 1 : 0; // con datos móviles de uno de los dos, 480 como mucho (dueño 28-12: la nítida, solo por Wi-Fi)
       if (!viva) { viva = true; n = Math.max(ESC_EMPIEZA, piso()); espera = PRIMERA_MS; tx.limpia(); o.cambia(ESCALA[n], 'lado ' + ESCALA[n].lado + ' a ' + ESCALA[n].fps + ' fps (empieza)'); return; }
-      if (n < piso()) { pon(piso(), otro >= energia ? 'el otro no puede con más' : 'calor o batería'); return; } // al momento
+      if (n < piso()) { pon(piso(), otro >= piso() ? 'el otro no puede con más' : datos >= piso() ? 'datos móviles' : 'calor o batería'); return; } // al momento // i18n-ok: registro
       var c = tx.carga(now, ESCALA[n].fps), enRed = redMal(now, red), falta = x.cola || c > LLENO;
       if (enRed && now - redAt >= RED_MS && n < ULT) { redAt = now; if (now - subidaAt < FALLO_MS) espera = Math.min(OTRA_MAX_MS, espera * 2); pon(n + 1, 'conexión justa'); return; }
       if (falta) {
         bien = -1; if (mal < 0) mal = now;
         else if (now - mal >= MAL_MS && n < ULT) {
           if (now - subidaAt < FALLO_MS) espera = Math.min(OTRA_MAX_MS, Math.max(OTRA_MS, espera) * 2); // recién subido y no pudo: la próxima vez tarda más
-          pon(n + 1, 'este teléfono no da para más');
+          pon(n + 1, 'este teléfono no da para más'); // i18n-ok: registro
         }
         return;
       }
