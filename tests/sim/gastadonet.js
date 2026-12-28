@@ -83,7 +83,8 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   const enDisco = () => Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + mid + '"'));
   r.abierto_s = await wait(() => (nB.stats.failedSaves || 0) > 0 && (caso !== 'audio' || (B.win.bleInterface._blobIn || new Map()).size > 0), 60); await sleep(300);
   logs.push('=== MUERE ' + mid); await mata(B, nB, () => { nB.failSaves = null; }); r.perdido = !enDisco(); r.estado0 = (await mio()).status;
-  if (caso !== 'corto') { await sleep(3000); await mata(A, nA); SKEW = 26 * 3600000; nA.load(); A = await boot('A', nA); await sleep(1000); }
+  if (caso !== 'corto') { await sleep(3000); await mata(A, nA); SKEW = (caso === 'audio' ? 3 : 26) * 3600000; // (un archivo, a las 24 h, ya no se reintenta solo: regla del dueño)
+    nA.load(); A = await boot('A', nA); await sleep(1000); }
   nB.load(); B = await boot('B', nB); if (caso === 'callado') B.win.NEXO_resyncNote = null; logs.push('=== VUELVE'); const n0 = logs.length, cuenta = (t) => logs.slice(n0).filter((l) => l.includes(t)).length;
   r.fin_s = await wait(async () => enDisco() && /delivered|read/.test((await mio()).status), 100);
   r.estado = (await mio()).status; r.veces = (await B.win.vaultLoadMessages(idA)).filter((m) => m.msgId === mid).length; r.pedido = cuenta('le pido que reenvíe');
