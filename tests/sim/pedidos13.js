@@ -89,7 +89,9 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubb
     r.G_cierra['attach-menu'] = back() === true && m.classList.contains('hidden') && !m.classList.contains('visible');
     if (made) m.remove();
   }
-  r.G_busqueda = typeof w.__nexoCloseSearch === 'function';
+  { await w.bleInterface.openChat('nxaaaa1111'); await sleep(300); const b = d.querySelector('.attach-menu-item[data-type="search"]'); if (b) b.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); // F-237: se lee al abrirla
+    for (let i = 0; i < 100 && !(w.__nexoSearchOn && w.__nexoSearchOn()); i++) await sleep(50);
+    r.G_busqueda = !!w.__nexoSearchOn && w.__nexoSearchOn() === true && back() === true && w.__nexoSearchOn() === false; back(); await sleep(300); }
   r.G_nada_abierto_sale = back() === false;
   r.G_todo = Object.values(r.G_cierra).every(Boolean);
 

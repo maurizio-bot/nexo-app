@@ -75,7 +75,8 @@ const r = { prueba: 'nombrefirmado' };
   B.bi.removeContact(D.id); C.bi.removeContact(D.id);
   for (const p of [B, C]) { await espera(() => filas(p).some((x) => nombre(x) === G), 10000); await abre(p, G); }
   const visto = {}; for (const [k, p] of [['B', B], ['C', C]]) { const f = p.bi.groups._applied; p.bi.groups._applied = function (g, ap) { const x = f.apply(this, arguments); if (g.s && g.s.m.includes(D.id) && !visto[k]) visto[k] = [1, this.memberName(D.id)]; return x; }; }
-  A.win.NEXO_openGroupSettings(gid); await sleep(300); click(A, ad.querySelector('#nexo-gset .gset-add')); await sleep(300);
+  for (const p of [B, C]) { await p.win.NEXO_openGroupSettings(gid); p.win.document.querySelectorAll('.nx-panel').forEach((e) => e.remove()); } // F-237: se lee la primera vez
+  await A.win.NEXO_openGroupSettings(gid); await sleep(300); click(A, ad.querySelector('#nexo-gset .gset-add')); await sleep(300);
   const pk = ad.querySelector('#nexo-gset-addl .gset-pick[data-nx="' + D.id + '"] input'); if (pk) { pk.checked = true; pk.dispatchEvent(new A.win.Event('change')); }
   let calla = true, dijo = null; { const f = A.bi._notePeerName; A.bi._notePeerName = function (nx, n) { if (calla && String(nx).toLowerCase() === D.id) { dijo = n; return; } return f.call(A.bi, nx, n); }; } // D aún no ha contestado
   const t0 = Date.now(); click(A, ad.querySelector('#nexo-gset-addl .gset-save'));

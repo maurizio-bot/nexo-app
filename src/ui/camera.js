@@ -426,8 +426,7 @@ function _editReview() {
     for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     file = new File([u8], 'foto.jpg', { type: 'image/jpeg' });
   } catch (e) { return; }
-  alTocar('photo_edit', function() { return import('./photo_edit.js'); }, function(m) { if (_cameraReview === r) m.openPhotoEditor(file, lista); });
-  function lista(nf) {
+  alTocar('photo_edit', function() { return import('./photo_edit.js'); }, function(m) { if (_cameraReview === r) m.openPhotoEditor(file, function(nf) {
     if (_cameraReview !== r) return;
     var fr = new FileReader();
     fr.onload = function() {
@@ -439,7 +438,7 @@ function _editReview() {
       if (img) { img.onload = function() { r.w = img.naturalWidth || r.w; r.h = img.naturalHeight || r.h; }; img.src = url; }
     };
     fr.readAsDataURL(nf);
-  }
+  }); });
 }
 
 // #94: alternar «ver una vez» en la revisión (👁; foto o vídeo). Se ata en _bindCameraPreviewHandlers.

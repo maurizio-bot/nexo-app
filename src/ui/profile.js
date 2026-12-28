@@ -45,9 +45,12 @@ var _GEAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 function _enHueco(sheet, sel, carga, html, pon) { // la tarjeta ocupa el sitio de su hueco, en cuanto está leída
   carga().catch(carga).then(function(m) { var h = sheet.querySelector(sel); if (!h) return; h.outerHTML = html(m); pon(m); }).catch(function(e) { console.warn('[PANTALLA] No cargó ' + sel + ': ' + ((e && e.message) || e)); });
 }
-function _pasarCuenta(que) { return alTocar('move_account', function() { return import('./move_account.js'); }, function(m) { return m[que](); }); }
+function _pasarCuenta(que, x) { return alTocar('move_account', function() { return import('./move_account.js'); }, function(m) { return m[que](x); }); }
+function _juego() { return import('./nexo_game.js'); }
 function _guia(o) { return alTocar('welcome_guide', function() { return import('./welcome_guide.js'); }, function(m) { return m.welcomeGuide(o); }); }
-if (typeof window !== 'undefined') window.NEXO_welcome = _guia; // pruebas
+if (typeof window !== 'undefined') { window.NEXO_welcome = _guia; window.__nexoOpenGame = function() { return alTocar('nexo_game', _juego, function(m) { return m.openNexoGame(); }); }; } // pruebas
+function _devBuild() { var b = typeof window !== 'undefined' ? window.NEXO_BUILD : ''; return !/^\d+$/.test(String(b || '')); } // solo en desarrollo: C-N6: en una APK (NEXO_BUILD con número) no quedan ganchos que pasen o traigan la cuenta sin pasar por la pantalla (movelock.js)
+if (typeof window !== 'undefined' && _devBuild()) { window.NEXO_moveReceive = function() { return _pasarCuenta('startReceiveAccount'); }; window.NEXO_moveSendTo = function(q) { return _pasarCuenta('sendAccountTo', q); }; }
 
 var _showInfoToast;
 export function profileUse(d) { _showInfoToast = d._showInfoToast; } // [/pegamento]
@@ -172,7 +175,7 @@ function _openProfileSheet() {
   sheet.querySelector('#nexo-open-settings').onclick = function() { _openSettings(true); }; // 3218: atajo; su «atrás» vuelve a Perfil
   // Juego secreto (pedido del dueño): dibujar la «N» de NEXO en el espacio negro de abajo abre el mini-arcade oculto.
   var gz = sheet.querySelector('#nexo-gesture-zone');
-  if (gz) alTocar('nexo_game', function() { return import('./nexo_game.js'); }, function(m) { m.attachNexoUnlockGesture(gz); });
+  if (gz) alTocar('nexo_game', _juego, function(m) { m.attachNexoUnlockGesture(gz); });
   // Ronda 2910: mis datos — cargo lo guardado y guardo al salir de cada campo (change = al perder el foco, no en cada tecla).
   // #dueño 06-11: el nombre NO se edita acá (es el fijo del install); solo teléfono y correo.
   (function () {

@@ -84,7 +84,7 @@ const OPP = 'nx1a2b3c4d';
   click(w, w.document.querySelector('#tetris-overlay .tetris-close')); await sleep(200);
 
   // (4b) juego secreto de la nave: ⏸ pausa, tocar la pantalla sigue
-  const ovg = w.__nexoOpenGame(); await sleep(100);
+  const ovg = await w.__nexoOpenGame(); await sleep(100);
   const cv = ovg && ovg.querySelector('canvas');
   if (cv) cv.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, clientX: 50, clientY: 50 })); w.dispatchEvent(new w.MouseEvent('mouseup', {}));
   r.nave_pausa = click(w, ovg && ovg.querySelector('.nexo-game-pause')) && ovg.__nexoState().paused === true;

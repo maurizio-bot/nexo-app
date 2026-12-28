@@ -73,7 +73,7 @@ const OTRO = 'nx5b5b5b5b';
   // P3 Defensor: cerrar a medias (una sola vez)
   const DK = 'nexo_game_scores_v1';
   w.localStorage.removeItem(DK);
-  w.__nexoOpenGame();
+  await w.__nexoOpenGame(); // F-237: se lee la primera vez
   const ov = w.document.getElementById('nexo-game-overlay');
   const G = ov && ov.__nexoG;
   if (G) { G.started = true; G.running = true; G.score = 250; }

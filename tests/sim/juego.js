@@ -63,6 +63,9 @@ function pathV() { const p = []; for (let t = 0; t <= 1.0001; t += 0.08) p.push(
   const [A] = await Promise.all([boot('A', nA)]);
   const r = { build: path.basename(buildDir) };
   const win = A.win;
+  win.dispatchEvent(new win.Event('nexo:ui:profile')); // F-237: el juego se lee al entrar a Perfil
+  for (let i = 0; i < 100 && !win.__nexoGame; i++) await sleep(50);
+  { const p = win.document.getElementById('nexo-profile-sheet'); if (p) p.remove(); }
   const g = win.__nexoGame;
 
   r.hay_api = !!(g && typeof g.recognizeN === 'function' && typeof g.addScore === 'function' && typeof g.open === 'function');
