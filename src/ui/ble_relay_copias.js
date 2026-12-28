@@ -11,7 +11,7 @@ import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 
 export var CP_COPIAS = 4, CP_CADUCA_MS = 30 * 60000, CP_AJENAS = 200;   // topes aprobados por el dueño: no se cambian sin él
 var ARCHIVO = 'nexo_relay_copias.json', POR_VEZ = 20, OFRECE_MAX = 60, X_MAX = 8000, PEDIDA_MS = 60000, LISTO_MS = 900;
-var BUSCA_MIO_MS = 60000, BUSCA_AJENO_MS = 120000, OTRA_VEZ_MS = 10 * 60000;
+var BUSCA_MIO_MS = 60000, BUSCA_AJENO_MS = 120000, OTRA_VEZ_MS = 10 * 60000, LLAMA_MS = 2 * 60000;
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _radio(d) { return !!d && !/^(lan|net|gw)/i.test(String(d)); }
@@ -129,7 +129,9 @@ export const COPIAS = {
   },
   _cpOfrece(dev) {
     var self = this, e = self._cp(), k = _mac(dev), yo = _nid(self._duenoReal(dev)), ya = (e.dicho.get(k) || {}).ids || {}, ep = ridEpoch();
-    var l = Array.from(e.l.values()).filter(function(c) { return ya[c.id] !== ep && c.de !== k && c.nx !== yo; }).slice(0, OFRECE_MAX);
+    var tok = (self.anon.get(k) || {}).tok, va = function(c) { return c.nx ? 0 : tok && c.d.indexOf(tok) >= 0 ? 1 : 2; };
+    // lo mío antes que lo ajeno, y lo que es para él antes que el resto: con 200 ajenas, lo mío quedaba detrás de tres tandas y el encuentro acababa
+    var l = Array.from(e.l.values()).filter(function(c) { return !c.fin && ya[c.id] !== ep && c.de !== k && c.nx !== yo; }).sort(function(a, b) { return va(a) - va(b); }).slice(0, OFRECE_MAX);
     if (!l.length) return Promise.resolve();
     if (!yo) self.pasoMarca(dev);
     // un resumen por cada código que puede estar usando ahora: quien no sabe el código no aprende nada
@@ -238,7 +240,9 @@ export const COPIAS = {
     if (!c || !_hex64(p.p)) return;
     return _sha(p.p).then(function(v) {
       if (v !== c.v || !e.l.has(c.id)) return; // no la abrió: se queda
-      e.dadas.set(c.id, { p: p.p, ex: c.ex }); e.l.delete(c.id); e.n.entregadas++; self._cpGuarda();
+      e.dadas.set(c.id, { p: p.p, ex: c.ex });
+      if (c.nx) { c.fin = 1; c.n = 0; c.x = {}; } else e.l.delete(c.id); // la mía queda apuntada hasta que caduque: sin ✓✓ aún, se volvía a cerrar y salían otras 4
+      e.n.entregadas++; self._cpGuarda();
       console.log('[COPIAS] Entregada una copia' + (c.nx ? ' mía' : ' de otro teléfono'));
     });
   },
@@ -247,8 +251,11 @@ export const COPIAS = {
   copiasVe(dev, tok, nx) {
     var self = this, e = self._cp(), book = self.ble && self.ble._ridBook, hay = false;
     if (!e.l.size || self._cpCalla()) return;
-    e.l.forEach(function(c) { if (!hay && c.nx !== nx && c.d.some(function(d) { return tok ? d === tok : !!(book && _nid(book.lookup(d)) === nx); })) hay = true; });
-    if (hay) { if (nx) self._connectNearby(nx); else self._connectAnon(dev, true); }
+    e.l.forEach(function(c) { if (!hay && !c.fin && c.nx !== nx && c.d.some(function(d) { return tok ? d === tok : !!(book && _nid(book.lookup(d)) === nx); })) hay = true; });
+    // quien no la recoge (versión anterior, app cerrada) seguiría a la vista: no se le llama en cada anuncio
+    var q = 'v|' + (tok || nx), now = Date.now();
+    if (!hay || now - (e.cruce.get(q) || 0) < LLAMA_MS) return;
+    if (nx) { self._connectNearby(nx); e.cruce.set(q, now); } else if (self._connectAnon(dev, true)) e.cruce.set(q, now);
   },
   // Cada 30 s. Con un texto mío sin camino se busca a quien dárselo; con copias de otros, a su destinatario (la mitad de veces). Sin nada, nada.
   copiasRepasa() {
@@ -271,7 +278,7 @@ export const COPIAS = {
   },
   /** Para el diagnóstico */
   copiasTexto() {
-    var e = this._cp(), a = 0, m = 0; e.l.forEach(function(c) { if (c.nx) m++; else a++; });
+    var e = this._cp(), a = 0, m = 0; e.l.forEach(function(c) { if (c.nx) m += c.fin ? 0 : 1; else a++; });
     return a || m || e.n.llevadas || e.n.dadas || e.n.recibidas ? 'copias: mías ' + m + ', de otros ' + a + '; dejadas ' + e.n.dadas + ', recogidas ' + e.n.llevadas + ', entregadas ' + e.n.entregadas + ', recibidas ' + e.n.recibidas : ''; // i18n-ok: diagnóstico
   }
 };

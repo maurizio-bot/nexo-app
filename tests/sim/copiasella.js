@@ -6,6 +6,8 @@
 //  Con C de verdad y mensajes hechos a mano: S1 lo no pedido no entra · S2 «listo» sin la prueba no borra · S3 «es mía» sin el código no se da
 //  S4 caduca a los 30 min · S5 con 200 ajenas no entra otra del mismo enlace, y la cola del puente y lo propio siguen · S6 nadie reparte más de 4
 //  S7 batería baja: no recoge
+//  Lectura en frío (28-12): P7 tampoco AL ENTREGAR le llega a C el NEXO ID de A ni el de B (el ✓✓ salía por él) · P8 A, avisado de que ya llegó, no
+//  vuelve a dejar otras 4 · S8 lleno de ajenas, lo propio se ofrece primero · S9 a quien no la recoge no se le llama sin parar
 // Uso: node copiasella.js <dir_build>
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -48,7 +50,8 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   [A, B, C, D].forEach((p) => { p.win.bleInterface.setVisible(false); });
   // lo que las copias mandan por radio, por teléfono: [paquetes, bytes]
   const cuenta = [A, B, C].map((p) => { const c = [0, 0], b = p.win.bleInterface, s0 = b._sendMessageNative.bind(b); b._sendMessageNative = (d, t, ...x) => { if (typeof t === 'string' && t.includes('"cp":"')) { c[0]++; c[1] += t.length; } return s0(d, t, ...x); }; return c; });
-  radio.block(nA, nB); radio.block(nC, nD); await sleep(3000); r.anuncian = [nA, nB, nC].map((n) => String(n.advertisingId).slice(0, 2));
+  const oyeC = [], emC = nC.emit; nC.emit = function (ev, d) { if (ev === 'onPayloadReceived') oyeC.push(JSON.stringify(d).toLowerCase()); return emC.apply(this, arguments); };
+  radio.block(nA, nB); radio.block(nC, nD); await sleep(3000); oyeC.length = 0; r.anuncian = [nA, nB, nC].map((n) => String(n.advertisingId).slice(0, 2));
   const T = 'nos vemos en la puerta norte';
   sendText(A, T); await sleep(1500);
   A.win.NEXO_sendAttachment('image', Buffer.alloc(3000, 7).toString('base64'), { format: 'jpg', mime: 'image/jpeg' }, { contactId: idB });
@@ -65,7 +68,12 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   r.llega_s = await wait(async () => (await enB(T)) > 0, 100); ok('P1c_B_lo_recibe', r.llega_s !== null);
   if (r.llega_s === null) logs.push('=== ' + JSON.stringify({ copia: lleva().map((c) => [c.d, c.de, c.n, c.ex - Date.now()]), ve: [...rel(C).anon.values()].map((x) => [x.tok, x.deviceId, Date.now() - x.ts]), B: nB.advertisingId, suyos: await rel(B)._cpMios(), paso: [...rel(C).transient.keys()], falla: [...(rel(C)._passFail || [])], listos: [...C.win.bleInterface._deviceStates].map((x) => [x[0], x[1].state]), ofreci: [...rel(C)._cp().ofreci.keys()], dicho: [...rel(C)._cp().dicho.keys()] }));
   r.borra_s = await wait(() => lleva().length === 0, 15); ok('P3_C_la_borra', r.llega_s !== null && r.borra_s !== null);
-  radio.block(nB, nC); await sleep(1000); radio.unblock(nA, nB);
+  await sleep(15000); const deB = oyeC.filter((x) => x.includes('"bb:bb')), chiva = deB.filter((x) => x.includes(idA) || x.includes(idB)); ok('P7_al_entregar_C_no_se_entera', chiva.length === 0 && deB.length > 0, // (A sí le dice a quién busca, con su 'rq' de siempre)
+    chiva.map((x) => (x.includes(idA) ? 'A ' : '') + (x.includes(idB) ? 'B ' : '') + x.slice(0, 140)).slice(0, 2));
+  ok('P7b_B_no_toma_a_C_por_A', ![...B.win.bleInterface._macToNexoId.entries()].some((x) => x[1] === idA && x[0].startsWith('cc')) && !rel(B).nextHop(idA));
+  radio.block(nB, nC); await sleep(1000); radio.unblock(nA, nC); rel(A)._cp().cruce.clear(); rel(A)._lastScanAt = 0;
+  r.avisada_s = await wait(() => rel(A)._cp().n.entregadas > 0, 100); await sleep(34000); ok('P8_no_deja_otras', r.avisada_s !== null && rel(A)._cp().n.dadas === 1 && lleva().length === 0, [r.avisada_s, rel(A)._cp().n, lleva().length]);
+  radio.block(nA, nC); await sleep(1000); radio.unblock(nA, nB);
   r.visto_s = await wait(async () => /delivered|read/.test((await deA(T)).status), 60); await sleep(3000);
   ok('P4_visto_y_una_sola_vez', r.visto_s !== null && (await enB(T)) === 1, [r.visto_s, await enB(T)]);
   r.radio = JSON.parse(JSON.stringify(cuenta)); r.escaneos_del_puente = ['A', 'B', 'C'].map((k) => logs.filter((l) => l.includes('[' + k + '] ') && l.includes('Auto-scan pedido (puente)')).length); r.dejadas = rel(A)._cpE && rel(A)._cpE.n.dadas; ok('P6_una_sola_copia_en_C', r.dejadas === 1, r.dejadas);
@@ -86,6 +94,9 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
     for (let k = 0; k < 13; k++) { const ids = Array.from({ length: 20 }, () => hx(16)); await ofrece(ids); for (const x of ids) R.intercept(Object.assign({ v: 1, type: 'rp' }, cop(x)), '', X); await sleep(120); }
     const cola0 = R.queue.length; ok('S5a_tope_200', e.l.size === 200, e.l.size); const i2 = hx(16); await ofrece([i2], Y); await manda(cop(i2), Y); ok('S5b_otro_enlace_si_cabe', e.l.has(i2) && e.l.size === 200, e.l.size); ok('S5c_la_cola_del_puente_igual', R.queue.length === cola0);
     R.power = { level: 10, charging: false, powerSave: false, ts: Date.now() }; sale.length = 0; const i3 = hx(16); await ofrece([i3], Y); ok('S7_bateria_baja_no_recoge', !sale.some((s) => s[1].cp === 'dame'));
+    sale.length = 0; const propia = hx(16); e.l.set(propia, { id: propia, nx: id(D), mid: 'm', n: 5, ex: Date.now() + 60000, d: ['Rabcdefghi'], v: hx(64), x: {} }); e.dicho.clear(); await R._cpOfrece('EE:EE:EE:EE:EE:03');
+    const of = sale.find((s) => s[1].cp === 'tengo'); ok('S8_lo_propio_primero', !!of && of[1].l.length === 60 && of[1].l[0][0] === propia); e.l.delete(propia);
+    let llama = 0; R._connectAnon = () => { llama++; return true; }; for (let k = 0; k < 6; k++) R.copiasVe('EE:EE:EE:EE:EE:04', 'Rabcdefghi', ''); C.salto = 5 * 60000; R.copiasVe('EE:EE:EE:EE:EE:04', 'Rabcdefghi', ''); ok('S9_no_se_le_llama_sin_parar', llama === 2, llama);
     C.salto = 31 * 60000; R._cpCaduca(); ok('S4b_caducan', e.l.size === 0, e.l.size);
   } else ok('S_sin_copias', false);
   // lo que cuesta: paquetes 'cp' y letras por teléfono en todo el paseo
