@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "Bu isteğin süresi doldu.",
   mv_c_listo: "Tamam. {name} kendi telefonunda devam edebilir.",
   mv_c_cancela: "{name} iptal etti: hesabı başka bir telefona geçmeyecek.",
+  call_bt_video_off: "Sinyal zayıf: şimdilik yalnızca ses",
   ps_1_t: "{name} yakında: internetsiz deneyin",
   ps_1: "İki telefonda da Wi-Fi'yi ve mobil veriyi kapatın.",
   ps_apagar: "İnterneti kapat",

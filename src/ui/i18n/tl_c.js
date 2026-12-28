@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "Nag-expire na ang kahilingang ito.",
   mv_c_listo: "Tapos na. Makakapagpatuloy na si {name} sa telepono niya.",
   mv_c_cancela: "Kinansela ni {name}: hindi lilipat ang account niya sa ibang telepono.",
+  call_bt_video_off: "Mahina ang signal: boses lang muna",
   ps_1_t: "Malapit si {name}: subukan nang walang internet",
   ps_1: "Patayin ang Wi-Fi at data sa dalawang telepono.",
   ps_apagar: "Patayin ang internet",

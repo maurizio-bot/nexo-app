@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "이 요청은 만료되었습니다.",
   mv_c_listo: "완료. {name} 님이 자기 휴대전화에서 계속할 수 있습니다.",
   mv_c_cancela: "{name} 님이 취소했습니다. 계정은 다른 휴대전화로 옮겨지지 않습니다.",
+  call_bt_video_off: "신호 약함: 지금은 음성만 가능",
   ps_1_t: "{name}님이 근처에 있어요: 인터넷 없이 해 보세요",
   ps_1: "두 휴대전화에서 Wi-Fi와 데이터를 꺼 주세요.",
   ps_apagar: "인터넷 끄기",

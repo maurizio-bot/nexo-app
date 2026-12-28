@@ -2185,7 +2185,7 @@ class NativePhone {
       _kViejoHasta: null, // (marca: los cuatro métodos de arriba solo existen con el Kotlin de antes del paso 3; ver plugin())
       sendBinary: wrap('sendBinary', (c) => {
         if (self.opts.noBinNative) return c.reject('"NexoBle.sendBinary()" is not implemented on android', 'UNIMPLEMENTED');
-        const raw = c.getString('deviceId') || '', header = c.getString('header') || '', data = c.getString('data');
+        const raw = c.getString('deviceId') || '', header = c.getString('header') || '', data = c.getString('data'), alta = c.getBoolean('alta', false); // alta: como el Kotlin, delante de los archivos y con su atraso
         if (!raw || !header || data == null) return c.reject('deviceId, header y data requeridos');
         if (classify(raw) === 'invalid') return c.reject('ID invalido: no es NXID ni MAC', 'INVALID_DEVICE_ID');
         setTimeout(() => {
@@ -2200,15 +2200,15 @@ class NativePhone {
           const q = peerAddr && self.writeQ && self.writeQ.get(norm(peerAddr));
           if (q && q.items.length > 0 && q.items.length + writes.length > 500) return c.reject('Cola de escritura llena', 'BLE_BUSY');
           const mid = (self._mid = (self._mid || 0) + 1);
-          const first = self._sendSingleChunk(mac, writes[0], { mid, baja: true, last: writes.length === 1 });
+          const first = self._sendSingleChunk(mac, writes[0], { mid, baja: !alta, last: writes.length === 1 });
           // 13-12 (colacruzada): sin enlace con esa dirección = NOT_CONNECTED, como el Kotlin (antes BLE_BUSY: la app lo tomaba por cola llena)
           // conectándose (cliente en el aire o sin terminar la puesta en marcha): el Kotlin lo encola y espera (WriteRetry.waitForClientSetup):
           // es esperar, no «sin enlace» (condición 2 de la revisora: no gasta reintentos ni baja el contacto)
           const clW = self.clients.get(mac);
           if (!first.sent && clW && clW.state === 'connecting') return c.reject('Enlace con ' + mac + ' conectándose', 'BLE_BUSY');
           if (!first.sent) return c.reject('Sin enlace con ' + mac, self.opts.sinEnlaceBusy ? 'BLE_BUSY' : 'NOT_CONNECTED');
-          writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, baja: true, last: k === writes.length - 2 }));
-          c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu });
+          writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, baja: !alta, last: k === writes.length - 2 }));
+          c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu, atraso: self._atraso(mac) });
         }, 0);
       }),
       // Kotlin 15-12 (dropQueuedTextImpl, WritePacing.unstartedCopies): acuse llegado → fuera las copias de ese texto aún sin empezar

@@ -124,7 +124,7 @@ export const BLE_RECEIVE_METHODS = {
       if (pv0 && pv0.type === 'vf') {
         // #128: primero a la llamada de GRUPO (onFrame devuelve true si el tramo es suyo); si no, a la 1-a-1
         if (self.gcall && self.gcall.onFrame(pv0, data.deviceId)) return Promise.resolve(null);
-        if (self.calls) self.calls.onFrame(pv0, data.deviceId); // ronda 2768: y por dónde llegó
+        if (self.calls) self.calls.onFrame(pv0, data.deviceId, pv0.k === 'm' && typeof data.bin === 'string' ? Uint8Array.from(atob(data.bin), function(x) { return x.charCodeAt(0); }) : undefined); // ronda 2768: y por dónde llegó; 'm' (video_bt.js) va en binario
         if (self.calls2) self.calls2.onFrame(pv0, data.deviceId); // #220: la segunda llamada (cada una solo acepta los suyos, por id)
         return Promise.resolve(null);
       }

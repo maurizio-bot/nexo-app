@@ -292,7 +292,7 @@ function _style() {
     '#nexo-call-screen.nc-video.nc-live .nc-center{opacity:0;pointer-events:none}',
     // Ronda 2769: sin imagen del otro (su cámara apagada, sin cámara o aún sin imagen): su foto y el motivo, no negro
     '#nexo-call-screen.nc-video.nc-live.nc-novideo .nc-center{opacity:1}',
-    '#nexo-call-screen.nc-novideo .call-remote-video{visibility:hidden}',
+    '#nexo-call-screen.nc-novideo .call-remote-video{visibility:hidden}', '#nexo-call-screen.nc-bt .call-remote-video.nc-full{margin:auto;width:min(64vw,260px);height:auto;border-radius:24px;object-fit:cover}',
     // 13-11 (dueño): compartir pantalla. Barra roja arriba mientras comparto (tocarla detiene); el aviso antes de empezar;
     // la pantalla del otro se ve ENTERA (nunca recortada) y sin espejo, y se puede ampliar con dos dedos
     '#nexo-call-screen .nc-scrbar{position:absolute;left:0;right:0;top:0;z-index:12;background:#dc2626;color:#fff;font-size:14px;font-weight:600;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;cursor:pointer}',
@@ -536,7 +536,7 @@ function _videoLayout(el, st) {
   _screenBar(el, st);
   el.classList.add('nc-live');
   // Ronda 2769: sin imagen del otro, su foto y el motivo (antes la pantalla quedaba negra)
-  el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive());
+  el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive()); el.classList.toggle('nc-bt', !st.peerScreen && calls.btVista()); // video_bt.js: es chica, en un recuadro
 }
 
 // 13-11: compartir pantalla — barra roja mientras comparto (tocarla detiene) y aviso antes de empezar
@@ -583,7 +583,7 @@ function _warnText(st, name) {
   if (st.video && st.camState === 'retry' && !st.cameraOff) return t('call_cam_retrying', 'Tu cámara no está disponible: reintentando…');
   if (st.video && st.camState === 'none' && _camBlocked(st)) return t('call_cam_no_perm', 'Nexbeat no tiene permiso para la cámara: toca aquí para darlo');
   if (st.video && st.camState === 'none') return t('call_cam_voice_only', 'Tu cámara no funciona: solo voz');
-  return st.vozBt && st.vozBt.floja(Date.now()) ? t('call_bt_weak', 'Tienes una señal débil') : ''; // dueño 27-12
+  if (st.btNo && st.vbt && st.vbt.activo() && !st.cameraOff) return t('call_bt_video_off', 'Señal débil: por ahora, solo voz');  return st.vozBt && st.vozBt.floja(Date.now()) ? t('call_bt_weak', 'Tienes una señal débil') : ''; // dueño 27-12
 }
 // 3098: la cámara no abre porque el permiso de NEXO está bloqueado (el Honor del 14-11: tres «NotAllowedError» y solo voz)
 function _camBlocked(st) { return !!st && st.camState === 'none' && /NotAllowed|PermissionDenied/.test(String(st.camError || '')); }
@@ -592,7 +592,7 @@ function _camBlocked(st) { return !!st && st.camState === 'none' && /NotAllowed|
 function _peerVideoText(st, isBt) {
   if (st.peerCam === 'off') return t('call_peer_cam_off', 'Cámara apagada');
   if (st.peerCam === 'none') return t('call_peer_cam_none', 'Sin cámara: solo voz');
-  if (st.peerCam === 'retry') return t('call_peer_cam_retry', 'Su cámara no está disponible');
+  if (st.peerCam === 'retry') return t('call_peer_cam_retry', 'Su cámara no está disponible'); if (isBt && st.peerBtNo) return t('call_bt_video_off', 'Señal débil: por ahora, solo voz');
   return isBt ? t('call_no_wifi_voice_only', 'Sin Wi-Fi: solo voz (el vídeo vuelve con el Wi-Fi)') : t('call_waiting_image', 'Esperando imagen…');
 }
 
@@ -742,7 +742,7 @@ function _render(st) {
         // Ronda 2769: en videollamada los avisos van arriba; sin imagen del otro, debajo de su nombre el motivo
         var w = _warnText(cur, name);
         if (warnbar) warnbar.textContent = w;
-        note.textContent = el.classList.contains('nc-novideo') ? _peerVideoText(cur, _isBtLink(st.nx)) + (w ? ' · ' + w : '') : w;
+        var pv = el.classList.contains('nc-novideo') ? _peerVideoText(cur, _isBtLink(st.nx)) : ''; note.textContent = pv + (w && w !== pv ? (pv ? ' · ' : '') + w : ''); // lo mismo de los dos lados, una vez
       } else note.textContent = _warnText(cur, name) || (bridgeOf(_bi()) ? t('call_bridge_note', 'Unidas por tu teléfono: si cuelgas, termina para los dos') : '');
     };
     upd(); _tick = setInterval(upd, 1000);
