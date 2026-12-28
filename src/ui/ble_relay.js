@@ -247,7 +247,8 @@ export class BleRelay {
     var rt = this.routes.get(d);
     if (!rt || Date.now() - rt.ts > (rt.ttl || ROUTE_TTL_MS)) return null;
     if (rt.nearby || (sinGw && rt.net)) return null; // a la vista pero sin conectar: _connectNearby
-    if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usableVia, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
+    var cerca = !!(opts && opts.cerca); // F-253: solo quien llega a él sin internet
+    if (this._rtPenal(d, rt.via) || (cerca && rt.net)) return this._rtAlt(d, rt.via, usableVia, files, cerca); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
     // 3021: un puente que no confirmó ni un trozo de un archivo queda fuera para ARCHIVOS un rato (bridgeStalled)
     if (files && this._stalledVia && (this._stalledVia.get(_nid(rt.via)) || 0) > Date.now()) return null;
     var dev = usableVia(this.neighbors.get(rt.via), rt.via);
@@ -267,7 +268,8 @@ export class BleRelay {
 
   // Ruta por otro teléfono (null si hay enlace directo o no hay ruta)
   relayHop(dst, opts) {
-    var gw = this.ble && this.ble.net && this.ble.net.gw, h = this.nextHop(dst, gw && gw.rec && gw.rec.sinSalto(opts && opts.files) ? Object.assign({ sinGw: true }, opts) : opts); // F-150: agotado, el internet de otro no es «directo»
+    var gw = this.ble && this.ble.net && this.ble.net.gw; if (!(opts && opts.files) && this._miBuzonLlega(dst)) opts = Object.assign({ cerca: true }, opts); // F-253
+    var h = this.nextHop(dst, gw && gw.rec && gw.rec.sinSalto(opts && opts.files) ? Object.assign({ sinGw: true }, opts) : opts); // F-150: agotado, el internet de otro no es «directo»
     if (!h || (h.direct && !h.paso)) return null;
     return this.esPaso(h.deviceId) && !(this.ble._sealKeyFor && this.ble._sealKeyFor(_nid(dst))) ? null : h; // F-120: por un desconocido, solo sellado
   }

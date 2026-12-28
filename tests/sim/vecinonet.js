@@ -121,8 +121,9 @@ const online = (p) => p.win.bleInterface.net.online();
   rel._rtOffer(idC, idB, 2, Date.now(), undefined, true);
   porNet = false; anuncia(); ok.K5_de_cerca_si = (await waitFor(() => ruta() && ruta().net === false && !!rel.relayHop(idC), 10000)) !== null;
   porNet = true; anuncia(); await waitFor(() => ruta() && ruta().net === true, 10000);
-  rel.neighbors.set('nxcercano1', rel.neighbors.get(idB)); rel._rtOffer(idC, 'nxcercano1', 3, Date.now(), undefined, false);
-  const h6 = rel.relayHop(idC); r.K6 = h6 && h6.via; ok.K6_el_que_llega_de_cerca = r.K6 === 'nxcercano1'; rel.neighbors.delete('nxcercano1'); rel._rtAlts.get(idC).delete('nxcercano1');
+  const D1 = '11:22:33:44:55:66', gs = a._getDeviceState; a._getDeviceState = function (d) { return d === D1 ? { state: 'ready_to_chat' } : gs.apply(a, arguments); }; // su enlace es Bluetooth
+  rel.neighbors.set('nxcercano1', D1); rel._rtOffer(idC, 'nxcercano1', 3, Date.now(), undefined, false);
+  const h6 = rel.relayHop(idC); r.K6 = h6 && h6.via; ok.K6_el_que_llega_de_cerca = r.K6 === 'nxcercano1'; a._getDeviceState = gs; rel.neighbors.delete('nxcercano1'); rel._rtAlts.get(idC).delete('nxcercano1');
   clearInterval(reloj); corta(B); await sleep(500); vuelve(C);
   r.llega_s = await waitFor(() => has(C, idA, 'para cuando vuelvas'), 60000);
   r.ok_s = await waitFor(async () => /delivered|read/.test(String(await stOf(A, idC, 'para cuando vuelvas'))), 30000); await sleep(1000);
