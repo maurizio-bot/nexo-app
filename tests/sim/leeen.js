@@ -8,6 +8,7 @@
 //  E5  sin anuncio: como hasta la 3167 (los míos abiertos sin pausa que no son solo de escucha);
 //  E7  «listo por internet» solo con alguno de SUS relés abierto y sin pausa (si no, se abre uno suyo);
 //  E8  saludo con su reloj adelantado (≤ 5 s): oído al instante, lastRx nunca en el futuro;
+//  E9  al abrir la app, lo primero que recibe el teléfono ya lleva los de reserva (F-240);
 //  E6  la parte nativa recibe lo mismo: lo que escucho (también lo), dónde lee cada contacto y las pausas; y las pausas que pone el nativo
 //      se respetan al volver la app.
 // Uso: node leeen.js [dir_build]
@@ -136,7 +137,13 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.E8_muy_futuro_no = net._peer(B).lastRx === rxAntes;
   r.E8 = r.E8_adelantado_oido && r.E8_no_futuro && r.E8_muy_futuro_no;
 
-  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E6b && r.E7 && r.E8;
+  // E9 (F-240): al abrir la app, lo PRIMERO que se le dice al teléfono ya lleva los de reserva que se escuchan. Sin ellos cerraba esas conexiones, ya
+  //     identificadas («relé quitado»), y a los segundos se le volvían a dar.
+  const cfgs = []; global.window.Capacitor.Plugins.NexoBLE = { netBgConfig: async (c) => { cfgs.push(c.lo.slice().sort().join()); return {}; }, netBgDrain: async () => ({ events: [] }) };
+  const otra = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [] }); otra._presTick = () => {}; otra._presPublish = async () => false;
+  await otra.tick(); for (let i = 0; i < 100 && [...otra.relays.values()].filter((x) => x.open).length < 2; i++) await sleep(50);
+  await otra.tick(); await sleep(300); await otra._bgConfig(); r.E9_lo = cfgs.map((x) => x.split(',').filter(Boolean).length); r.E9 = cfgs.length > 0 && cfgs.every((x) => x === [S0, S1].sort().join());
+  const ok = r.E9 && r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E6b && r.E7 && r.E8;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LEEEN ' + JSON.stringify(r));
   try { net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); } catch (e) {}
