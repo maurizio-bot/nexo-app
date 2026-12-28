@@ -36,7 +36,7 @@ internal object MedidaBatHome {
         val ls = java.io.File("/proc/self/task").list()?.mapNotNull { try { java.io.File("/proc/self/task/$it/stat").readText() } catch (e: Exception) { null } } ?: emptyList()
         val o = org.json.JSONObject(); for ((n, ms) in hilos.foto(ls, msTic)) if (ms >= 1000L) o.put(n, ms); return o
     }
-    private fun red(): org.json.JSONObject { val o = org.json.JSONObject(); for ((c, v) in CuentaRed.shared.foto()) o.put(c, org.json.JSONArray(v.toList())); return o }
+    private fun red(): org.json.JSONObject { val o = org.json.JSONObject(); for ((c, v) in CuentaRed.shared.foto()) o.put(c, org.json.JSONArray(v.toList())); TorKeep.trafico()?.let { t -> o.put("tor_red", org.json.JSONArray(listOf(t[0] / CuentaRed.MTU, t[0], t[1] / CuentaRed.MTU, t[1]))) }; return o }
     /** Lo que se manda a usage_power.js. `cpu` es la del proceso principal: la parte web corre en otro proceso y Android no deja leerla. */
     /** `gasto` (F-191 b): también los hilos y la red; leer los hilos cuesta, solo lo pide la muestra de usage_power.js. */
     fun json(ctx: Context, gasto: Boolean = false): org.json.JSONObject {

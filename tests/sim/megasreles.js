@@ -1,7 +1,7 @@
 // F-226 (dueño 27-12: 161 MB de datos móviles en un día y el 70 % «resto»): el resumen dice los MEGAS por causa con datos móviles.
 //  M1  NetLink de verdad con 2 relés que piden identificarse: lo que baja de ellos se reparte en identificaciones, la copia del otro relé y lo
 //      atrasado que se vuelve a bajar al reconectar (y nada de eso si no lo hay);
-//  M2  junto a lo del teléfono, los archivos y la actualización, y el resto hasta el total de Android; por Wi-Fi no sale;
+//  M2  junto a lo del teléfono, los archivos y la actualización (una vez, y aparte lo de las descargas que se cortaron: F-239), y el resto hasta el total de Android; por Wi-Fi no sale;
 //  M3  lo que se manda solo lleva los megas de lo técnico, y lo que hace la persona (archivos y llamadas) en una sola parte.
 // Uso: node megasreles.js [dir_build]
 'use strict';
@@ -31,11 +31,11 @@ const sleep = (ms) => new Promise((z) => setTimeout(z, ms)), hasta = async (f, m
   r.cuentas = { c1, c2 };
   r.M1 = r.abre && r.llegan && /relés de la app \d+ KB \(identificaciones \d+ KB\)/.test(r.solo_abrir) && !!c1.rele_app_cop && c1.rele_app_cop[1] >= 60000 && !c1.rele_app_rep && !!c2.rele_app_rep && c2.rele_app_rep[1] >= 100000 && !c2.rele_app_cop && llegan.length === 4;
   // M2: lo del teléfono (CuentaRed.kt), un archivo por el buzón y una actualización
-  red = { rele: [100, 2 * MB, 9000, 38 * MB], rele_id: [900, MB, 0, 0], rele_cop: [0, 0, 3000, 12 * MB], rele_rep: [0, 0, 4000, 20 * MB], rele_buz: [50, MB, 0, 0] };
+  red = { rele: [100, 2 * MB, 9000, 38 * MB], rele_id: [900, MB, 0, 0], rele_cop: [0, 0, 3000, 12 * MB], rele_rep: [0, 0, 4000, 20 * MB], rele_buz: [50, MB, 0, 0], app: [0, 0, 45000, 60 * MB], tor_red: [0, MB, 2000, 2 * MB] };
   const { redRele } = await importSrc('core/diag/uso_red.js'); for (let i = 0; i < 100; i++) redRele({}, JSON.stringify(['EVENT', { kind: 1064, content: 'y'.repeat(52400) }]), true);
-  D.usoBajaEmpieza(9999); D.usoBajaAcaba(9999, 41 * MB); power = Object.assign({}, power, { rx: 101 * MB }); await P.sample(); const l = r.linea = linea();
-  r.M2 = /^datos móviles por causa: actualizaciones 41 MB · relés del nativo 40 MB \(identificaciones 1 MB, copias de otro relé 12 MB, atrasado repetido 20 MB, archivos 1 MB\) · buzón de archivos 5 MB · relés de la app \d+ KB \(.*\) · resto 1[45]([,.]\d)? MB$/.test(l);
-  power = Object.assign({}, power, { net: 'Wi-Fi' }); await P.sample(); red = Object.assign({}, red, { rele: [100, 3 * MB, 9000, 60 * MB] }); power = Object.assign({}, power, { rx: 150 * MB }); await P.sample(); r.M2w = linea() === l;
-  const s = r.manda = sinUso(l); r.M3 = /actualizaciones 41 MB · relés del nativo 40 MB \(identificaciones 1 MB, copias de otro relé 12 MB, atrasado repetido 20 MB\)/.test(s) && / · archivos y llamadas 5 MB · resto /.test(s) && !/buzón/.test(s);
+  D.usoBajaEmpieza(9999); D.usoBajaAcaba(9999, 41 * MB); power = Object.assign({}, power, { rx: 121 * MB, prx: 80000, ptx: 20000 }); await P.sample(); const l = r.linea = linea();
+  r.M2 = /^datos móviles por causa: actualizaciones 60 MB \(descargas cortadas o repetidas 19 MB\) · relés del nativo 40 MB \(identificaciones 1 MB, copias de otro relé 12 MB, atrasado repetido 20 MB, archivos 1 MB\) · buzón de archivos 5 MB · relés de la app \d+ KB \([^·]*\) · resto 1[56]([,.]\d)? MB \(cabeceras de red, al menos 5 MB; Tor en total 3 MB, parte ya contada arriba\)$/.test(l);
+  power = Object.assign({}, power, { net: 'Wi-Fi' }); await P.sample(); red = Object.assign({}, red, { rele: [100, 3 * MB, 9000, 60 * MB] }); power = Object.assign({}, power, { rx: 170 * MB }); await P.sample(); r.M2w = linea() === l;
+  const s = r.manda = sinUso(l); r.M3 = /actualizaciones 60 MB \(descargas cortadas o repetidas 19 MB\) · relés del nativo 40 MB \(identificaciones 1 MB, copias de otro relé 12 MB, atrasado repetido 20 MB\)/.test(s) && / · archivos y llamadas 5 MB · resto /.test(s) && !/buzón/.test(s);
   const ok = r.M1 && r.M2 && r.M2w && r.M3; r.resultado = ok ? 'OK' : 'FALLO'; olog('MEGASRELES ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { process.stdout.write('MEGASRELES ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) }) + '\n'); process.exit(1); });

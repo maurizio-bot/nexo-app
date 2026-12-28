@@ -60,10 +60,12 @@ object UpdateSpec {
     /** ¿El teléfono corre lo de 64 bits de ARM? (Build.SUPPORTED_64_BIT_ABIS: vacío si Android es de 32 aunque el procesador sea de 64) */
     fun esArm64(abis: Array<String>?): Boolean = abis != null && "arm64-v8a" in abis
 
-    /** Baja `url`; si es la de 64 bits y falla, la normal del mismo lanzamiento. `baja` devuelve null si fue bien o el motivo del fallo. */
+    /** Baja `url`; si es la de 64 bits y falla, la normal del mismo lanzamiento. `baja` devuelve null si fue bien o el motivo del fallo. F-239: si
+     *  solo se cortó y quedó algo guardado, «net»: se reintenta esa misma, que sigue desde donde iba. */
     fun conRespaldo(url: String, baja: (String) -> String?): String? {
         val motivo = baja(url) ?: return null
-        return if (url.endsWith(FIN_64)) baja(url.removeSuffix(FIN_64) + ".apk") else motivo
+        if (motivo == UpdateBaja.CORTADA) return "net"
+        return if (url.endsWith(FIN_64)) baja(url.removeSuffix(FIN_64) + ".apk").let { if (it == UpdateBaja.CORTADA) "net" else it } else motivo
     }
 
     /** URL de partida (la que se descarga primero): https + github.com + ruta de ESTE repositorio + .apk (o la de 64 bits, con su nombre exacto). */
