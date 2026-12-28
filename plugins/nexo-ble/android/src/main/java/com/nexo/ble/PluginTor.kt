@@ -101,7 +101,8 @@ internal fun NexoBlePlugin.torConnectImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.torSendImpl(call: PluginCall) {
-    call.getString("ws")?.let { id -> val w = torWs[id] ?: run { call.reject("sin conexión", "TOR_DOWN"); return }; val c = call.getString("content") ?: ""
+    call.getString("ws")?.let { id -> prestadas[id]?.let { p -> val c = call.getString("content") ?: ""; p.second.execute { if (p.first.manda(c)) call.resolve(JSObject().put("sent", true)) else call.reject("sin conexión", "TOR_DOWN") }; return }
+        val w = torWs[id] ?: run { call.reject("sin conexión", "TOR_DOWN"); return }; val c = call.getString("content") ?: ""
         torSendExec.execute { if (w.send(c)) call.resolve(JSObject().put("sent", true)) else call.reject("sin conexión", "TOR_DOWN") }; return }
     val nx = call.getString("nx") ?: run { call.reject("nx requerido"); return }
     val content = call.getString("content") ?: run { call.reject("content requerido"); return }
@@ -113,7 +114,7 @@ internal fun NexoBlePlugin.torSendImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.torDropImpl(call: PluginCall) {
-    call.getString("ws")?.let { id -> torWs.remove(id)?.corta(); call.resolve(JSObject().put("dropped", true)); return }
+    call.getString("ws")?.let { id -> prestadas.remove(id)?.let { p -> p.first.acaba(call.getBoolean("deja", false) == true); p.second.shutdown() }; torWs.remove(id)?.corta(); call.resolve(JSObject().put("dropped", true)); return }
     val nx = call.getString("nx") ?: run { call.reject("nx requerido"); return }
     torHub?.close(nx)
     call.resolve(JSObject().put("dropped", true))
@@ -128,6 +129,7 @@ internal fun NexoBlePlugin.torStopImpl(call: PluginCall) {
 internal fun NexoBlePlugin.torStopAll() {
     TorKeep.paradas.incrementAndGet() // F-157: el arranque a medias, si lo hay, no se queda encendido
     TorRoute.proxy = null
+    prestadas.values.forEach { it.first.acaba(true); it.second.shutdown() }; prestadas.clear()
     torWs.values.forEach { try { it.close() } catch (e: Exception) {} }; torWs.clear()
     // F-157: lo que habla con Tor, fuera del hilo principal (Tor puede no contestar nunca), en el hilo de arrancarlo: si se vuelve a encender, va después
     val hub = torHub; val onion = torOnion; val svc = torSvc
@@ -154,6 +156,7 @@ private val torWsExec = java.util.concurrent.Executors.newCachedThreadPool(hilos
 // «Usar Tor siempre», se rechaza y la app reintenta por su camino.
 private fun NexoBlePlugin.torWsOpen(call: PluginCall, url: String) {
     val id = call.getString("ws") ?: run { call.reject("ws requerido"); return }
+    if (call.getBoolean("presta", false) == true) return presta(call, url, id)
     val datos = call.getBoolean("datos", false) == true; val red = if (datos) NetDatos.salida() else null
     if (datos && red == null) { call.reject("los datos ya se soltaron", "SIN_DATOS"); return }
     val via = if (datos) null else TorRoute.proxy ?: run { call.reject("Tor no listo", "TOR_DOWN"); return }   // nunca directo
@@ -169,6 +172,18 @@ private fun NexoBlePlugin.torWsOpen(call: PluginCall, url: String) {
         try { if (datos && TorRoute.always) throw IllegalStateException("Usar Tor siempre"); ws.connect(); if (torWs[id] === ws) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "open")) else ws.close() }
         catch (e: Throwable) { if (torWs.remove(id, ws)) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "close").put("data", e.message ?: "error")) }
     }
+}
+
+// F-240: la conexión que el teléfono ya tiene en ese relé, identificada, para la app (NetBgDescansa.Prestada). presta = false: que abra la suya.
+// Un hilo por conexión: con una parada, las demás siguen, y cortarla no espera (torDrop)
+private val prestadas = java.util.concurrent.ConcurrentHashMap<String, Pair<NetBgDescansa.Prestada, java.util.concurrent.ExecutorService>>()
+private fun NexoBlePlugin.presta(call: PluginCall, url: String, id: String) = torWsExec.execute {
+    val d = try { NexoBlePlugin.netBgShared?.rele(url)?.takeUnless { TorRoute.always }?.presta { t ->
+        if (t == null) prestadas.remove(id)?.second?.shutdown(); notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", if (t == null) "close" else "msg").put("data", t ?: "se cerró"))
+    } } catch (e: Throwable) { null }
+    if (d != null) { prestadas[id] = d.first to java.util.concurrent.Executors.newSingleThreadExecutor(hilosDe("nexo-prestada")); if (!d.first.ws.open) prestadas.remove(id)?.second?.shutdown() }
+    if (d == null || !d.first.ws.open) call.resolve(JSObject().put("presta", false))
+    else call.resolve(JSObject().put("presta", true).put("reto", d.second.optString("reto")).put("pubs", JSArray(d.second.optJSONArray("pubs")?.toString() ?: "[]")))
 }
 
 // El toque por Tor: solo a nuestro enviador (S-D5) y sin seguir redirecciones

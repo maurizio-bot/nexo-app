@@ -1,9 +1,9 @@
 // F-240, lado de la app: offchain.pub quiere una identificación por etiqueta y por conexión. La app suelta su conexión con ese relé a los 30 s de ocultarse
-// (la oye el teléfono) y al volver abría otra y firmaba TODAS las etiquetas; el teléfono ya tiene una con las mismas, identificada y viva. Con el
+// (la oye el teléfono) y al volver abría otra y firmaba otra vez las etiquetas de hoy; el teléfono ya tiene una con las mismas, identificada y viva. Con el
 // NetLink real, 15 contactos (34 etiquetas) y tres relés, el tercero así. El teléfono de mentira tiene su conexión y sabe prestarla (torConnect { presta }).
 //  V1 cinco salidas y vueltas: ninguna firma más, lo que solo está en ese relé entra (a la vista, y lo de mientras se volvía) y una sola conexión en él;
 //  V2 la prestada se cae con la app a la vista → la app abre la suya, firma las suyas y entra lo que llegó mientras;
-//  V3 el teléfono dice que no (Tor, por partes, no contesta) → la suya, como siempre;  V4 sobra una etiqueta de las firmadas (SEG-3) → la suya, y esa se corta;
+//  V3 el teléfono dice que no (Tor, por partes, no contesta) → la suya, como siempre;  V4 sobra una etiqueta de las firmadas (SEG-3) → la suya;
 //  V5 falta una (contacto nuevo) → por la prestada, firmando solo las suyas;  V6 al ocultarse otra vez la app la deja sin cortarle nada al teléfono.
 // Uso: node oidafirma.js [dir_build]
 'use strict';
@@ -30,12 +30,12 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
         else if (tel.app && (subs.has(m[1]) || suyos.has(m[1]))) dice(tel.app, 'msg', t);
       });
       w.on('close', () => { if (tel.ws === w) tel.ws = null; if (tel.app) { const id = tel.app; tel.app = null; dice(id, 'close'); } }); w.on('error', () => {});
-      tel.manda = (t) => { const m = JSON.parse(t); if (m[0] === 'REQ') { subs.add(m[1]); } else if (m[0] === 'CLOSE') subs.delete(m[1]); else { suyos.add(m[1].id); if (m[0] === 'AUTH') tel.pubs.add(m[1].pubkey); } w.send(t); };
+      tel.manda = (t) => { if (!t) return; const m = JSON.parse(t); if (m[0] === 'REQ') { subs.add(m[1]); } else if (m[0] === 'CLOSE') subs.delete(m[1]); else { suyos.add(m[1].id); if (m[0] === 'AUTH') tel.pubs.add(m[1].pubkey); } w.send(t); };
       tel.deja = () => { subs.forEach((s) => { try { w.send(JSON.stringify(['CLOSE', s])); } catch (e) {} }); subs.clear(); };
     });
     const estado = () => ({ corre: vis === 'hidden', listos: tel.oye, llamada: false, urls: urls.slice(0, tel.oye), faltan: {} });
     const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: (e, f) => { oye[e] = f; }, netBgConfig: async () => ({}), netBgDrain: async () => ({ events: [] }), netBgSuelta: async () => ({ seguia: true }), netBgEscucha: async () => estado(),
-      torConnect: async (a) => { if (!a.presta) throw new Error('Tor no listo'); if (tel.no === 'calla') return new Promise(() => {}); if (tel.no || a.url !== urls[2] || !tel.ws) return { presta: false }; tel.app = a.ws; tel.prestadas = (tel.prestadas || 0) + 1; return { presta: true, reto: tel.reto, pubs: Array.from(tel.pubs) }; },
+      torStart: async () => ({}), torConnect: async (a) => { if (!a.presta) throw new Error('Tor no listo'); if (tel.no === 'calla') return new Promise(() => {}); if (tel.no || a.url !== urls[2] || !tel.ws) return { presta: false }; tel.app = a.ws; tel.prestadas = (tel.prestadas || 0) + 1; return { presta: true, reto: tel.reto, pubs: Array.from(tel.pubs) }; },
       torSend: async (a) => { if (a.ws !== tel.app || !tel.ws) throw new Error('sin conexión'); tel.manda(a.content); return { sent: true }; },
       torDrop: async (a) => { if (a.ws !== tel.app) return {}; tel.app = null; if (a.deja) tel.deja(); else { tel.cortes++; if (tel.ws) tel.ws.close(); } return { dropped: true }; } };
     window.Capacitor = { Plugins: { NexoBLE: pl } }; global.Capacitor = window.Capacitor;
@@ -60,7 +60,7 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   await caso('V1', async (c) => {
     const f0 = c.firmas(), ok = []; r.V1_alAbrir = f0;
     for (let i = 0; i < 5; i++) { const s = await c.sale(), mientras = c.sobre(); await sleep(200); const v = await c.vuelve(), una = c.conex(), vista = c.sobre(); ok.push(s && v && await c.llega(mientras) && await c.llega(vista)); await espera(() => c.conex() === 1, 1000); if (una > 1 && c.conex() !== 1) ok.push('dos conexiones'); }
-    r.V1_firmas = c.firmas() - f0; r.V1_telefono = c.tel.firmas; return bien('V1', [f0 === c.n() && f0 >= 30, ok.every((x) => x === true), r.V1_firmas === 0, c.tel.firmas === f0]);
+    r.V1_firmas = c.firmas() - f0; r.V1_telefono = c.tel.firmas; return bien('V1', [f0 >= 30, ok.every((x) => x === true), r.V1_firmas === 0, c.tel.firmas === f0]);
   });
   await caso('V2', async (c) => {
     const s = await c.sale(), v = await c.vuelve(), a = c.firmas(), dada = !!c.tel.app; c.tel.ws.terminate(); const mientras = c.sobre(), otra = await espera(() => c.firmas() - a >= c.n() && c.vivos(), 15000);
@@ -71,7 +71,7 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   });
   await caso('V4', async (c) => {
     c.pon('hidden'); await c.abreTel(); const quita = c.lista[7].nexoId; c.lista.splice(7, 1); c.net.pairs.delete(quita); await c.net.tick();
-    const s = await c.sale(), a = c.firmas(), v = await c.vuelve(); await sleep(300); return bien('V4', [s, v, c.firmas() - a === c.n(), c.tel.cortes === 1, !c.tel.app, await c.llega(c.sobre())]);
+    const s = await c.sale(), a = c.firmas(), n0 = c.caro.stats.conns, v = await c.vuelve(); await sleep(1500); const nuevas = c.caro.stats.conns - n0; return bien('V4', [nuevas === 1, s, v, c.firmas() - a === c.n(), c.tel.cortes === 0, !c.tel.app, await c.llega(c.sobre())]);
   });
   await caso('V5', async (c) => {
     const s = await c.sale(), v = await c.vuelve(), a = c.firmas(); await c.claves('nxd0000001', 'nueva'); c.lista.push({ nexoId: 'nxd0000001', nt: 1, publicKey: 'nueva', lastSeen: Date.now() }); await c.net.tick();

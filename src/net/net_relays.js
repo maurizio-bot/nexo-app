@@ -109,7 +109,7 @@ export const netRelays = {
     var lado = ya ? null : self._ladoToma(r); if (lado) ya = lado; r._sube = null; // F-102
     r.connAt = Date.now(); // 3193: desde cuándo intenta abrir (con datos móviles, un preferido que conecta se espera un poco)
     // 13A: con «Usar Tor siempre» el relé se abre por Tor (_newSocket); si Tor aún no está, null: se espera (nunca directo)
-    try { ws = ya || (r.factory ? r.factory() : (typeof self._newSocket === 'function' ? self._newSocket(url) : new WebSocket(url))); } catch (e) { r.retryAt = Date.now() + r.backoff; return; }
+    try { ws = ya || (r.factory ? r.factory() : (typeof self._newSocket === 'function' ? self._telSocket(r) || self._newSocket(url) : new WebSocket(url))); } catch (e) { r.retryAt = Date.now() + r.backoff; return; }
     if (!ws) { r.ws = null; r.open = false; r.torWait = true; r.retryAt = Date.now() + 3000; return; }
     r.ws = ws; r.open = false; r.challenge = null; // F-33: el reto es de cada conexión (firmar el de la anterior era un AUTH fallido por clave)
     ws.onopen = function() {

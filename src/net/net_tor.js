@@ -1,4 +1,5 @@
 import { _plugin, _nid, _relayHost } from './net_link_shared.js';
+import { medOida } from './net_medida.js';
 
 // ---------- Decisión 13A del dueño (23-11, T-X1): «Usar Tor siempre» = TODO lo de internet por Tor ----------
 // Los WebSocket a los relés (y con ellos las bajadas del buzón de archivos) y el «toque» salen por Tor cuando el usuario lo activó
@@ -6,7 +7,7 @@ import { _plugin, _nid, _relayHost } from './net_link_shared.js';
 // relé se abre por la parte nativa (PluginTor: torConnect{url, ws} / torSend{ws} / torDrop{ws}, avisos onTorWs). Si Tor aún no está
 // listo, se ESPERA (el relé queda sin abrir y se reintenta a los pocos segundos): nunca se sale directo. Si un relé no acepta
 // conexiones desde Tor, se cae como cualquier relé caído y se usan los demás (y los de reserva).
-var _torWsSeq = 0;
+var _torWsSeq = 0, TEL_MIN = 4; // TEL_MIN: como NetBgDescansa.MINIMO
 // F-86: datos = true → por la red de datos móviles (Wi-Fi sin internet), no por Tor
 function TorWs(net, url, datos) {
   this.net = net; this.url = url; this.id = 'tw' + (++_torWsSeq) + '_' + Math.random().toString(36).slice(2, 8);
@@ -33,12 +34,67 @@ TorWs.prototype._ev = function(ev) {
   else if (ev.ev === 'msg') { var fm = this.onmessage; if (this.readyState === 1 && typeof fm === 'function') { try { fm.call(this, { data: ev.data }); } catch (e) { _dice(e); } } }
   else if (ev.ev === 'close') this._end();
 };
-export { TorWs };
+// F-240: la conexión que el teléfono ya tiene en ese relé, identificada con mis etiquetas (NetBgDescansa.kt), sin abrir otra ni firmar nada: lo que
+// mando sale por ella y me llega lo de mis peticiones. Si no la hay, no contesta o le sobra una etiqueta (SEG-3), abre la suya, como siempre.
+var PRESTA_MS = 1000, SIGO_MS = 60000; // SIGO_MS: el teléfono sabe así que la app sigue usándola (OLVIDA_MS)
+function TelWs(net, r) {
+  this.net = net; this.url = r.url; this.id = 'tp' + (++_torWsSeq) + '_' + Math.random().toString(36).slice(2, 8); this.presta = true;
+  this.readyState = 0; this.onopen = null; this.onmessage = null; this.onclose = null; this.onerror = null; this.suyo = null;
+  var self = this, t; net._torWs.set(this.id, this);
+  var pide = _plugin().torConnect({ url: r.url, ws: this.id, presta: true }).catch(function() { return null; });
+  pide.then(function(x) { if (x && x.presta === true && (self.readyState !== 0 || !self.presta)) _suelta1(self.id, true); }); // contestó tarde: ya tengo la mía
+  Promise.race([pide, new Promise(function(ok) { t = setTimeout(ok, PRESTA_MS); })]).then(function(x) {
+    clearTimeout(t); if (self.readyState !== 0) return;
+    if (x && x.presta === true && r.ws === self && net._telVale(r, self, x)) { medOida('presta'); self.late = setInterval(function() { self.send(''); }, SIGO_MS); if (self.late.unref) self.late.unref(); self._ev({ ev: 'open' }); if (r.ws === self) net._auth(r.url, r, x.reto); return; }
+    if (r.authWs === self) { r.authWs = null; r.authCh = null; r.challenge = null; r.authed = false; r.authP = new Set(); r.authIn = new Set(); r.authOk = new Set(); } // eran de la suya
+    self._propia();
+  });
+}
+TelWs.prototype = Object.create(TorWs.prototype);
+TelWs.prototype._end = function() {
+  clearInterval(this.late); if (this.presta && this.readyState === 1) _suelta1(this.id, false); // no salió un envío, o ya la cerró él (entonces no hace nada)
+  TorWs.prototype._end.call(this);
+};
+/** No se pudo: la mía. */
+TelWs.prototype._propia = function() {
+  var self = this, w = null; this.presta = false; this.net._torWs.delete(this.id);
+  _suelta1(this.id, true); // también si contesta tarde
+  try { w = this.net._newSocket(this.url); } catch (e) {}
+  if (!w) { this._end(); return; }
+  this.suyo = w;
+  w.onopen = function() { self._ev({ ev: 'open' }); }; w.onmessage = function(ev) { self._ev({ ev: 'msg', data: ev.data }); }; w.onclose = function() { self._end(); };
+};
+function _suelta1(id, deja) { try { _plugin().torDrop({ ws: id, deja: deja }).catch(function() {}); } catch (e) {} }
+TelWs.prototype.send = function(str) { if (!this.suyo) TorWs.prototype.send.call(this, str); else this.suyo.send(str); };
+TelWs.prototype.close = function() { this._cierra(false); };
+/** La app ya no la necesita y el teléfono sigue con ella: sin cortarla. Cualquier otro cierre la corta de verdad (muerta, otra red, SEG-3). */
+TelWs.prototype.deja = function() { this._cierra(true); };
+TelWs.prototype._cierra = function(deja) {
+  if (this.readyState === 3) return;
+  if (this.suyo) { try { this.suyo.close(); } catch (e) {} } else if (this.presta) { _suelta1(this.id, deja || this.readyState === 0); this.presta = false; }
+  this._end();
+};
+Object.defineProperty(TelWs.prototype, 'bufferedAmount', { get: function() { return this.suyo ? this.suyo.bufferedAmount || 0 : 0; } });
+export { TorWs, TelWs };
 // Métodos de NetLink: TOR: cuándo usarlo, encenderlo y el camino directo por Tor.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
 export const netTor = {
   // 13A: ¿todo lo de internet por Tor? (solo si el usuario lo activó a mano)
   torAlways() { return !!(this.state && this.state.tor === true); },
+  /** F-240: pedírsela al teléfono solo donde ahorra: un relé que ya me hizo firmar varias. null = como siempre. */
+  _telSocket(r) {
+    var pl = _plugin(); if (r.gw || r.factory || r.fetchOnly || !r.authOk || r.authOk.size < TEL_MIN || this.torAlways() || this._porDatos()) return null;
+    if (!pl || typeof pl.torConnect !== 'function' || typeof pl.netBgEscucha !== 'function') return null;
+    if (!this._torWs) this._torWs = new Map();
+    return new TelWs(this, r);
+  },
+  /** ¿Vale la que presta? Queda apuntado lo que el teléfono ya firmó en ella, como si lo hubiera firmado la app; si alguna sobra aquí (SEG-3), no. */
+  _telVale(r, ws, x) {
+    var ps = Array.isArray(x.pubs) ? x.pubs : [], self = this; if (!x.reto || !ps.length) return false;
+    this._authSuelta(r); r.loteMas = false; r.loteAt = 0; r.challenge = x.reto; r.authWs = ws; r.authCh = x.reto;
+    r.authP = new Set(ps); r.authIn = new Set(ps); r.authOk = new Set(ps); r.authNo = new Set(); r.subOk = null; r.unaN = 0; r.authed = true;
+    var on = this._tagsOn(r).p; return !ps.some(function(p) { return on.indexOf(p) < 0 && !(self._reqMias && self._reqMias.has(p)); });
+  },
   // 13A: el WebSocket para un relé: directo como siempre; con «Usar Tor siempre», por Tor (null = Tor aún no está: esperar)
   _newSocket(url) {
     if (!this.torAlways()) {
