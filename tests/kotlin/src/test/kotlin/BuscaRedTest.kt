@@ -134,7 +134,7 @@ class BuscaRedTest {
     @Test fun `R35 lo que se quedo en la cola no cuenta como salido`() {
         val nunca = java.util.concurrent.CountDownLatch(1); val as2 = ArrayList<BuscaRed.Aparte>(); urls = listOf("wss://a")
         val red = BuscaRed({ urls }, { u, t, c -> val s = S(u, t, c); BuscaRed.Aparte(object : BuscaRed.Sock by s { override fun send(t: String): Boolean { nunca.await(); return true }; override fun conecta(lista: (Boolean) -> Unit) { lista(true); listo.countDown() } }).also { as2.add(it) } }, { ms }, { el }, { f -> f(); true }, { _, _ -> true })
-        red.escucha(listOf(oye(1))); assertTrue(listo.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertNotNull(red.conectado())
+        red.escucha(listOf(oye(1))); assertTrue(listo.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertTrue(Hecho.espera { red.conectado() != null }) // cuenta como abierta justo DESPUÉS de conecta(), en su hilo (roja en rev/a64a517)
         val como = java.util.concurrent.CompletableFuture.supplyAsync { Pair(red.publica(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 }), red.publicaEn(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 }, emptySet(), 7)) }.get(40, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals(BuscaRecibe.Salida.NO, como.first); assertNull(como.second); nunca.countDown()
     }
