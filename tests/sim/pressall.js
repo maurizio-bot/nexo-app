@@ -414,7 +414,7 @@ function pageHelpers(SEL) {
   });
   const llamada = async (st) => ev((st) => {
     const bi = window.bleInterface; st.startedAt = st.startedAt || Date.now();
-    bi.calls = { call: { state: st.state, nx: st.nx, id: st.id }, state: () => st, videoViews: () => ({}), remoteVideoLive: () => false, _link: () => 'lan:1', flipCamera() {}, shareScreen: () => Promise.resolve(false),
+    bi.calls = { call: { state: st.state, nx: st.nx, id: st.id }, state: () => st, videoViews: () => ({}), remoteVideoLive: () => false, btVista: () => false, _link: () => 'lan:1', flipCamera() {}, shareScreen: () => Promise.resolve(false),
       camera() {}, mute() {}, hangup() {}, accept() {}, reject() {}, toVideo: () => Promise.resolve(false), start: () => Promise.resolve(), askCamPermission() {}, handoff: () => null };
     window.dispatchEvent(new CustomEvent('nexo:call', { detail: st }));
   }, st);

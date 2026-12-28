@@ -42,7 +42,7 @@ function base() {
   window.sec = async (k) => { if (!document.getElementById('nexo-settings-sheet')) { c('#nexo-settings-btn'); await z(700); } c('.nx-set-row[data-sec="' + k + '"]'); await z(500); };
   window.llamada = (st) => {
     const bi = window.bleInterface; if (!window.__cReal) window.__cReal = bi.calls; st.startedAt = Date.now(); const nada = () => {};
-    bi.calls = { call: { state: st.state, nx: st.nx, id: st.id }, state: () => st, videoViews: () => ({}), remoteVideoLive: () => false, _link: () => 'lan:1', flipCamera: nada, shareScreen: () => Promise.resolve(false), camera: nada, mute: nada, hangup: nada, accept: nada, reject: nada, toVideo: () => Promise.resolve(false), start: () => Promise.resolve(), askCamPermission: nada, handoff: () => null };
+    bi.calls = { call: { state: st.state, nx: st.nx, id: st.id }, state: () => st, videoViews: () => ({}), remoteVideoLive: () => false, btVista: () => false, _link: () => 'lan:1', flipCamera: nada, shareScreen: () => Promise.resolve(false), camera: nada, mute: nada, hangup: nada, accept: nada, reject: nada, toVideo: () => Promise.resolve(false), start: () => Promise.resolve(), askCamPermission: nada, handoff: () => null };
     window.dispatchEvent(new CustomEvent('nexo:call', { detail: st }));
   };
   window.cuelga = async (id) => { window.dispatchEvent(new CustomEvent('nexo:call', { detail: { state: 'ended', nx: window.idB, id, reason: 'hangup' } })); if (window.__cReal) window.bleInterface.calls = window.__cReal; await z(1900); };
