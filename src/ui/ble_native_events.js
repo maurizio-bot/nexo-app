@@ -211,7 +211,7 @@ export const bleNativeEvents = {
         var evAt = Number(data.evAt) || 0, tardeS = evAt > 0 ? Math.round((Date.now() - evAt) / 1000) : 0;
         var cutNx = _normId(peerUUID || lostNx || mapNx || '');
         if (evAt > 0 && /^nx[0-9a-z]{8}$/.test(cutNx)) { self._bleCutAt = self._bleCutAt || new Map(); self._bleCutAt.set(cutNx, evAt); if (self._bleCutAt.size > 300) self._bleCutAt.delete(self._bleCutAt.keys().next().value); }
-        if (/^nx[0-9a-z]{8}$/.test(cutNx)) { self._bleMotivo = self._bleMotivo || new Map(); self._bleMotivo.set(cutNx, motivoBt(data)); if (self._bleMotivo.size > 100) self._bleMotivo.delete(self._bleMotivo.keys().next().value); } // F-252: por qué, para ENL-
+        if (/^nx[0-9a-z]{8}$/.test(cutNx)) { self._bleMotivo = self._bleMotivo || new Map(); var mAnt = self._bleMotivo.get(cutNx), mNue = motivoBt(data); if (!mAnt || !/^sin_código/.test(mNue)) self._bleMotivo.set(cutNx, mNue); if (self._bleMotivo.size > 100) self._bleMotivo.delete(self._bleMotivo.keys().next().value); } // F-252: por qué, para ENL-
         console.log('[BLEInterface] Enlace ' + (peerUUID || lostNx || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : '') + (tardeS >= 2 ? ' (cortado hace ' + tardeS + ' s: llegó tarde, app detrás)' : '')); // i18n-ok: registro
         // 3068 (diagnóstico automático S24 13-11 15:04, recién actualizado: «enlace_abre_cierra» con el Motorola, su app cerrada): solo
         // cuenta como «abre y cierra» un enlace que llegó a estar LISTO (peerReady). Los intentos «sin servicio» (no_service y su eco

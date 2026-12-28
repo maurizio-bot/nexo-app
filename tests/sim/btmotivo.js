@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
 let codigo; // lo que Android dice en cada corte
 const emit0 = NativePhone.prototype.emit;
-NativePhone.prototype.emit = function (ev, d) { return emit0.call(this, ev, ev === 'onDeviceDisconnected' && codigo !== undefined && !(d && d.reason) ? Object.assign({}, d, codigo === null ? {} : { status: codigo }) : d); };
+NativePhone.prototype.emit = function (ev, d) { return emit0.call(this, ev, ev === 'onDeviceDisconnected' && codigo !== undefined && !(d && d.reason) ? Object.assign({}, d, codigo === null ? {} : codigo === 's0' ? { status: 0, role: 'server' } : { status: codigo }) : d); };
 const logs = [];
 async function boot(name, native) {
   native.listeners = new Map();
@@ -38,7 +38,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   chk('banda_del_otro', await waitFor(() => bA._suBanda && bA._suBanda.get(nxB) === 5, 3000)); // el simulador dice 5180 MHz
   chk('en_el_diagnostico', /su Wi-Fi 5 GHz/.test(String(await A.win.NEXO_diagText())));
   const texto = async () => String(await A.win.NEXO_diagText()), lineas = async () => (await texto()).split('\n').filter((l) => /ENL- .*cam=BT/.test(l));
-  for (const [c, dice] of [[8, 'dejó_de_oírse_8'], [19, 'lo_cerró_el_otro_19'], [null, 'sin_código']]) {
+  for (const [c, dice] of [[8, 'dejó_de_oírse_8'], [19, 'lo_cerró_el_otro_19'], [null, 'sin_código'], ['s0', 'sin_código_0']]) {
     chk('listo_' + c, await waitFor(() => bA._bleReadyFor(nxB), 30000)); await sleep(1500);
     const n = (await lineas()).length; codigo = c; radio.block(nA, nB);
     chk('cae_' + c, await waitFor(async () => (await lineas()).length > n, 20000)); const l = (await lineas()).pop() || ''; chk('mot_' + c + ' ' + l.slice(-90), l.includes('mot=' + dice)); radio.unblock(nA, nB);

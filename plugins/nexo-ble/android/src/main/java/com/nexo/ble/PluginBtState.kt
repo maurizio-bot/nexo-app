@@ -400,7 +400,7 @@ internal fun NexoBlePlugin.newGattServerCallback(): BluetoothGattServerCallback 
             serverNotificationEnabled.remove(mac); gwEnlaceCaido(mac)
             messageBuffers.remove(mac); binAssembler.reset(normalizeMac(mac))
             messageBufferTimers.remove(mac)?.let { mainHandler.removeCallbacks(it) }
-            notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", device.address).put("status", status))
+            notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", device.address).put("status", status).put("role", "server"))
             // 3203: una sola línea al frenar; y el anuncio tras la salida de quien no se identificó, agrupado (uno cada 60 s como
             // mucho; el que se pide antes sale al final del plazo si para entonces no salió otro)
             if (disc != null && disc.brakeMs > 0) remLog("INFO", "GATT_SERVER", serverFlap.brakeLine(mac, disc))

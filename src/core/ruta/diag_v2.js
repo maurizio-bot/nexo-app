@@ -41,6 +41,7 @@ var BT_COD = { 0: 'cierre_normal', 8: 'dejó_de_oírse', 19: 'lo_cerró_el_otro'
 export function motivoBt(d) {
   if (d && d.reason) return String(d.reason).replace(/\s+/g, '_').slice(0, 60);
   var n = d && typeof d.status === 'number' ? d.status : null;
+  if (n === 0 && d.role === 'server') return 'sin_código_0'; // a quien recibió la conexión Android no le dice por qué (0 siempre)
   return n === null ? 'sin_código' : (BT_COD[n] || 'código') + '_' + n;
 }
 

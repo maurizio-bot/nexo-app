@@ -122,7 +122,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
             targets.add(InetAddress.getByName("255.255.255.255"))
             val nets = redes?.invoke() ?: localNets()
             val red = nets.map { "${it.first.hostAddress}/${it.second}" }.sorted().joinToString(",")
-            val una = sweep && toma(red, if (siempre) RECIEN_MS else BARRE_MS)
+            val una = sweep && toma(red, siempre)
             nets.forEach { (addr, prefix, bcast) ->
                 bcast?.let { targets.add(it) }
                 if (una && prefix >= MAX_SWEEP_PREFIX && prefix <= 30) targets.addAll(hostsOf(addr, prefix))
@@ -138,9 +138,10 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
     }
 
     // ¿Toca mirarla una a una? Se apunta ya, antes de preguntar: los que lleguen mientras no la repiten
-    @Synchronized private fun toma(red: String, cada: Long): Boolean {
-        if (red == barridaRed && clock() - barridaAt in 0..cada) return false
-        barridaRed = red; barridaAt = clock(); return true
+    private var debe = false // F-252: el de entrada que se saltó por recién hecho pudo ser otra red con las mismas direcciones: sale en la siguiente
+    @Synchronized private fun toma(red: String, siempre: Boolean): Boolean {
+        if (red == barridaRed && clock() - barridaAt in 0..(if (siempre || debe) RECIEN_MS else BARRE_MS)) { if (siempre) debe = true; return false }
+        debe = false; barridaRed = red; barridaAt = clock(); return true
     }
 
     /** Pregunta a direcciones concretas (pruebas; o una dirección conocida). */

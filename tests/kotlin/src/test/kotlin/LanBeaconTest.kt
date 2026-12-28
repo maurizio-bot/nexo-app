@@ -143,8 +143,10 @@ class LanBeaconTest {
         a.scan(true, false); a.scan(true); a.scan(true)
         assertTrue(waitFor { logs.size == 3 }, "las tres preguntan por difusión: $logs")
         assertEquals(1, logs.count { it.contains("una a una") }, "$logs")
+        ahora += 11_000; a.scan(true, false) // el barrido de entrada que se saltó (pudo ser otra red con las mismas direcciones) queda debido
+        assertTrue(waitFor { logs.size == 4 }); assertTrue(logs.last().contains("una a una"), "el que se saltó: $logs")
         ahora += 11_000; a.scan(true)
-        assertTrue(waitFor { logs.size == 4 }); assertTrue(logs.last().contains("una a una"), "al entrar en la red más tarde, sí: $logs")
+        assertTrue(waitFor { logs.size == 5 }); assertTrue(logs.last().contains("una a una"), "al entrar en la red más tarde, sí: $logs")
         a.stop()
     }
 }

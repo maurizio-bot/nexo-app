@@ -261,7 +261,7 @@ export const bleStartup = {
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
     if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
-    h.ble = !!bt; h._bt = bt;
+    h.ble = !!bt; h._bt = bt; if (bt && this._bleMotivo) this._bleMotivo.delete(nx); // F-252: hay enlace: el motivo del corte anterior ya no cuenta
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
     // Grande 14 E2 (cond. 5 del validador): con clave del contacto, un enlace Bluetooth que aún no PROBÓ ser suyo (sin `proven` de S4 en
     // la foto del nativo) es «visto», no «listo»: elegir() lo pone detrás. Sin clave (primer contacto) o sin foto: como hoy.
