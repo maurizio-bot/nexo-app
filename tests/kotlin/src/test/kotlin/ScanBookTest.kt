@@ -81,4 +81,14 @@ class ScanBookTest {
         assertTrue(b.due("m1", 1100))                 // sin esperar al segundo
         assertTrue(b.has("m1"))                       // y lo oído no se olvidó (la reconexión lo necesita)
     }
+    // F-250 (dueño 28-12, modo concierto «demasiado variable»): a la app le llega un aviso por segundo; la señal de los anuncios que no se avisan
+    // se tiraba. La media de todos salta menos que uno suelto
+    @Test fun entreAvisoYAvisoSeGuardaLaMediaDeLaSenal() {
+        val b = ScanBook<String>()
+        b.seen("m1", false, 1000, -70); assertTrue(b.due("m1", 1000)); assertEquals(-70, b.media("m1"))
+        for ((i, r) in listOf(-60, -80, -62, -78).withIndex()) { b.seen("m1", false, 1200L + i * 100, r); assertFalse(b.due("m1", 1200L + i * 100)) }
+        b.seen("m1", false, 2000, -70); assertTrue(b.due("m1", 2000)); assertEquals(-70, b.media("m1"))
+        b.seen("m1", false, 3000, -50); assertTrue(b.due("m1", 3000)); assertEquals(-50, b.media("m1")) // la de antes no cuenta otra vez
+        assertEquals(0, b.media("otro"))
+    }
 }

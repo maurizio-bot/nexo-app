@@ -215,7 +215,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
 
         scannedDevices[macNorm] = device
         // lo que el libro olvida por el tope se suelta aquí también (salvo con quien hay enlace)
-        scanBook.seen(macNorm, coded, now).forEach { if (!gattClients.containsKey(it) && !serverConnectedDevices.containsKey(it)) scannedDevices.remove(it) }
+        scanBook.seen(macNorm, coded, now, rssi).forEach { if (!gattClients.containsKey(it) && !serverConnectedDevices.containsKey(it)) scannedDevices.remove(it) }
         if (!scanBook.due(macNorm, now)) return
 
         val nexoId = extractNexoIdFromScanRecord(result.scanRecord)
@@ -245,6 +245,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
             put("deviceId", addr)
             put("name", name)
             put("rssi", rssi)
+            scanBook.media(macNorm).let { if (it < 0) put("media", it) }   // F-250: «Buscar a…» usa la media, no un anuncio suelto
             if (nexoId != null) {
                 put("nexoId", nexoId)
             }

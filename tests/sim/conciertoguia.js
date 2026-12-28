@@ -9,6 +9,7 @@
 //  E  GPS con señal de Bluetooth: la flecha del GPS sale; con la señal fuerte y un GPS que la pone lejos, manda la señal
 //  F  sin brújula no hay flecha: se dice el rumbo
 //  G  el anuncio de largo alcance, que llega con otra fuerza, no se mezcla con el normal
+//  I  el nativo manda la media de los anuncios del último segundo: se usa esa y no el anuncio suelto
 //  H  con la pantalla apagada no gasta: ni escaneo, ni GPS, ni brújula, ni reloj; al volver sigue la misma búsqueda; al cerrar, nada
 'use strict';
 const path = require('path');
@@ -106,6 +107,10 @@ const giro = (d) => ((d % 360) + 540) % 360 - 180;
     abre(); await corre(20, { largo: -92, h: () => 0 }); const g0 = ve(), g = await corre(5, { r: () => -70, ruido: 0, h: () => 0 }); r.g = g0.dist + '>' + g.map((x) => x.dist).join();
     r.G_largo_no_mezcla = g0.dist === 'Intermedio' && g[1].dist === 'Cerca' && g[4].dist === 'Cerca' && N.nearInfo(el).rssi === -70;
 
+    // I
+    abre(); for (let i = 0; i < 6; i++) { t += 1000; bi._onScanFound({ deviceId: 'AA:BB:CC:DD:EE:01', nexoId: el.toUpperCase(), name: 'Ana', rssi: i % 2 ? -95 : -50, media: -70 }); }
+    r.I_media = N.nearInfo(el).rssi === -70;
+
     // H
     abre(); await corre(3, { r: () => -70, h: () => 0, gps: [19.4326, -99.13225] }); const antes = [cada.size, oyen.devicemotion, oyen.deviceorientationabsolute, !!gps, radio[radio.length - 1]].join();
     const ve2 = async (x) => { oculta = x; document.dispatchEvent(new Event('visibilitychange')); await vuelta(); };
@@ -116,7 +121,7 @@ const giro = (d) => ((d % 360) + 540) % 360 - 180;
     r.D_nada_se_contradice = choques.length === 0; if (choques.length) r.choque = choques.length + ' ' + JSON.stringify(choques[0]);
   } catch (e) { r.error = String(e && e.stack || e).slice(0, 400); }
   global.setInterval = si; global.clearInterval = ci; console.log = olog; if (r_.scan || !oidas) r.scan = r_.scan;
-  const pru = Object.keys(r).filter((k) => /^[A-H]_/.test(k)), ok = !r.error && pru.length === 13 && pru.every((k) => r[k] === true);
+  const pru = Object.keys(r).filter((k) => /^[A-I]_/.test(k)), ok = !r.error && pru.length === 14 && pru.every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CONCIERTOGUIA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
