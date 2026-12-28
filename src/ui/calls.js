@@ -266,7 +266,7 @@ export class Calls {
     if (l.indexOf('net:') === 0) return true;
     if (/^(lan|p2p):/.test(l)) return false;
     var c = this.call;
-    return !!(c && c.video && !c.sinRed && c.nx === _nid(nexoId)); // F-38: empezada sin Wi-Fi ni internet, solo la voz hasta que vuelva el enlace (dueño 27-12)
+    return !!(c && c.video && (!c.sinRed || videoBtOn()) && c.nx === _nid(nexoId)); // video_bt.js encendido: siempre (y _camSlideMs no manda ninguna): el codificador del Wi-Fi no trabaja para nada · // F-38: empezada sin Wi-Fi ni internet, solo la voz hasta que vuelva el enlace (dueño 27-12)
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
   _camSlideMs(link, nx) {
