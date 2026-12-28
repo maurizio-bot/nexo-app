@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al volver a la app ya no se conecta otra vez desde cero: menos datos y batería.
+- Si un servidor de internet tarda en contestar, pasa antes a otro.
+</es-419>
+<it-IT>
+- Quando torni all’app non si ricollega più da zero: meno dati e batteria.
+- Se un server internet tarda a rispondere, passa prima a un altro.
+</it-IT>
+<en-US>
+- When you come back to the app it no longer reconnects from scratch: less data and battery.
+- If an internet server is slow to answer, it moves to another one sooner.
+</en-US>
+<pt-BR>
+- Ao voltar ao app, ele não se conecta mais do zero: menos dados e bateria.
+- Se um servidor de internet demora a responder, passa antes para outro.
+</pt-BR>
+<fr-FR>
+- Au retour dans l’app, elle ne se reconnecte plus de zéro : moins de données et de batterie.
+- Si un serveur internet tarde à répondre, elle passe plus vite à un autre.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3981 (F-226, F-237 y F-239; 28-12-2026)
+<es-419>
 - Con la app detrás gasta menos datos y batería: ya no escuchan a la vez la app y el teléfono.
 - Abre más ligera: varias pantallas se cargan solo cuando las tocas.
 - Si se corta la bajada de una versión nueva, sigue desde donde iba.
@@ -38,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Elle s’ouvre plus légère : plusieurs écrans ne se chargent que quand tu les touches.
 - Si le téléchargement d’une nouvelle version est coupé, il reprend où il en était.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3978 (F-236, F-234, F-235 y resto de F-230; 28-12-2026)
 <es-419>
