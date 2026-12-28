@@ -4,6 +4,7 @@
 //     siguiente imagen completa, y se pide
 //  A  apagado (como sale hoy): sin Wi-Fi ni internet no hay videollamada por Bluetooth, y no se anuncia
 //  B  buena señal: imagen en los dos sentidos, a 8 por segundo o más, en binario; la voz con menos de 0,3 s y sin perderse; ninguna foto suelta
+//     y el codificador del Wi-Fi, parado en los dos (gastaba batería para nada en quien contesta)
 //  D  señal floja (~17 escrituras por segundo): o 5 imágenes por segundo o más, o se apaga y se dice; la voz con menos de 0,6 s
 //  E  la señal se hunde: se apaga la imagen y se dice en los dos, y la voz sigue; al mejorar, la imagen vuelve sola
 //  W  videollamada por Wi-Fi que se queda en Bluetooth y vuelve: sigue la imagen, y al volver el Wi-Fi, la de siempre
@@ -115,7 +116,7 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
       out.anuncia = await X.H.P.A.evaluate(async () => { const c = window.bleInterface.calls; return c._btVideoOk ? c._btVideoOk(Array.from(window.bleInterface.getBLEContacts())[0].nexoId) : false; });
       await clickRowNamed(X.H.P.A, '#main-contacts-list .ble-contact-row', 'B'); await sleep(500); await click(X.H.P.A, '#nexo-video-btn'); await sleep(2500); out.uno = [(await calls(X.H.P.A)).uno, (await calls(X.H.P.B)).uno];
     }),
-    caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); await foto(X, 'con_imagen'); }),
+    caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const cod = () => Promise.all(['A', 'B'].map((x) => X.H.P[x].evaluate(() => window.bleInterface.calls.call.media.stats().video.sent))); const c0 = await cod(), t0 = Date.now(); await sleep(10000); out.cod = (await cod()).map((x, i) => x - c0[i]); out.v = await X.ve(t0, Date.now()); await foto(X, 'con_imagen'); }),
     caso('D', { ms: 60 }, async (X, out) => { await llama(X, out); await sleep(15000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); }),
   ]);
   const [e, w, m, p, p0, h] = await Promise.all([
@@ -142,14 +143,14 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   ]);
   const nada = (x) => !x.error && !(x.uno || ['x']).some(Boolean);
   r.A = nada(a) && a.anuncia === false; r.M = nada(m);
-  r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0;
+  r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0 && b.cod.every((x) => x === 0);
   r.D = dos(d.v, (x) => x.p95 < 600 && x.perdidas <= 2) && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => d.v[k].img_s >= 5 || d.v[q].ha);
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
   r.P = dos(p.v, (x) => x.perdidas <= 2) && dos(p0.v, () => true) && ['AB', 'BA'].every((k) => p.v[k].p95 <= p0.v[k].p95 + 150) && p.v.A.soltadas + p.v.B.soltadas <= p0.v.A.soltadas + p0.v.B.soltadas + 120; // la voz sola suelta de 60 a 184 según la corrida (enlace al límite); lo fino lo mira T, sin azar
   r.H = dos(h.v, (x) => x.img_s >= 5) && h.vuelve !== null && h.primera === 1 && h.otra === true;
-  r.medidas = { H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
+  r.medidas = { cod: b.cod, H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
   r.errores = [a, b, d, e, w, m, p, h].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
   r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('VIDEOBTCHICO ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
