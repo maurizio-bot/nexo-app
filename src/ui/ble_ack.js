@@ -407,9 +407,9 @@ export class BleAckSystem {
     }
     // 3007: null = «seguir con lo guardado» y ya no hay nada guardado → queda ⏳ y la siguiente vuelta carga el adjunto
     if (base64Data === null) return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' }));
-    var ncF = _noCryptoReject(base64Data); if (ncF) return ncF; // 3247 (C)
+    var ncF = _noCryptoReject(base64Data), ya = self.isDone(fileId); if (ncF) return ncF; // 3247 (C)
     if (e2eAvailable() && base64Data && !e2eAnyEncrypted(base64Data)) {
-      return self._preparingFor(fileId, self._sealFile(deviceId, fileId, base64Data, meta)).then(function(r) {
+      return self._preparingFor(fileId, self._sealFile(deviceId, fileId, base64Data, meta)).then(function(r) { if (!ya && self._entregadoCifrando(fileId, meta)) return;
         return self._withSealedFrom(r[1], fileId).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
       });
     }

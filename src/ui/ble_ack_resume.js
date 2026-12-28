@@ -167,6 +167,7 @@ export const ackResume = {
   _resumeRunOne(job) {
     var self = this, cid = job.cid, tx = job.tx, contactDeviceId = job.contactDeviceId;
     if (self._blobBusyFor(tx.transferId, cid)) return null;   // 3030: pudo pasar al buzón de archivos mientras esperaba en la cola
+    if (!(tx.meta && tx.meta.fwd) && self.isDone(tx.transferId)) { if (window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){}); return null; } // F-246: o entregarse
     // v3.10.0: por el mejor camino de ahora (Wi-Fi, Bluetooth); el guardado puede ser un Wi-Fi que ya no está
     var content = tx.chunks.map(function(c) { return (typeof c === 'string') ? c : (c.data || c.d || ''); }).join('');
     var isFileTx = tx.type === 'file';   // FIX: respetar tx.type (una foto/vídeo interrumpido no se reenvía como texto plano)
@@ -362,6 +363,11 @@ export const ackResume = {
   },
   // Ronda 2767: ya confirmado en esta sesión (un reenvío que arrancó antes no lo vuelve a mandar)
   isDone(msgId) { return !!msgId && this._done.has(msgId); },
+  // F-246: mientras se cifraba este envío (medio segundo con el teléfono cargado) el archivo lo entregó otro (el que seguía lo guardado a medias)
+  _entregadoCifrando(fileId, meta) {
+    if ((meta && meta.fwd) || !this.isDone(fileId)) return false;
+    console.log('[BleAckSystem] ' + fileId + ': entregado mientras se cifraba: no sale otra vez'); return true; // i18n-ok: registro
+  },
   // P6 (dueño 01-11): el MISMO mensaje llegó ENTERO por otro camino (internet/Jump/BLE corto). Cierra un reensamblado BLE
   // que quedó a medias con ese msgId para que NO caduque a los 120 s con un «Assembly timeout» (y un falso «fallo» de un
   // mensaje que SÍ llegó). Lo llama ble_messages.onPayloadReceived al recibir/deduplicar un mensaje completo. Devuelve true
