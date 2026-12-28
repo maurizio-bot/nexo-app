@@ -16,4 +16,14 @@ class TelInfoTest {
         assertEquals("media", TelInfo.gama(false, 5_600_000_000L)); assertEquals("alta", TelInfo.gama(false, 7_400_000_000L))
         assertEquals("", TelInfo.gama(false, 0L))
     }
+    // F-257: un Vivo Y03 (4 GB, Helio G85) salía «media» por mirar solo la memoria
+    @Test fun gamaTambienPorVelocidad() {
+        assertEquals("baja", TelInfo.gama(false, 3_900_000_000L, 1200), "4 GB con procesador lento")
+        assertEquals("baja", TelInfo.gama(false, 7_400_000_000L, 1200), "la memoria no lo arregla")
+        assertEquals("media", TelInfo.gama(false, 7_400_000_000L, 500)); assertEquals("alta", TelInfo.gama(false, 11_600_000_000L, 230))
+        assertEquals("baja", TelInfo.gama(false, 2_800_000_000L, 230), "ni la velocidad arregla la poca memoria")
+        assertEquals("media", TelInfo.gama(false, 3_900_000_000L, 0), "sin medir, como antes")
+        assertEquals("", TelInfo.gama(false, 0L, 500))
+    }
+    @Test fun laMedidaEsCorta() { val t = System.nanoTime(); val us = TelInfo.mideUs(); assertTrue(us > 0); assertTrue((System.nanoTime() - t) / 1_000_000 < 2_000) }
 }

@@ -21,4 +21,27 @@ internal object TelInfo {
         ram < 6_500_000_000L -> "media"
         else -> "alta"
     }
+    /**
+     * F-257: y por lo que tarda de verdad en calcular (us, de mideUs; 0 = sin medir): cuenta la peor de las dos. Los cortes son ESTIMADOS (28-12): salen
+     * de una medida en un servidor (370 us) y de la velocidad publicada de cada procesador; hay que ajustarlos con el número de teléfonos de verdad.
+     */
+    const val LENTO_US = 800L
+    const val MEDIO_US = 380L
+    fun gama(poca: Boolean, ram: Long, us: Long): String {
+        val m = gama(poca, ram)
+        return if (m.isEmpty() || us <= 0L) m else if (us > LENTO_US || m == "baja") "baja" else if (us > MEDIO_US) "media" else m
+    }
+    /** Ordenar 8192 números, siempre los mismos: la mejor de 24 veces, en millonésimas de segundo (un teléfono lento: ~40 ms en total). */
+    fun mideUs(): Long {
+        val a = IntArray(8192)
+        var mejor = Long.MAX_VALUE
+        repeat(24) {
+            var x = 12345
+            for (i in a.indices) { x = x * 1103515245 + 12345; a[i] = x }
+            val t = System.nanoTime()
+            java.util.Arrays.sort(a)
+            mejor = minOf(mejor, System.nanoTime() - t)
+        }
+        return maxOf(1L, mejor / 1000)
+    }
 }

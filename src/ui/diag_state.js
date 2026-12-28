@@ -225,7 +225,7 @@ export function _signalTxt(pw) {
 // F-102: gama del teléfono, con la memoria y los núcleos que ve Android
 export function _gamaTxt(pw) {
   if (!pw || !pw.gama) return '';
-  return 'gama ' + pw.gama + ' (memoria ' + (Math.round(pw.ram / 1e8) / 10).toFixed(1).replace('.', ',') + ' GB, ' + pw.cpu + ' núcleos)'; // i18n-ok: texto del diagnóstico
+  return 'gama ' + pw.gama + ' (memoria ' + (Math.round(pw.ram / 1e8) / 10).toFixed(1).replace('.', ',') + ' GB, ' + pw.cpu + ' núcleos' + (pw.us > 0 ? ', cálculo ' + pw.us + ' µs' : '') + ')'; // i18n-ok: texto del diagnóstico
 }
 
 function _phoneLine(bi) {
