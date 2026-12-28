@@ -101,7 +101,7 @@ export function crearVideoBt(o) {
         if (noCabeDe && now - noCabeDe >= 1500 && nivel < ult) { nivel++; noCabeDe = 0; } else if (cabeDe && now - cabeDe >= SUBE_MS) { nivel--; cabeDe = 0; }
         t0 = t0 || now;
         var poco = con && now - t0 >= FLOJO_MS && salidas.length * 1000 / FLOJO_MS < MIN_FPS;
-        if (poco && nivel < ult) { nivel++; salidas = []; t0 = now; } else if (poco || (nivel === ult && now >= t0 && noCabeDe && now - noCabeDe >= FLOJO_MS)) { apagado = true; cola = []; espera = volvioAt && now - volvioAt < DURA_MS ? Math.min(VUELVE_MAX_MS, espera * 3) : VUELVE_MS; } // volvió y no cupo: la próxima, más tarde (no encender y apagar a cada rato)
+        if (poco && nivel < ult) { nivel++; salidas = []; t0 = now; } else if (poco || (nivel === ult && now >= t0 && noCabeDe && now - noCabeDe >= FLOJO_MS)) { apagado = true; cola = []; espera = volvioAt && now - volvioAt < DURA_MS ? Math.min(VUELVE_MAX_MS, espera * 2) : VUELVE_MS; } // volvió y no cupo: la próxima, más tarde (no encender y apagar a cada rato)
       }
       if (apagado !== antes) { console.log('[CALL] Video por Bluetooth: ' + (apagado ? 'no cabe, solo voz' : 'vuelve a caber')); if (o.cambia) o.cambia(apagado); } // i18n-ok: registro
     },
