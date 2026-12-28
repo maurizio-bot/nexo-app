@@ -2,13 +2,14 @@
  * BUSCAR A ALGUIEN ENTRE LA GENTE — solo dentro del MODO CONCIERTO (docs/MODO_CONCIERTO.md; la lógica y las reglas están en
  * concierto.js). Antes (3345) era «Buscar a X» en el menú de cualquier chat: el dueño lo escondió el 26-11 por rastreo sin
  * consentimiento; desde el 02-12 solo se abre desde «¿Dónde están todos?» de un grupo con el modo encendido para los dos.
- *  - COLOR (dueño 25-11): 🔵 juntos · 🟢 cerca · 🟡 intermedio (los guía la SEÑAL de Bluetooth: «ya está cerca, sigue el color») ·
- *    🔴 lejos (lo guía el GPS: flecha con brújula y distancia; su teléfono manda su ubicación cada 15 s mientras lo buscas) ·
- *    ⚪ no se le alcanza. Mientras la pantalla está abierta el escaneo no para (uno largo de 90 s, relanzado cada minuto).
- *  - «Muy cerca» sostenido 10 s → «¡Ya lo encontraste! ¿Terminar la búsqueda?» (como «Llegaste» de Google Maps).
+ *  - COLOR (dueño 25-11): 🔵 juntos · 🟢 cerca · 🟡 intermedio (señal de Bluetooth) · 🔴 lejos (GPS; su teléfono manda su ubicación cada
+ *    15 s mientras lo buscas) · ⚪ no se le alcanza. Mientras la pantalla está a la vista el escaneo no para (uno largo de 90 s, relanzado
+ *    cada minuto); con la app detrás o el teléfono apagado, aquí no gasta nada: ni escaneo, ni GPS, ni brújula (F-250).
+ *  - DIBUJO Y FRASE (F-250, visto por el dueño 28-12): find_dial.js pinta y find_guia.js decide; aquí solo se juntan.
+ *  - «Muy cerca» sostenido 10 s (azul) → «¡Ya estás con X! ¿Quieres salir del modo concierto?».
  *  - La búsqueda dura 20 min; al cerrar o vencer, el otro deja de mandar su ubicación y aquí se olvida (sin historial).
  *  - «Pantalla de luz»: la pantalla parpadea en colores con tu nombre, para que te vean entre la gente.
- * Datos y cuentas: find_near.js.
+ * Datos: find_near.js.
  */
 import { nombreO } from './i18n.js'; // F-221
 import { alVerse } from './freno_vista.js'; // F-191
@@ -19,8 +20,10 @@ import { paintAvatar } from './avatar.js'; import { siluetaSi } from './person_a
 import { _getAttachmentPlugins } from './ui_bits.js';
 import { myDisplayName } from './display_name.js';
 import { haptic } from './haptics.js';
-import { nearInfo, locOf, distM, bearingDeg, bearingWord, distShow } from './find_near.js';
-import { ccSeek, ccUnseek, ccColor, ccSetGeo, CC_COLORS, FOUND_MS } from './concierto.js';
+import { nearInfo, nearMuestras, locOf, bearingWord } from './find_near.js';
+import { guiaNueva, guiaRumbo, guiaPaso, guiaGira } from './find_guia.js';
+import { dialNuevo, dialPon, dialFlecha } from './find_dial.js';
+import { ccSeek, ccUnseek, ccLeave, ccSetGeo, CC_COLORS, FOUND_MS } from './concierto.js';
 import { uwbTick, uwbNow } from './uwb_cerca.js';
 
 export var FIND_SCAN_MS = 90000;        // escaneo largo que pide la pantalla
@@ -30,6 +33,7 @@ var Z = 'z-index:2147483640;';
 var BTN = 'display:block;width:100%;max-width:420px;margin:6px auto;padding:14px;border:none;border-radius:14px;font-size:16px;color:#fff;background:rgba(255,255,255,0.10);';
 var _st = null;            // pantalla de buscar abierta
 
+function _tapada() { return document.visibilityState === 'hidden'; }
 function _bi() { return (typeof window !== 'undefined' && window.bleInterface) || null; }
 export function findName(nx) {
   var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
@@ -60,7 +64,7 @@ export function openLight() {
 var _sc = { want: 0, mine: false, at: 0, tryAt: 0, timer: null };
 function _scanTick() {
   var bi = _bi();
-  if (!_sc.want || !bi || !bi.nativePlugin || !_hasNativeMethod(bi.nativePlugin, 'startScan')) return;
+  if (!_sc.want || _tapada() || !bi || !bi.nativePlugin || !_hasNativeMethod(bi.nativePlugin, 'startScan')) return;
   if ((bi._btIsOff && bi._btIsOff()) || bi._cameraBlePaused || bi._scanUnsupported) return;
   var now = Date.now();
   if (_sc.mine && now - _sc.at < FIND_RESCAN_MS) { if (!bi.isScanning) bi.isScanning = true; return; } // el mío sigue (aunque otro temporizador lo diera por parado)
@@ -85,15 +89,22 @@ function _scanTick() {
 }
 // el nativo paró el escaneo por su cuenta (se acabó su tiempo): el siguiente repaso lo relanza
 if (typeof window !== 'undefined') window.NEXO_findScanStopped = function() { if (_sc.mine) { _sc.mine = false; _sc.tryAt = 0; } };
+// Con la app detrás o el teléfono apagado nadie mira: se para, y sigue al volver (F-250)
+function _scanVista() { if (!_sc.want) return; if (_tapada()) { clearInterval(_sc.timer); _sc.timer = null; _scanPara(); } else { if (!_sc.timer) _sc.timer = setInterval(_scanTick, 1000); _sc.tryAt = 0; _scanTick(); } }
 export function scanHold() {
-  _sc.want++;
+  if (!_sc.want++) document.addEventListener('visibilitychange', _scanVista);
+  if (_tapada()) return;
   if (!_sc.timer) _sc.timer = setInterval(_scanTick, 1000);
   _scanTick();
 }
 export function scanRelease() {
   if (_sc.want > 0) _sc.want--;
   if (_sc.want) return;
+  document.removeEventListener('visibilitychange', _scanVista);
   clearInterval(_sc.timer); _sc.timer = null;
+  _scanPara();
+}
+function _scanPara() {
   var bi = _bi(), was = _sc.mine;
   _sc.mine = false; _sc.at = 0;
   if (!was || !bi || !bi.nativePlugin || !_hasNativeMethod(bi.nativePlugin, 'stopScan')) scanSoltar('buscar', function() {}).catch(function() {}); // nada suyo en marcha: solo deja de contar
@@ -138,15 +149,35 @@ export function geoAsk() {
 }
 ccSetGeo(geoWatch, geoAsk);
 
-// ─── brújula ───
+// ─── brújula y pasos ───
+// Hacia dónde apunta: acostado, el borde de arriba; de pie (como para una foto), la espalda del teléfono. Con alpha solo, de pie salta.
+function _rumboDe(e) {
+  if (typeof e.webkitCompassHeading === 'number') return e.webkitCompassHeading;
+  if (!e.absolute || typeof e.alpha !== 'number') return null;
+  var r = Math.PI / 180, a = e.alpha * r, b = (Number(e.beta) || 0) * r, g = (Number(e.gamma) || 0) * r, w = Math.abs(Math.sin(b));
+  var x = -Math.cos(b) * Math.sin(a) - w * (Math.cos(a) * Math.sin(g) + Math.sin(a) * Math.sin(b) * Math.cos(g));
+  var y = Math.cos(b) * Math.cos(a) - w * (Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.sin(b) * Math.cos(g));
+  return Math.atan2(x, y) / r;
+}
 function _onOrient(e) {
-  if (!_st || !e) return;
-  var h = null;
-  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
-  else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;
+  var st = _st, h = st && e ? _rumboDe(e) : null, now = Date.now();
   if (h === null || !isFinite(h)) return;
   var so = (typeof window !== 'undefined' && window.screen && window.screen.orientation && window.screen.orientation.angle) || 0;
-  _st.heading = ((h + so) % 360 + 360) % 360; _st.headingAt = Date.now();
+  st.heading = ((h + so) % 360 + 360) % 360; st.headingAt = now;
+  guiaRumbo(st.guia, st.heading, now);
+  if (now - st.giraAt < 100) return;
+  st.giraAt = now;
+  var g = guiaGira(st.guia, st.heading); // la flecha y la palabra giran con el teléfono
+  if (g) { dialFlecha(st.dial, g.dir); _frase(st, g); }
+}
+// ¿Voy caminando? El tirón de cada paso: cuánto se aparta la fuerza de su media, en el último segundo
+function _onMotion(e) {
+  var st = _st, a = st && e && e.accelerationIncludingGravity;
+  if (!a || typeof a.x !== 'number') return;
+  var now = Date.now(), f = Math.hypot(a.x, a.y || 0, a.z || 0), P = st.paso, k = Math.min(1, Math.max(1, now - (P.at || now)) / 1000);
+  if (!P.at) P.m = f;
+  P.at = now; P.v += k * ((f - P.m) * (f - P.m) - P.v); P.m += k * (f - P.m);
+  if (P.v < 0.8) P.desde = 0; else { if (!P.desde) P.desde = now; if (now - P.desde > 1500) P.si = now; }
 }
 
 // ─── la pantalla ───
@@ -169,83 +200,82 @@ export function openFind(nx, name, gid) {
   var x = _btn('✕', function() { closeFind(); }, 'find-close'); x.style.cssText = 'width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,0.10);color:#fff;font-size:18px;flex:none;';
   x.setAttribute('aria-label', t('find_close', 'Cerrar'));
   head.appendChild(x); ov.appendChild(head);
-  var viz = _el('div', 'position:relative;width:min(64vw,260px);height:min(64vw,260px);margin:18px auto 10px;display:flex;align-items:center;justify-content:center;');
-  var dot = _el('div', 'border-radius:50%;transition:all 0.6s ease;'); dot.className = 'find-dot nx-sem';
-  var arrow = _el('div', 'position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;font-size:40px;transition:transform 0.4s ease;', '▲'); arrow.className = 'find-arrow';
-  viz.appendChild(dot); viz.appendChild(arrow); ov.appendChild(viz);
-  var lv = _el('div', 'font-size:24px;font-weight:700;min-height:30px;'); lv.className = 'find-level'; ov.appendChild(lv);
-  var tr = _el('div', 'font-size:16px;min-height:22px;margin-top:4px;'); tr.className = 'find-trend'; ov.appendChild(tr);
-  var geo = _el('div', 'font-size:15px;min-height:20px;margin:10px 0 4px;opacity:0.9;'); geo.className = 'find-geo'; ov.appendChild(geo);
-  var hint = _el('div', 'font-size:13px;opacity:0.65;margin:4px 8px 12px;'); hint.className = 'find-hint'; ov.appendChild(hint);
-  var left = _el('div', 'font-size:12px;opacity:0.6;margin:0 8px 8px;'); left.className = 'find-left'; ov.appendChild(left);
+  var dial = dialNuevo(); ov.appendChild(dial.el);
+  var lv = _el('div', 'font-size:26px;font-weight:700;min-height:34px;line-height:1.25;'); lv.className = 'find-level'; lv.setAttribute('aria-live', 'polite'); ov.appendChild(lv);
+  var geo = _el('div', 'font-size:15px;min-height:40px;margin:6px 8px 10px;opacity:0.8;'); geo.className = 'find-geo'; ov.appendChild(geo);
+  var left = _el('div', 'font-size:12px;opacity:0.6;margin:auto 8px 8px;'); left.className = 'find-left'; ov.appendChild(left);
   ov.appendChild(_btn('💡 ' + t('find_light', 'Pantalla de luz'), openLight, 'find-light'));
   ov.appendChild(_btn(t('find_end', 'Terminar la búsqueda'), function() { closeFind(); }, 'find-end'));
   document.body.appendChild(ov);
-  _st = { nx: nx, g: seek.g, until: seek.until, name: nm, el: ov, dot: dot, arrow: arrow, lv: lv, tr: tr, geoEl: geo, hint: hint, left: left, stopGeo: null, me: null, geoErr: '', lastLevel: -1, nearSince: 0, askAt: 0, um: [], rot: 0 };
-  if (typeof window !== 'undefined') { window.addEventListener('deviceorientationabsolute', _onOrient); window.addEventListener('deviceorientation', _onOrient); }
-  _st.timer = setInterval(_paint, 1000);
-  scanHold(); _paint();
+  _st = { nx: nx, g: seek.g, until: seek.until, name: nm, el: ov, dial: dial, lv: lv, geoEl: geo, left: left, guia: guiaNueva(), paso: { m: 0, v: 0, at: 0, desde: 0, si: 0 }, stopGeo: null, me: null, geoErr: '', nota: '', nearSince: 0, askAt: 0, giraAt: 0, on: false };
+  document.addEventListener('visibilitychange', _aLaVista);
+  scanHold(); _aLaVista();
   console.log('[FIND] Buscar a ' + nx + ' abierto');
   return ov;
 }
 
+// Lo que gasta (escaneo, GPS, brújula, reloj) solo corre con la pantalla a la vista; al volver sigue la misma búsqueda (F-250)
+function _enciende(st) {
+  if (st.on) return;
+  st.on = true;
+  window.addEventListener('deviceorientationabsolute', _onOrient); window.addEventListener('deviceorientation', _onOrient); window.addEventListener('devicemotion', _onMotion);
+  st.timer = setInterval(_paint, 1000);
+}
+function _apaga(st) {
+  if (!st.on) return;
+  st.on = false;
+  clearInterval(st.timer);
+  if (st.stopGeo) { try { st.stopGeo(); } catch (e) {} st.stopGeo = null; }
+  window.removeEventListener('deviceorientationabsolute', _onOrient); window.removeEventListener('deviceorientation', _onOrient); window.removeEventListener('devicemotion', _onMotion);
+  st.nearSince = 0;
+}
+function _aLaVista() { if (!_st) return; if (_tapada()) _apaga(_st); else { _enciende(_st); _paint(); } }
+
 /** Cierra la pantalla y termina la búsqueda (found: porque lo encontré). */
-export function closeFind(found) {
+export function closeFind(found, luego) {
   var st = _st;
   if (!st) return;
   _st = null;
-  clearInterval(st.timer);
-  if (st.stopGeo) { try { st.stopGeo(); } catch (e) {} }
-  scanRelease();
-  ccUnseek(st.nx, !!found);
-  if (typeof window !== 'undefined') { window.removeEventListener('deviceorientationabsolute', _onOrient); window.removeEventListener('deviceorientation', _onOrient); }
+  _apaga(st); scanRelease();
+  document.removeEventListener('visibilitychange', _aLaVista);
+  ccUnseek(st.nx, !!found, luego);
   var fo = document.getElementById('nexo-find-found'); if (fo) fo.remove();
   if (st.el && st.el.parentNode) st.el.remove();
   console.log('[FIND] Buscar a ' + st.nx + ' cerrado' + (found ? ' (encontrado)' : ''));
 }
 
-// «¡Ya lo encontraste!»: muy cerca sostenido 10 s
+// F-250 (dueño 28-12): el azul es el aviso de que ya están juntos; sostenido 10 s, pregunta si salir del modo. «Seguir»: no vuelve a preguntar hasta que se separen
 function _foundAsk(st) {
   if (document.getElementById('nexo-find-found')) return;
   haptic('confirm');
   var ov = _el('div', 'position:fixed;left:16px;right:16px;bottom:24px;z-index:2147483642;background:#16182c;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:18px;text-align:center;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,0.5);');
   ov.id = 'nexo-find-found';
-  ov.appendChild(_el('div', 'font-size:20px;font-weight:700;margin-bottom:4px;', t('find_found', '¡Ya lo encontraste!')));
-  ov.appendChild(_el('div', 'font-size:14px;opacity:0.75;margin-bottom:10px;', t('find_found_q', '¿Terminar la búsqueda?')));
-  var yes = _btn(t('find_found_end', 'Terminar'), function() { closeFind(true); }, 'find-found-end'); yes.style.background = 'var(--nx-grad,#00c8ff)';
+  ov.appendChild(_el('div', 'font-size:20px;font-weight:700;margin-bottom:4px;', t('find_found', '¡Ya estás con {name}!').split('{name}').join(st.name)));
+  ov.appendChild(_el('div', 'font-size:14px;opacity:0.75;margin-bottom:10px;', t('find_found_q', '¿Quieres salir del modo concierto?')));
+  var yes = _btn(t('find_found_end', 'Salir'), function() { closeFind(true, function() { ccLeave(st.g); }); }, 'find-found-end'); yes.style.background = 'var(--nx-grad,#00c8ff)';
   ov.appendChild(yes);
-  ov.appendChild(_btn(t('find_found_more', 'Seguir buscando'), function() { ov.remove(); st.askAt = Date.now(); st.nearSince = 0; }, 'find-found-more'));
+  ov.appendChild(_btn(t('find_found_more', 'Seguir'), function() { ov.remove(); st.askAt = Date.now(); st.dicho = true; }, 'find-found-more'));
   document.body.appendChild(ov);
 }
 
-// D-19 (dueño 26-12): con UWB, «Ana está a 12 metros» y la flecha hacia donde está; sin dirección fiable, solo los metros
-function _metros(m) {
-  var n = Math.max(1, Math.round(m)), l = getLang(), u = { style: 'unit', unit: 'meter', unitDisplay: 'long', maximumFractionDigits: 0 };
+// D-19 (dueño 26-12): los metros que mide UWB, en su idioma
+function _metros(n) {
+  var l = getLang(), u = { style: 'unit', unit: 'meter', maximumFractionDigits: 0 };
   try { if (Intl.NumberFormat.supportedLocalesOf([l]).length) return new Intl.NumberFormat(l, u).format(n); } catch (e) {}
   return n + ' m'; // Android no trae ese idioma
 }
-function _uwbDir(az) {
-  var a = Math.abs(az);
-  return a <= 30 ? t('find_uwb_front', 'De frente') : a >= 135 ? t('find_uwb_back', 'Detrás de ti') : az > 0 ? t('find_uwb_right', 'A tu derecha') : t('find_uwb_left', 'A tu izquierda');
-}
-// te acercas o te alejas: la distancia de ahora contra la de hace 2 a 6 s (medio metro o más)
-function _uwbTrend(st, u, now) {
-  st.um = st.um.filter(function(x) { return now - x.t <= 6000; });
-  var old = st.um.filter(function(x) { return now - x.t >= 2000; })[0];
-  st.um.push({ t: now, m: u.m });
-  return !old ? 0 : old.m - u.m >= 0.5 ? 1 : u.m - old.m >= 0.5 ? -1 : 0;
-}
-function _paintUwb(st, u, now) {
-  st.lv.textContent = t('find_uwb_at', '{name} está a {d}').replace('{d}', _metros(u.m)).replace('{name}', function() { return st.name; });
-  var tr = _uwbTrend(st, u, now), con = typeof u.az === 'number';
-  st.tr.textContent = con ? _uwbDir(u.az) : tr > 0 ? t('find_up', 'Te estás acercando ▲') : tr < 0 ? t('find_down', 'Te estás alejando ▼') : '';
-  if (con) {
-    st.rot += ((u.az - st.rot) % 360 + 540) % 360 - 180; // gira por el lado corto
-    st.arrow.style.transform = 'rotate(' + Math.round(st.rot) + 'deg)';
-  }
-  st.arrow.style.display = con ? 'flex' : 'none';
-  st.geoEl.textContent = '';
-  st.hint.textContent = con ? t('find_uwb_hint_dir', 'Lleva el teléfono derecho, como para tomar una foto.') : t('find_uwb_hint_m', 'Gira despacio y mira si baja la distancia.');
+function _may(x) { return x.charAt(0).toLocaleUpperCase() + x.slice(1); }
+var DIR = {
+  frente: function() { return t('find_uwb_front', 'De frente'); }, detras: function() { return t('find_uwb_back', 'Detrás de ti'); },
+  derecha: function() { return t('find_g_right', 'Hacia tu derecha'); }, izquierda: function() { return t('find_g_left', 'Hacia tu izquierda'); },
+  frente_der: function() { return t('find_g_fright', 'Adelante, a tu derecha'); }, frente_izq: function() { return t('find_g_fleft', 'Adelante, a tu izquierda'); },
+  juntos: function() { return t('find_c_blue', 'Juntos: a unos pasos'); }, vuelta: function() { return t('find_g_turn', 'Da una vuelta despacio'); }, camina: function() { return t('find_g_walk', 'Camina despacio'); }
+};
+function _pon(el, x) { if (el.textContent !== x) el.textContent = x; }
+// La frase grande y la chica: salen las dos del mismo paso (find_guia.js)
+function _frase(st, c) {
+  if (DIR[c.frase]) _pon(st.lv, DIR[c.frase]());
+  _pon(st.geoEl, c.chica === 'acercas' ? t('find_up', 'Te estás acercando') : c.chica === 'alejas' ? t('find_down', 'Te estás alejando') : c.chica === 'gira' && !st.nota ? t('find_g_turns', 'La flecha gira contigo') : st.nota);
 }
 
 function _paint() {
@@ -255,48 +285,31 @@ function _paint() {
   if (now >= st.until) { closeFind(); return; }
   var i = nearInfo(st.nx, now), rl = locOf(st.nx, now);
   uwbTick(st.nx, st.g, i.level >= 0); // D-19 (sin el chip o sin permiso, no hace nada)
-  var u = uwbNow(st.nx);
   // su ubicación llegó: también hace falta la mía (distancia y flecha); sin ella, el GPS no se enciende
-  if (rl && !st.stopGeo) st.stopGeo = geoWatch(function(me) { if (_st === st) { st.me = me; st.geoErr = ''; } }, function(e) { if (_st === st) st.geoErr = e; });
-  var col = u ? (u.m <= 3 ? 'blue' : u.m <= 10 ? 'green' : 'yellow') : ccColor(st.nx, st.me, now); // los metros medidos mandan sobre la señal
-  var size = { blue: 100, green: 78, yellow: 56, red: 40, grey: 22 }[col];
-  st.dot.style.width = st.dot.style.height = size + '%';
-  st.dot.style.background = CC_COLORS[col];
-  st.dot.style.boxShadow = col === 'grey' ? 'none' : '0 0 30px ' + CC_COLORS[col];
-  st.dot.dataset.color = col;
-  var txt = { blue: t('find_c_blue', 'Juntos: a unos pasos'), green: t('find_c_green', 'Cerca'), yellow: t('find_c_yellow', 'Intermedio'), red: t('find_c_red', 'Lejos'), grey: '' }[col];
-  st.lv.textContent = col !== 'grey' ? txt : i.lastAt ? t('find_lost', 'Dejé de verlo hace {s}').replace('{s}', _age(now - i.lastAt)) : t('find_c_grey', 'Aún no se le alcanza');
-  st.lv.dataset.level = String(i.level);
-  st.lv.dataset.color = col;
-  st.tr.textContent = i.level >= 0 ? (i.trend > 0 ? t('find_up', 'Te estás acercando ▲') : i.trend < 0 ? t('find_down', 'Te estás alejando ▼') : '') : '';
-  if (i.level > st.lastLevel && st.lastLevel >= 0) haptic('confirm'); // mejoró: un toque
-  st.lastLevel = i.level;
-  // 🔴 lejos: lo guía el GPS (flecha y distancia); 🟡🟢🔵: el Bluetooth («sigue el color»)
-  var g = '', showArrow = false;
-  if (i.level >= 0) g = t('find_follow_color', 'Ya está cerca: sigue el color.');
-  else if (rl && st.me) {
-    var ds = distShow(distM(st.me, rl), st.me.ac, rl.ac);
-    if (ds.close) g = t('find_geo_close', 'Los GPS dicen que están muy cerca: sigue la señal de Bluetooth.');
-    else {
-      var b = bearingDeg(st.me, rl), w = bearingWord(b);
-      g = t('find_geo', 'A unos {d} hacia el {dir}').replace('{d}', ds.txt).replace('{dir}', t(w[0], w[1]));
-      var compass = st.headingAt && now - st.headingAt < 3000;
-      st.arrow.style.transform = 'rotate(' + Math.round(compass ? b - st.heading : b) + 'deg)';
-      showArrow = true;
-      if (!compass) g += ' · ' + t('find_arrow_north', 'flecha con el norte arriba');
-    }
-    if (now - rl.ts > 45000) g += ' · ' + t('find_geo_age', 'su ubicación de hace {s}').replace('{s}', _age(now - rl.ts));
-  } else if (rl) g = st.geoErr === 'perm' ? t('find_geo_noperm', 'Activa la ubicación del teléfono para ver a qué distancia está.') : t('find_geo_wait', 'Buscando tu ubicación para ver la distancia…');
-  else g = t('find_wait_loc', 'Esperando su ubicación… (su teléfono la manda mientras lo buscas)');
-  st.geoEl.textContent = g;
-  st.arrow.style.display = showArrow ? 'flex' : 'none';
-  st.hint.textContent = i.level >= 0 ? t('find_hint', 'Camina despacio y mira si sube. La gente y el cuerpo tapan la señal: gira despacio sobre ti.') : showArrow ? t('find_hint_8', 'Si la flecha no responde, mueve el teléfono en forma de 8.') : '';
-  if (u) _paintUwb(st, u, now);
+  if (rl && !st.stopGeo && st.on) st.stopGeo = geoWatch(function(me) { if (_st === st) { st.me = me; st.geoErr = ''; } }, function(e) { if (_st === st) st.geoErr = e; });
+  var h = st.headingAt && now - st.headingAt < 3000 ? st.heading : null;
+  var c = guiaPaso(st.guia, { now: now, s: i, p: nearMuestras(st.nx), u: uwbNow(st.nx), me: st.me, su: rl, h: h, anda: now - st.paso.si < 2500 });
+  var txt = c.m !== null ? _metros(c.m) : c.gps && !c.gps.junto ? c.gps.txt : { blue: _may(t('cc_c_blue', 'juntos')), green: t('find_c_green', 'Cerca'), yellow: t('find_c_yellow', 'Intermedio'), red: t('find_c_red', 'Lejos'), grey: '?' }[c.col];
+  dialPon(st.dial, CC_COLORS[c.col], c.col, txt, c.frase === 'vuelta');
+  dialFlecha(st.dial, c.dir, c.sig);
+  if (c.sube) haptic('confirm'); // mejoró: un toque
+  st.lv.dataset.level = String(i.level); st.lv.dataset.color = c.col;
+  // la nota: lo que hace falta saber cuando no se puede decir nada mejor
+  st.nota = c.gps && c.gps.edad > 45000 ? t('find_geo_age', 'su ubicación de hace {s}').replace('{s}', _age(c.gps.edad))
+    : c.frase === 'vuelta' ? t('find_g_sure', 'La flecha sale cuando es segura')
+    : c.gps && c.gps.junto ? t('find_geo_close', 'Los GPS dicen que están muy cerca: sigue la señal de Bluetooth.')
+    : c.frase === 'espera' ? (st.geoErr === 'perm' ? t('find_geo_noperm', 'Activa la ubicación del teléfono para ver a qué distancia está.') : t('find_geo_wait', 'Buscando tu ubicación para ver la distancia…'))
+    : c.frase === 'nada' ? t('find_wait_loc', 'Esperando su ubicación… (su teléfono la manda mientras lo buscas)') : '';
+  if (c.frase === 'gps') { var w = bearingWord(c.gps.rumbo); _pon(st.lv, t('find_geo', 'A unos {d} hacia el {dir}').replace('{d}', c.gps.txt).replace('{dir}', t(w[0], w[1]))); }
+  else if (c.frase === 'nada') _pon(st.lv, i.lastAt ? t('find_lost', 'Dejé de verlo hace {s}').replace('{s}', _age(now - i.lastAt)) : t('find_c_grey', 'Aún no se le alcanza'));
+  else if (c.frase === 'espera') _pon(st.lv, t('find_c_red', 'Lejos'));
+  _frase(st, c);
   st.left.textContent = t('find_left', 'La búsqueda termina sola en {t}').replace('{t}', Math.max(1, Math.ceil((st.until - now) / 60000)) + ' min');
   // encontrado: «juntos» (azul) sostenido 10 s
-  if (col === 'blue') { if (!st.nearSince) st.nearSince = now; } else st.nearSince = 0;
-  if (st.nearSince && now - st.nearSince >= FOUND_MS && now - st.askAt > 60000) _foundAsk(st);
+  if (c.col === 'blue') { if (!st.nearSince) st.nearSince = now; } else { st.nearSince = 0; st.dicho = false; }
+  if (st.nearSince && now - st.nearSince >= FOUND_MS && !st.dicho && now - st.askAt > 60000) _foundAsk(st);
 }
 
 /** [pruebas] estado de la pantalla abierta */
 export function _findState() { return _st; }
+if (typeof window !== 'undefined') window.__nexoFind = _findState;

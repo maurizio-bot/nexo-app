@@ -26,7 +26,7 @@ class ScanBook<T>(
     private val directPerS: Int = 12,       // hasta estos avisos por segundo van sueltos; a partir de ahí, en tandas
     val batchMs: Long = 500L                // cada cuánto sale una tanda
 ) {
-    private class E { var seen = 0L; var notify = 0L; var log = 0L; var s1m = 0L; var coded = 0L }
+    private class E { var seen = 0L; var notify = 0L; var log = 0L; var s1m = 0L; var coded = 0L; var suma = 0; var n = 0 }
     private class P<T>(val item: T, val rssi: Int, val n: Int)
 
     private val m = HashMap<String, E>()
@@ -36,9 +36,10 @@ class ScanBook<T>(
     private var seq = 0
 
     /** Se oyó un anuncio de `mac` (por largo alcance o normal). Devuelve las direcciones que se olvidan por el tope (casi siempre, ninguna). */
-    @Synchronized fun seen(mac: String, coded: Boolean, now: Long): List<String> {
+    @Synchronized fun seen(mac: String, coded: Boolean, now: Long, rssi: Int = 0): List<String> {
         val e = m.getOrPut(mac) { E() }
         e.seen = now
+        if (rssi < 0) { e.suma += rssi; e.n++ }
         if (coded) e.coded = now else e.s1m = now
         return if (m.size > cap) prune() else emptyList()
     }
@@ -60,6 +61,13 @@ class ScanBook<T>(
         if (e.notify != 0L && now - e.notify < debounceMs) return false
         e.notify = now
         return true
+    }
+    /** F-250: la media de la señal desde el aviso anterior (0: nada), y empieza otra. Un anuncio suelto salta 5-10 dB; la media, mucho menos. */
+    @Synchronized fun media(mac: String): Int {
+        val e = m[mac] ?: return 0
+        if (e.n == 0) return 0
+        val r = Math.round(e.suma.toFloat() / e.n); e.suma = 0; e.n = 0
+        return r
     }
     /**
      * El aviso de `mac` ya armado. true = mandarlo YA, suelto (pocos alrededor, o prioritario); false = quedó en la tanda

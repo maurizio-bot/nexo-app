@@ -4,7 +4,7 @@
 
 **Estado (04-12): APP Y NATIVO HECHOS** (en la APK del 04-12): `src/ui/concierto.js` (estado, acciones 'cc', reglas),
 `concierto_ui.js` (interruptor + aviso amarillo, franja del grupo, «¿Dónde están todos?», aviso al buscado, «¿Sigues?»), `find_ui.js`
-(buscar con los colores, GPS cuando es 🔴, «¡Ya lo encontraste!»); «Nuevo grupo» de una pantalla (`groups_ui.js`), sección en Ajustes
+(buscar con los colores, GPS cuando es 🔴, «¡Ya estás con X!»); «Nuevo grupo» de una pantalla (`groups_ui.js`), sección en Ajustes
 (`group_panel.js`), invitación con el aviso (`group_invite_row.js`). Prueba `tests/sim/concierto.js` (3 teléfonos). **NATIVO HECHO** (propuesta A, 02-12/03-12):
 `ConciertoCore.kt` + `ConciertoNative.kt` (modos cifrados en reposo, servicio con tipo «ubicación», GPS del buscado con la app oculta
 cada 15 s por Bluetooth `OutboxBle` e internet `NetBg`). La versión de TIENDA no declara aún el tipo «ubicación» hasta después de la
@@ -34,7 +34,7 @@ Su código (`find_near.js` medición de señal/distancia/rumbo; `find_ui.js` pan
    el consentimiento se dio al aceptar). Cualquiera puede también pedir que lo busquen.
 7. **Quien es buscado lo ve reflejado en su teléfono** (aviso fijo y silencioso «Ana te está buscando»; no tiene que hacer nada).
 8. **Una búsqueda dura 20 min** (batería) y termina por tiempo o **al encontrarse**: los dos teléfonos se detectan muy cerca por
-   Bluetooth → «¡Ya lo encontraste! ¿Terminar la búsqueda?» (como «Llegaste» de Google Maps).
+   Bluetooth → el círculo se pone azul y, a los 10 s, «¡Ya estás con X! ¿Quieres salir del modo concierto?» (dueño 28-12); «Seguir» no vuelve a preguntar mientras sigan juntos.
 9. Lo técnico, a criterio de Claude; la triangulación con desconocidos, NO (ver abajo).
 
 ## Reglas contra el abuso (propuestas por Claude, aceptadas)
@@ -46,10 +46,13 @@ Su código (`find_near.js` medición de señal/distancia/rumbo; `find_ui.js` pan
 ## Lo que vive el usuario
 Nuevo grupo → enciende «Modo concierto» → aviso amarillo → elige amigos → Crear → ellos aceptan (aviso amarillo) → en el concierto se
 separan → abre el grupo → toca al amigo → «Buscar» → de lejos: distancia y flecha; de cerca: señal (muy cerca / cerca / lejos y
-«te acercas / te alejas») → «¡Ya lo encontraste!».
+«te acercas / te alejas») → «¡Ya estás con X!».
 
 ## Cómo se hace (técnico)
-- **De cerca (≈ 30–80 m): señal Bluetooth** del teléfono buscado (mediana de 4 s, niveles y tendencia: `find_near.js`, ya hecho). Funciona
+- **Un solo cálculo (F-250, 28-12)**: `find_guia.js` junta UWB, los dos GPS, la señal, la brújula y si vas caminando, y de ahí sale todo lo
+  que se ve: color, distancia, flecha y frase (la pantalla solo pinta: `find_ui.js`, `find_dial.js`). Sin dirección segura no hay flecha: se
+  pide dar una vuelta despacio. Precisión de cada fuente: arriba de `find_guia.js`. Con la app detrás o el teléfono apagado no gasta nada.
+- **De cerca (≈ 30–80 m): señal Bluetooth** del teléfono buscado (filtrada, y niveles con margen de ida y vuelta: `find_near.js`). Funciona
   con la app cerrada y el teléfono en el bolsillo (el servicio nativo sigue anunciando). Durante la búsqueda, el buscado anuncia más seguido.
 - **De lejos: GPS del buscado, que su teléfono manda SOLO** cada ~15 s mientras lo buscan. **Pieza grande que falta: en el NATIVO**
   (el buscado tendrá la app congelada; hoy la ubicación solo la manda la app abierta). Cifrada, solo a quien lo busca, solo durante la búsqueda.
@@ -63,7 +66,7 @@ separan → abre el grupo → toca al amigo → «Buscar» → de lejos: distanc
 Se quita «Buscar a X» del menú de los chats normales y la reacción a 'fnd' fuera de un grupo de concierto activo; «hacer sonar» deja de
 mandar mensaje con sonido y pasa a ser el aviso silencioso del punto 7; la ubicación ya no la comparte el usuario a mano: la manda su
 teléfono mientras lo buscan dentro del grupo. Lo nuevo: interruptor y avisos, grupo con vencimiento, envío nativo de ubicación,
-«¡Ya lo encontraste!».
+«¡Ya estás con X!».
 
 ## Decisiones del dueño (25-11 noche, 2.ª parte)
 10. **Una sola forma de crear grupo.** Se quitan los dos botones «Todos participan» / «Personalizado» del principio (los pidió el dueño el

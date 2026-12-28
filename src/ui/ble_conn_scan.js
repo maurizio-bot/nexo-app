@@ -98,7 +98,7 @@ export const BLE_CONN_SCAN = {
     var isContact = _isBLEContact(nexoId);
     try { if (isContact && typeof this._dormidoVida === 'function') this._dormidoVida(nx, 'adv'); } catch (e) {} // Z dormido d5: reaparece
     if (isContact) {
-      nearNote(nx, device.rssi); // 3345 (modo multitud): su señal, para «Buscar a…» (find_near.js)
+      nearNote(nx, device.media < 0 ? device.media : device.rssi, 0, device.coded === true); // 3345 (modo multitud): su señal, para «Buscar a…» (find_near.js)
       var contacts = _getBLEContacts();
       var idx = contacts.findIndex(function(c) {
         return _normId(c.nexoId || c.deviceUUID) === nx;
