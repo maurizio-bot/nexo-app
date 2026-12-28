@@ -87,10 +87,10 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // «mándame el estado» del grupo de builds ≤ 3224, que iba con la marca de mensaje nuevo) no es un mensaje: si el nativo ya avisó
   // «mensaje nuevo» por él (app cerrada o dormida), se quita ese aviso y no cuenta como no leído; si aún no avisó (los 4 s de
   // respaldo con la app en segundo plano), ya no avisará. Al momento, no por tandas como _noteSeen: el aviso de respaldo sale a los 4 s.
-  _dropNotif(id, de) {
+  _dropNotif(id, de, abierto) { // abierto: sobre de un puente ya abierto; avisa la app con el id del mensaje (F-254)
     if (!id || !_hasNativeMethod(this.nativePlugin, 'dropMsgNotification')) return;
     _safeNativeCall(this.nativePlugin, 'dropMsgNotification', { msgId: String(id), from: _normId(de || '') }).then(function(r) {
-      if (r && r.dropped) console.log('[NOTIF] Aviso quitado: el sobre ' + id + ' era de control, no un mensaje'); // i18n-ok: registro
+      if (r && r.dropped) console.log('[NOTIF] Aviso quitado: el sobre ' + id + (abierto ? ' ya lo abrió la app' : ' era de control, no un mensaje')); // i18n-ok: registro
     }).catch(function() {});
   },
 

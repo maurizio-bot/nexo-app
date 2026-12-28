@@ -179,6 +179,8 @@ export const BLE_RECEIVE_METHODS = {
           if (!ip || typeof ip !== 'object') return null;
           if (Number(ps.hp) > 0 && self.relay && self.relay.pasoLlega) self.relay.pasoLlega(data.deviceId, ip.msgId, ps.msgId); // F-120
           if (Number(ps.hp) > 0) ip.hp = Number(ps.hp); // saltos del sobre (la confirmación vuelve por las rutas)
+          // F-254: el nativo solo conoce el id del sobre (al azar) y avisaría otra vez a los 4 s: con la app viva, el aviso es el del mensaje de dentro
+          if (ps.sh && ps.q !== 1) self._dropNotif(ps.msgId, ip.from || (ip.payload && ip.payload.senderNexoId) || '', true);
           var txt = JSON.stringify(ip);
           return self._prePayload(Object.assign({}, data, { content: txt, data: txt, sealed: true }));
         }).catch(function(e) { console.warn('[JUMP] Sobre sellado ilegible: ' + (e && e.message)); return null; });
