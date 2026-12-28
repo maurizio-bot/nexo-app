@@ -23,6 +23,11 @@ const { importSrc, buildDir } = require('./srcmod');
   r.nativo_no_arranca_en_llamada = /appInBackground && !BleService\.inCall\) try \{ wifiLockHold\(true\); netBg\(\)\.start\(\)/.test(kt);
   r.nativo_arranca_al_colgar = /netBgAfterCall\(\) \/\/ 3318/.test(kc) && /fun NexoBlePlugin\.netBgAfterCall/.test(kc);
   r.nativo_pausa_al_contestar_oculta = /netBgShared\?\.stop\(\); remLog\("INFO", "NETBG", "llamada en segundo plano/.test(kc);
+  // F-262 (dueño 28-12, S24 4008): 8 minutos después de colgar, la pantalla bloqueada seguía con la llamada y su tiempo corriendo. El aviso de la
+  // llamada era el mismo del servicio cambiado por dentro, y el teléfono se quedaba con lo primero que vio: ahora es otro, y al colgar se quita de verdad
+  const ks = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BleService.kt'), 'utf8'), nu = (n) => (ks.match(new RegExp('const val ' + n + ' = (\\d+)')) || [])[1];
+  r.aviso_de_llamada_aparte = !!nu('CALL_NOTIFICATION_ID') && nu('CALL_NOTIFICATION_ID') !== nu('NOTIFICATION_ID') && !/startForeground\(NOTIFICATION_ID/.test(ks) && /if \(builtCall\) CALL_NOTIFICATION_ID else NOTIFICATION_ID/.test(ks);
+  r.al_colgar_se_quita = /if \(!on\) svc\.quitaAvisoLlamada\(\)/.test(kc) && /fun quitaAvisoLlamada\(\)[\s\S]{0,400}if \(inCall\) return[\s\S]{0,200}cancel\(CALL_NOTIFICATION_ID\)/.test(ks);
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALLBG ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
