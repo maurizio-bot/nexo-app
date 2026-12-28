@@ -323,6 +323,7 @@ export function diagStateText() {
     var rows = []; try { rows = _contactRows(bi); } catch (e) {}
     try { var ccl = typeof window.__nexoCCDiag === 'function' ? window.__nexoCCDiag() : ''; if (ccl) out.push(ccl); } catch (e) {} // 02-12: modo concierto
     out.push('Contactos (' + rows.length + '):'); out = out.concat(rows);
+    try { if (bi.groups && typeof bi.groups.clavesLineas === 'function') out = out.concat(bi.groups.clavesLineas()); } catch (e) {} // F-242
   }
   try { out.push('Arranque (desde el paso anterior): ' + arranqueResumen()); } catch (e) {} // F-156 // i18n-ok: texto del diagnóstico
   try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)

@@ -28,6 +28,7 @@ var PIDE_MAX = 32;               // miembros por pedido (tope de un grupo)
 var PIDE_GAP_MS = 45000;         // entre un pedido y el siguiente del mismo grupo (a otro miembro)
 var PIDE_BASE_MS = 30 * 60000;   // al mismo miembro: 30 min, el doble cada vez…
 var PIDE_TOPE_MS = 24 * 3600000; // …hasta un día
+var PIDE_ABRE_N = 3;             // F-242: lo guardado cuenta al reabrir la app hasta 2 h (antes se pedía cada vez que se abría)
 var DA_GAP_MS = 5000;            // contestar a la misma persona
 var REENVIO_BASE_MS = 15000, REENVIO_TOPE_MS = 2 * 60000; // como la vuelta de pendientes de un contacto
 var SIN_SALIR = { pending: 1, failed: 1, sending: 1, queued: 1 };
@@ -82,6 +83,38 @@ export var groupClavesMethods = {
     var c = _contacto(nx);
     return c ? !!(c.publicKey && c.proto === 2 && !_netHeld(c)) && !isBlocked(nx) : !!this.miembroDe(nx);
   },
+  // F-242: hasta cuándo esperar antes de volver a pedirle a la misma persona. La espera se guarda con los grupos: al reabrir la app empezaba de cero y
+  // se pedía lo mismo cada vez. No frena a quien falta desde después (nunca se la pedí); si el reloj se atrasó, no cuenta
+  _kpNuevo(r, faltan) { return !r || faltan.some(function(nx) { return (r.f || []).indexOf(nx) < 0; }); },
+  _kpHasta(r, faltan, now) { return this._kpNuevo(r, faltan) || !(r.at <= now) ? 0 : r.at + Math.min(PIDE_TOPE_MS, PIDE_BASE_MS * Math.pow(2, r.n - 1)); },
+  // Lo que se guarda (groups._save), sin los grupos en los que ya no estoy ni quien ya no falta, y se lee (groups._loadedOk)
+  _kpGuarda() {
+    var self = this, o = { at: {}, no: {} }, falta = {};
+    this._vivos().forEach(function(g) { var f = self._faltan(g); f.forEach(function(nx) { falta[nx] = 1; }); (self._kpAt || new Map()).forEach(function(v, k) { if (f.length && k.split('|')[0] === g.id) o.at[k] = v; }); });
+    Object.keys(this._kn || {}).forEach(function(nx) { if (falta[nx]) o.no[nx] = self._kn[nx]; });
+    return o;
+  },
+  _kpLee(o) {
+    var at = this._kpAt || (this._kpAt = new Map()), l = this.list || {}, d = (o && o.at) || {};
+    Object.keys(d).forEach(function(k) {
+      var v = d[k]; if (at.has(k) || !l[k.split('|')[0]] || !v) return;
+      if (k.indexOf('|') < 0) { if (v > 0) at.set(k, v); } else if (v.at > 0 && v.n > 0 && Array.isArray(v.f)) at.set(k, { at: v.at, n: Math.min(PIDE_ABRE_N, v.n), f: v.f });
+    });
+    this._kn = Object.assign({}, o && o.no, this._kn);
+  },
+  // Por qué no vale lo que dieron de un miembro: id = la clave no da su NEXO ID · p2 = tarjeta sin protocolo 2 · mal = tarjeta mal formada · paq = su paquete no se aceptó
+  _kpNo(nx, por) { (this._kn = this._kn || {})[nx] = por; },
+  // Para el diagnóstico: cuántos faltan en cada grupo y por qué, sin decir quiénes
+  clavesLineas() {
+    var self = this, kn = this._kn || {};
+    return this._vivos().map(function(g) {
+      var f = self._faltan(g), n = { id: 0, p2: 0, mal: 0, paq: 0, no: 0 };
+      if (!f.length) return '';
+      f.forEach(function(nx) { n[n[kn[nx]] === undefined ? 'no' : kn[nx]]++; });
+      return 'Grupo …' + String(g.id).slice(-4) + ': ' + f.length + ' miembro(s) sin clave (' + [[n.id, 'no da su NEXO ID'], [n.p2, 'sin protocolo 2'], [n.mal, 'tarjeta mal formada'], [n.paq, 'paquete no aceptado'], [n.no, 'nadie la ha dado']] // i18n-ok: texto del diagnóstico
+        .filter(function(x) { return x[0]; }).map(function(x) { return x[0] + ' ' + x[1]; }).join(' · ') + ')'; // i18n-ok: texto del diagnóstico
+    }).filter(Boolean);
+  },
   // Pide las que falten: un miembro común por vuelta y grupo. Se arma sola la siguiente vuelta mientras falte alguna
   pideClaves() {
     var self = this, bi = this.ble, me = this._me(), now = Date.now(), prox = 0;
@@ -91,23 +124,24 @@ export var groupClavesMethods = {
     this._vivos().forEach(function(g) {
       var faltan = self._faltan(g).slice(0, PIDE_MAX);
       if (!faltan.length) return;
-      var ad = (g.s && g.s.ad) || [], gap = (at.get(g.id) || 0) + PIDE_GAP_MS;
+      var ad = (g.s && g.s.ad) || [], gu = at.get(g.id) || 0, gap = (gu > now ? 0 : gu) + PIDE_GAP_MS;
       var quien = (g.s ? g.s.m : g.members).map(_nid).filter(function(nx) { return nx !== me && self._conClave(nx); })
         .sort(function(a, b) { return (ad.indexOf(b) >= 0 ? 1 : 0) - (ad.indexOf(a) >= 0 ? 1 : 0); });
       if (!quien.length) return;
       if (now < gap) { luego(gap); return; }
       var listo = null;
       quien.forEach(function(nx) {
-        var r = at.get(g.id + '|' + nx), t = r ? r.at + Math.min(PIDE_TOPE_MS, PIDE_BASE_MS * Math.pow(2, r.n - 1)) : 0;
+        var t = self._kpHasta(at.get(g.id + '|' + nx), faltan, now);
         if (t > now) luego(t); else if (!listo) listo = nx; else luego(now + PIDE_GAP_MS);
       });
       if (!listo) return;
       var k = g.id + '|' + listo, r0 = at.get(k);
-      at.set(k, { at: now, n: Math.min(12, (r0 ? r0.n : 0) + 1) }); at.set(g.id, now); n++;
+      at.set(k, { at: now, n: self._kpNuevo(r0, faltan) ? 1 : Math.min(12, r0.n + 1), f: faltan }); at.set(g.id, now); n++;
       console.log('[GROUP] ' + g.id + ': sin la clave de ' + faltan.length + ' miembro(s) que no son contactos: se la pido a ' + listo); // i18n-ok: registro
       self.sendText(g.id, _ctl(), null, null, [listo], null, { q: 1, kp: faltan });
     });
     if (at.size > 500) at.delete(at.keys().next().value);
+    if (n) this._save();
     if (this._kpT) { clearTimeout(this._kpT); this._kpT = null; }
     if (prox) this._kpT = setTimeout(function() { self._kpT = null; self.pideClaves(); }, Math.max(1000, prox - now) + 200);
     return n;
@@ -130,17 +164,22 @@ export var groupClavesMethods = {
     var self = this, me = this._me();
     if (!this.loaded || !g || g.left || g.kicked || g.inv || !this._isMember(g, from)) return;
     var falta = function(nx) { return nx !== me && self._isMember(g, nx) && !_contacto(nx) && !(self.mk && self.mk[nx]); };
+    var no = { p2: 0, mal: 0 }, tira = function(nx, por) { self._kpNo(nx, por); no[por]++; };
     cards.slice(0, PIDE_MAX).forEach(function(c) {
       var nx = _nid(c && c.nexoId), pk = c && c.publicKey, b2 = c && c.b2;
       var ya = self.mk && self.mk[nx];
       if (ya && ya.publicKey === pk && b2 && b2.ik === pk && self.miembroDe(nx) && !self._sirve(nx)) { // tenía la clave (de un mensaje suyo) y faltaba el paquete
         if (c.nt && !ya.nt) ya.nt = 1;
-        Promise.resolve(self.ble && self.ble._notePeerBundle ? self.ble._notePeerBundle(nx, b2) : false).then(function(ok) { if (ok) self.claveLista(nx, true); });
+        Promise.resolve(self.ble && self.ble._notePeerBundle ? self.ble._notePeerBundle(nx, b2) : false).then(function(ok) { if (ok) self.claveLista(nx, true); else self._kpNo(nx, 'paq'); });
         return;
       }
-      if (!NX_RE.test(nx) || !falta(nx) || typeof pk !== 'string' || !PK_RE.test(pk) || !b2 || b2.ik !== pk) return;
+      if (ya && !b2 && ya.publicKey === pk && self.miembroDe(nx) && !self._sirve(nx)) { tira(nx, 'p2'); return; }
+      if (!NX_RE.test(nx) || !falta(nx)) return;
+      if (typeof pk !== 'string' || !PK_RE.test(pk) || (b2 && b2.ik !== pk)) { tira(nx, 'mal'); return; }
+      if (!b2) { tira(nx, 'p2'); return; }
       self._guardaClave(nx, pk, { nt: c.nt ? 1 : undefined, ss: c.ss ? 1 : undefined, por: from }, b2, falta);
     });
+    if (no.p2 || no.mal) console.warn('[GROUP] ' + g.id + ': de las claves que manda ' + from + ' no valen ' + no.p2 + ' sin protocolo 2 y ' + no.mal + ' mal formada(s)'); // i18n-ok: registro
   },
   // F-104: las tarjetas de quien tengo BLOQUEADO y no es contacto: su clave queda solo en el grupo, no en la libreta (addSharedContacts las
   // salta). De una invitación aún sin contestar se apartan (g.kb) hasta aceptarla: quien invitó puede no estar para volver a darlas
@@ -159,12 +198,12 @@ export var groupClavesMethods = {
   _guardaClave(nx, pk, extra, b2, falta) {
     var self = this, bi = this.ble;
     return nexoIdMatchesPk(nx, pk).then(function(ok) {
-      if (!ok) { console.warn('[GROUP] Clave de ' + nx + ' que no da su NEXO ID: descartada'); return false; } // i18n-ok: registro
+      if (!ok) { console.warn('[GROUP] Clave de ' + nx + ' que no da su NEXO ID: descartada'); if (falta(nx)) self._kpNo(nx, 'id'); return false; } // i18n-ok: registro
       if (!falta(nx)) return false;
       (self.mk = self.mk || {})[nx] = Object.assign({ nexoId: nx, deviceUUID: nx, miembro: 1, publicKey: pk, idk: pk, pkHearsay: 1, addedAt: Date.now() }, extra);
       self._save();
       console.log('[GROUP] Clave de ' + nx + ' (miembro, no contacto) guardada'); // i18n-ok: registro
-      return Promise.resolve(b2 && bi && typeof bi._notePeerBundle === 'function' ? bi._notePeerBundle(nx, b2) : null).then(function() { self.claveLista(nx, true); return true; });
+      return Promise.resolve(b2 && bi && typeof bi._notePeerBundle === 'function' ? bi._notePeerBundle(nx, b2) : null).then(function(okB) { if (b2 && !okB && !self._sirve(nx)) self._kpNo(nx, 'paq'); self.claveLista(nx, true); return true; });
     }).catch(function() { return false; });
   },
   // nueva: la clave acaba de llegar (no la que ya usaba con un contacto que borré): además, su historial en los relés
