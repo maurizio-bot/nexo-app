@@ -39,16 +39,18 @@ internal fun NexoBlePlugin.sendBinaryImpl(call: PluginCall) {
         val writes = BinFrame.split(frame, (mtu - 3).coerceIn(20, 512))
         val queue = writeQueues.getOrPut(macNorm) { java.util.Collections.synchronizedList(mutableListOf()) }
         val msgId = writeMsgCounter.incrementAndGet()
+        val alta = call.getBoolean("alta", false) == true; var atraso = 0L; val t0 = System.currentTimeMillis() // voz (con video) de una llamada: como un texto, delante de los archivos
         val ok = synchronized(queue) {
             if (queue.isNotEmpty() && queue.size + writes.size > MAX_QUEUE_SIZE) false
             // pacing 2b (#141): trozo de archivo = BAJA prioridad (isHigh=false) → al final de la cola (texto/ack lo adelanta)
+            else if (alta) { var at = WritePacing.insertIndex(queue.map { it.isHigh }, true); writes.forEach { queue.add(at++, WriteQueueItem(macNorm, rawDeviceId, "", msgId, it, true, t0 = t0, n = writes.size)) }; atraso = WritePacing.atraso(queue.map { it.isHigh }, queue.map { it.t0 }, t0); true }
             else { writes.forEach { queue.add(WriteQueueItem(macNorm, rawDeviceId, "", msgId, it, false)) }; true }
         }
         if (!ok) { call.reject("Cola de escritura llena para $macNorm", "BLE_BUSY"); return@post }
         PrioridadBtHome.trafico(gattClients[macNorm], 0, true) // F-210: un archivo: el enlace, a toda velocidad
-        remLog("INFO", "SEND", "sendBinary MAC='$macNorm' bytes=${frame.size} writes=${writes.size}")
+        if (!alta) remLog("INFO", "SEND", "sendBinary MAC='$macNorm' bytes=${frame.size} writes=${writes.size}")
         processWriteQueue(macNorm)
-        call.resolve(JSObject().put("sent", true).put("mode", "queued").put("deviceId", rawDeviceId).put("mtu", mtu))
+        call.resolve(JSObject().put("sent", true).put("mode", "queued").put("deviceId", rawDeviceId).put("mtu", mtu).put("atraso", atraso))
     }
 }
 

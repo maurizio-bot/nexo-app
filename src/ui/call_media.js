@@ -43,7 +43,7 @@ import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de víd
 import { CHICO_LADO } from './call_chico.js'; // F-141
 import { readPower } from './call_power.js';
 import { chipPregunta, chipEnc, chipDec, chipMedida, crearChip } from './call_chip.js'; // F-210: vídeo por el chip (H.264)
-import { crearCuadro, abreVp8 } from './call_cuadro.js'; // F-210: la imagen de la cámara, directa al codificador, con su color
+import { videoBtOn } from './voz_bt.js'; import { crearCuadro, abreVp8 } from './call_cuadro.js'; // F-210: la imagen de la cámara, directa al codificador, con su color
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
@@ -139,7 +139,7 @@ function _hardFinal(e) { var n = e && e.name; return n === 'NotFoundError' || n 
 function _stopAll(s) { try { s.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
 
 // Ronda 2761: lo que este teléfono puede recibir (va en la oferta y en la respuesta; antes se anunciaba Opus siempre)
-export function callCodecs() { return Promise.all([_hasOpus(), chipPregunta()]).then(function(r) { return (r[0] ? 'opus2,opus,ulaw' : 'ulaw') + (r[1] ? ',h264' : '') + (typeof window.VideoDecoder === 'function' ? ',vcol' : ''); }); } // P1·F1a: opus2 = Opus con RED
+export function callCodecs() { return Promise.all([_hasOpus(), chipPregunta()]).then(function(r) { return (r[0] ? 'opus2,opus,ulaw' : 'ulaw') + (r[1] ? ',h264' : '') + (typeof window.VideoDecoder === 'function' ? ',vcol' + (r[0] && videoBtOn() && typeof window.VideoEncoder === 'function' ? ',vbt' : '') : ''); }); } // P1·F1a: opus2 = Opus con RED
 
 export function createCallMedia(opts) {
   var onPacket = opts.onPacket, peerCodecs = String(opts.codecs || 'ulaw');
@@ -452,7 +452,7 @@ export function createCallMedia(opts) {
   // Cámara (al empezar, al volver tras un corte o "sin imágenes"): release = soltar antes la actual (muchos teléfonos
   // no abren la misma cámara dos veces)
   function openCam(reason, release) {
-    if (camOpening || stopped || !wantVideo) return Promise.resolve(false);
+    if (camOpening || stopped || !wantVideo || reposo) return Promise.resolve(false);
     camOpening = true; camTries++; camOpenAt = Date.now();
     var gen = ++camGen;
     if (release) stream.getVideoTracks().forEach(function(o) { stream.removeTrack(o); try { o.stop(); } catch (e) {} });
@@ -506,7 +506,7 @@ export function createCallMedia(opts) {
     var k = Math.min(1, lim / Math.max(sw, sh)), m16 = vChip && !normal && chipMedida(sw, sh, lim); if (m16) return m16;
     return { w: Math.max(2, Math.round(sw * k / 2) * 2), h: Math.max(2, Math.round(sh * k / 2) * 2) };
   }
-  var vChico = false, cuadro = crearCuadro(peerCodecs); // F-210: la imagen de la cámara, sin pasar por el lienzo
+  var reposo = false, vChico = false, cuadro = crearCuadro(peerCodecs); // F-210: la imagen de la cámara, sin pasar por el lienzo
   var vFps = FPS, vLado = 0; // F20: fps y lado largo del nivel de calidad de ahora
   var vq = crearVq(function(n, que) { // F20: «degrada» / «recupera»: nuevo ritmo y codificador (con imagen completa); la voz no se toca
     vFps = VQ_NIVELES[n].fps; vLado = VQ_NIVELES[n].lado;
@@ -689,7 +689,7 @@ export function createCallMedia(opts) {
     }
     // Sin voz que mandar (sin micrófono, audio en pausa): un paquete vacío cada 2 s, para que el otro no corte
     if (now - lastSentAt > 2000) { lastSentAt = now; try { onPacket(_pack(codec || 2, [])); } catch (e) {} }
-    if (wantVideo && camOn && camState !== 'none' && !screenOn) watchCam(now, visible);
+    if (wantVideo && camOn && camState !== 'none' && !screenOn && !reposo) watchCam(now, visible);
     // Llega vídeo del otro pero no sale imagen: imagen completa y, si sigue, decodificador nuevo
     if (chip.callaRx(now)) { chip.fallaRx('no saca imágenes', true); resetDecoder(); } // F-210: vuelve a VP8 (se lo dice al otro)
     if (rxVideoAt && now - rxVideoAt < 2000) {
@@ -824,7 +824,7 @@ export function createCallMedia(opts) {
       onState = typeof o.onState === 'function' ? o.onState : function() {};
       onNeedKey = typeof o.onNeedKey === 'function' ? o.onNeedKey : function() {};
       wantSlides = function() { return false; }; wantCamSlides = function() { return false; };
-      forceKey = true; vChico = false; chip.suelta(); // F-210: en grupo, VP8
+      media.reposa(false); forceKey = true; vChico = false; chip.suelta(); // F-210: en grupo, VP8
     },
     // ¿Se está viendo la imagen del otro? (si no, la pantalla muestra su foto en vez de negro)
     remoteLive: function() { var now = Date.now(); return (!!lastDecodedAt && now - lastDecodedAt < 2500) || (!!lastSlideAt && now - lastSlideAt < 2 * SLIDE_KEEP_MS); },
@@ -832,9 +832,8 @@ export function createCallMedia(opts) {
     // abren dos a la vez); si la otra no abre, se vuelve a la de antes. Imagen completa al cambiar.
     facing: function() { return facing; },
     flip: function() {
-      if (!stream || !wantVideo || !navigator.mediaDevices || stopped) return Promise.resolve(facing);
-      if (flipping) return flipping; // ronda 2768: dos toques seguidos, un solo cambio (antes, dos cámaras abiertas)
-      var next = facing === 'user' ? 'environment' : 'user';
+      if (!stream || !wantVideo || !navigator.mediaDevices || stopped) return Promise.resolve(facing); if (flipping) return flipping; // ronda 2768: dos toques seguidos, un solo cambio (antes, dos cámaras abiertas)
+      var next = facing === 'user' ? 'environment' : 'user'; if (reposo) { facing = next; return Promise.resolve(facing); } // se abrirá esa
       stream.getVideoTracks().forEach(function(t) { stream.removeTrack(t); t.stop(); });
       camOpening = true;
       flipping = openCamStream(next).then(function(s2) { facing = next; return s2; }, function() { return openCamStream(facing); }).then(function(s2) {
@@ -853,12 +852,13 @@ export function createCallMedia(opts) {
       try { stream.getVideoTracks().forEach(function(t) { t.enabled = !!on; }); } catch (e) {}
       if (!wantVideo || stopped) return;
       if (!on) { setState('off'); return; }
-      forceKey = true; lastFrameAt = Date.now();
+      if (reposo) { setState('on'); return; } forceKey = true; lastFrameAt = Date.now();
       var vt = stream && stream.getVideoTracks()[0];
       // Ronda 2769: encenderla sin cámara abierta (se cortó o no abrió) la vuelve a pedir
       if (!vt || vt.readyState === 'ended') { camTries = 0; camNextTry = 0; setState('retry'); openCam('encendida'); }
       else setState('on');
     },
+    reposa: function(on) { if (!!on === reposo || stopped || !stream) return; reposo = !!on; if (!on) { if (camOn && wantVideo && camState !== 'none') { camTries = 0; camNextTry = 0; openCam(''); } return; } camGen++; camOpening = false; stream.getVideoTracks().forEach(function(t) { stream.removeTrack(t); try { t.stop(); } catch (e) {} }); if (localV) localV.srcObject = null; }, // no cabe por Bluetooth (video_bt.js): la cámara, suelta de verdad; al caber se abre, si la persona la tenía encendida
     // 13-11: compartir pantalla (on) / volver a la cámara (off). La cámara se apaga mientras tanto (batería) y vuelve como estaba.
     screen: function(on) {
       if (stopped || !wantVideo || typeof window.VideoEncoder !== 'function') return false;

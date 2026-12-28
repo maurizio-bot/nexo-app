@@ -364,16 +364,20 @@ export const BLE_SEND_METHODS = {
   },
 
   // Ronda 2753: trozo de archivo en binario (BinFrame.kt). Solo Bluetooth directo
-  _sendBinaryNative(deviceId, header, b64) {
+  _sendBinaryNative(deviceId, header, b64, alta, otraVez) { // alta: voz de una llamada (delante de los archivos)
     var self = this;
     if (_lanNx(deviceId) || _netNx(deviceId) || !self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'sendBinary')) {
       var e = new Error('sendBinary no disponible'); e.code = 'UNIMPLEMENTED';
       return Promise.reject(e);
     }
     var targetId = self._nexoIdToMac.get(_normId(deviceId)) || deviceId;
-    return _safeNativeCall(self.nativePlugin, 'sendBinary', { deviceId: targetId, header: header, data: b64 }).then(function(r) {
+    return _safeNativeCall(self.nativePlugin, 'sendBinary', alta ? { deviceId: targetId, header: header, data: b64, alta: true } : { deviceId: targetId, header: header, data: b64 }).then(function(r) {
       if (r && typeof r.mtu === 'number' && r.mtu >= 23) self._noteMtu(targetId, r.mtu);
       return r;
+    }).catch(function(e2) { // la voz, como en _sendMessageNative: si cayó esta conexión, por la otra del mismo contacto, una vez
+      var nxO = alta && !otraVez && e2 && e2.code === 'NOT_CONNECTED' ? self._destNx(targetId) : '', otra = nxO && typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nxO) : null;
+      if (otra && _normMac(otra) !== _normMac(targetId)) return self._sendBinaryNative(otra, header, b64, alta, true);
+      throw e2;
     });
   },
 
