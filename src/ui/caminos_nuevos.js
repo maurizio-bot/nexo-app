@@ -280,7 +280,7 @@ export class CaminosNuevos {
     this.aw = new CaminoNuevo(ble, CAMINOS.aw); this.hs = new CaminoNuevo(ble, CAMINOS.hs); this.rf = new CaminoNuevo(ble, CAMINOS.rf);
     this.status = null;
     var enlace = this.enlace = new AwareEnlace(ble, this.aw, castigoMs); // F-38
-    this.aw.alTomar = function() { return enlace.cede(); }; this.aw.fijo = function() { return enlace.fijo(); };
+    this.aw.alTomar = function() { return enlace.cede(); }; this.aw.fijo = this.hs.fijo = function() { return enlace.fijo(); };
     var self = this, pl = _plugin();
     if (pl && typeof pl.addListener === 'function' && typeof pl.caminosStatus === 'function') {
       try { pl.addListener('onCaminoReceived', function(ev) { var c = self.porK(ev && ev.k); if (c) c._onReceived(ev); }); } catch (e) {}

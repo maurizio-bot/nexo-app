@@ -5,6 +5,10 @@
 //   apagado    el Wi-Fi de B está apagado: aviso solo a B, con botón al Wi-Fi del sistema, una vez por llamada; al encenderlo sube solo
 //   internet   con Direct bueno no se usa la conexión directa por internet (no gasta datos); si Direct va mal, sí
 //   textos     sin llamada, escribir no monta ningún grupo (radio apagada sin uso)
+//   ocupado    al contestar, la radio la tenía un archivo: al quedar libre sube sola, sin que nadie escriba ni toque nada
+//   cuelga     colgar mientras se monta el grupo: la radio se apaga ya, no a los 60 s
+//   ajeno      un contacto pide el grupo sin que haya llamada: no se monta
+//   grande     un archivo grande al mismo contacto en la llamada va por el enlace (Wi-Fi Direct lo tiene la llamada: por él no saldría hasta colgar)
 // Uso: node llamadadirecto.js [dir_build] [--solo=caso]
 'use strict';
 const fs = require('fs');
@@ -99,6 +103,23 @@ async function caso(nombre, extra) {
     nB.opts.wifiOff = false; nB.emit('onWifiStateChanged', { wifiOn: true });
     chk('sube_solo', (await waitFor(arriba, 25000)) !== null); await cuelga();
   }
+  if (nombre === 'ocupado') {
+    [bA, bB].forEach((b) => { b.wifiDirect.turno = { dir: 'in', id: 'otro', at: Date.now(), nx: 'nxotro0001' }; });
+    await llama('nexo-call-btn'); await sleep(5000); chk('espera', grupos() === 0 && cam(A) === 'ble');
+    [bA, bB].forEach((b) => { b.wifiDirect.turno = null; }); chk('sube_al_quedar_libre', (await waitFor(arriba, 25000)) !== null); await cuelga();
+  }
+  if (nombre === 'cuelga') {
+    await llama('nexo-call-btn'); chk('montando', (await waitFor(() => bA.caminos.enlace.act && bB.caminos.enlace.act && !bA.caminos.enlace.act.visto, 8000)) !== null);
+    click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup')); await waitFor(() => !bA.calls.call && !bB.calls.call, 8000);
+    chk('radio_apagada_ya', (await waitFor(() => !bA.caminos.enlace.act && !bB.caminos.enlace.act, 9000)) !== null); await sleep(4000); chk('sigue_apagada', !bA.caminos.enlace.act && !bB.caminos.enlace.act && !(nA.awRed && nA.awRed.size));
+  }
+  if (nombre === 'ajeno') {
+    const e = bA.caminos.enlace; e._ctl(bA._bleReadyFor(nxB), { type: 'yq', id: 'ae0123456789abcdef', m: 'wd' }); await sleep(9000); chk('sin_grupo ' + grupos(), grupos() === 0 && !bB.caminos.enlace.act);
+  }
+  if (nombre === 'grande') {
+    await llama('nexo-call-btn'); chk('sube', (await waitFor(arriba, 20000)) !== null);
+    chk('conoce_grandes', (await waitFor(() => bA.bigFiles.peers.has(nxB), 10000)) !== null); chk('por_el_enlace ' + bA.bigFiles.route(nxB), bA.bigFiles.route(nxB) === 'lan'); await cuelga();
+  }
   if (nombre === 'internet') {
     await llama('nexo-call-btn'); chk('sube', (await waitFor(arriba, 20000)) !== null);
     const ca = bA.calls, p0 = ca.p2p; let abre = 0, lista = false; ca.p2p = { enabled: () => true, ready: () => lista, trying: () => false, start: () => { abre++; }, close() {}, send: () => Promise.resolve() };
@@ -109,7 +130,7 @@ async function caso(nombre, extra) {
   [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
   return { caso: nombre, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
-const CASOS = [['corte', {}], ['video', {}], ['awfalla', { aware: true, awFail: true }], ['apagado', {}], ['internet', {}], ['textos', {}]];
+const CASOS = [['corte', {}], ['video', {}], ['awfalla', { aware: true, awFail: true }], ['apagado', {}], ['internet', {}], ['textos', {}], ['ocupado', {}], ['cuelga', {}], ['ajeno', {}], ['grande', {}]];
 const MALOS = [];
 const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
   h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); const m = /"fallos":(\[.+?\]),"resultado"/.exec(out); if (c !== 0) MALOS.push(n + ' ' + (m ? m[1] : 'sin resultado').slice(0, 300)); ok(c !== 0); }); });
@@ -121,6 +142,6 @@ const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('chi
     process.exit(mal);
   }
   const cola = CASOS.map((c) => c[0]);
-  await Promise.all([0, 1, 2, 3].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
+  await Promise.all([0, 1, 2, 3, 4].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
   MALOS.forEach((m) => console.log('MAL ' + m)); console.log('LLAMADADIRECTO ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK' })); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.log('FALLO ' + (e && e.stack)); process.exit(1); });

@@ -146,7 +146,10 @@ private fun NexoBlePlugin.aeRed(e: AwareEnlace, spec: WifiAwareNetworkSpecifier,
 internal fun NexoBlePlugin.aeVigila(e: AwareEnlace, t0: Long) {
     mainHandler.postDelayed({
         if (!e.fin.get()) {
-            if (e.wd) wdTurno.tomar(e.dir, e.id)   // sigue siendo suyo: el turno caduca a los 30 min y una llamada dura más
+            if (e.wd) {   // sigue siendo suyo: el turno caduca a los 30 min y una llamada dura más
+                wdTurno.tomar(e.dir, e.id)
+                if (e.fin.get()) { wdTurno.soltar(e.dir, e.id); return@postDelayed }   // se cerró justo ahora
+            }
             val quieto = e.addr?.let { lanHub?.quietoSi(e.nx, it) } ?: -1L
             if (quieto < 0 && android.os.SystemClock.elapsedRealtime() - t0 > AE_MONTAR_MS) awareEnlaceFin(e, "sin conexión por él")
             // Un archivo grande va por otro socket (LanHub no lo ve): con uno en marcha no se cierra

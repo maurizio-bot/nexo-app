@@ -2430,6 +2430,7 @@ class NativePhone {
         if (k === 'wd' && self.opts.wifiOff) return c.reject('Wi-Fi apagado', 'WD_WIFI_OFF');
         const key = k + ':' + (a.svc || a.ssid || a.uuid), srv = self.radio.cnServers && self.radio.cnServers.get(key), data = String(a.data || '');
         if (a.enlace) return setTimeout(() => {
+          if (self.radio.cnServers.get(key) !== srv || (self.enlNo && self.enlNo.has(a.transferId))) return c.reject('se canceló', 'CN_BUSY'); // uno de los dos lo cerró mientras (Kotlin: e.fin)
           if (k === 'wd' && srv && (srv.pass !== a.pass || srv.port !== a.port || self.opts.wdFail)) return c.reject('no entró al grupo', 'WD_CONNECT');
           if (!srv || !srv.enlace || srv.id !== a.transferId || (k === 'aw' && self.opts.awFail) || !self.lan || !srv.host.lan || !self.radio.inRange(self, srv.host)) return c.reject('no se formó el enlace', 'AW_NDP');
           self.awRed = self.awRed || new Map(); srv.host.awRed = srv.host.awRed || new Map();
@@ -2459,6 +2460,7 @@ class NativePhone {
       }),
       caminoCancel: wrap('caminoCancel', (c, a) => {
         if (a.ack === 0 || a.ack === 1) { const w = self.cnAckWait && self.cnAckWait.get(a.transferId); if (!w) return c.resolve({ acked: false }); self.cnAckWait.delete(a.transferId); w(a.ack === 1); return c.resolve({ acked: true }); }
+        if (a.enlace) (self.enlNo = self.enlNo || new Set()).add(a.transferId);
         if (a.enlace) { // F-38: quien lo pide quita su lado; la conexión que iba por esa red se cierra en los dos
           (self.radio.cnServers || new Map()).forEach((s, key) => { if (s.host === self && s.enlace && s.id === a.transferId) self.radio.cnServers.delete(key); });
           let nx = null; (self.awRed || new Map()).forEach((id, n) => { if (id === a.transferId) nx = n; });

@@ -24,6 +24,8 @@ export var AE_GRANDE_MAL_MS = 600000; // un archivo grande falló por el enlace:
 export var AE_ALTERNA_MS = 15000;  // en una llamada, Aware sin montar en esto y con Wi-Fi Direct posible: se pasa a él
 export var AE_ESTABLE_MS = 3000;   // tras una caída en la llamada: arriba este rato antes de volver a él
 var CAE_MS = [3000, 8000, 20000, 45000], CAE_SANO_MS = 60000; // espera para reabrir, según cuántas caídas seguidas (con menos de CAE_SANO_MS arriba)
+var RONDA_MS = 10000;              // en una llamada sin enlace: cada cuánto se mira si ya se puede (la radio la tenía un archivo, el Bluetooth no estaba listo…)
+var OFERTA_MS = 6000;              // piden Wi-Fi Direct y su llamada aún no ha llegado: lo que se espera por ella
 var AVISO_MS = 2500;               // la llamada lleva esto por Bluetooth con mi Wi-Fi apagado: se dice
 var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr]|r[tkqp]|cq|kx)"/; // comprobaciones del enlace y avisos de fondo (rutas, calidad, claves): no son uso (LanHub.fondo, igual)
 
@@ -39,6 +41,7 @@ export class AwareEnlace {
     this.ble = ble; this.aw = aw; this.castigo = castigo;
     this.pares = new Set();      // NEXO ID que anuncian aw: 2
     this.directos = new Set();   // NEXO ID que anuncian we: 1 (F-255)
+    this._vistas = new Set();    // llamadas ya atendidas en _alLlamar (la que vuelve de «en espera» avisa otra vez que está activa)
     this._caidas = {};           // nx → { n, at }: caídas seguidas
     this.act = null;             // { id, nx, m: 'aw'|'wd', dir: 'out'|'in', dev, t0, uso, visto, t }
     this.failUntil = {}; this._racha = {}; this._sinGrandes = {}; this._wifiHasta = {};
@@ -142,7 +145,8 @@ export class AwareEnlace {
   _enLlamada(nx) { var b = this.ble; return [b.calls, b.calls2].some(function(x) { var c = x && x.call; return !!c && _nid(c.nx) === nx && c.state === 'active'; }); }
   _otraVez(nx, ms) { var self = this; setTimeout(function() { if (self._enLlamada(nx)) self.alMandar(nx); }, ms); }
   /** Se colgó (ble_callroute.js): si nada más lo usa, la radio se apaga enseguida, no al plazo de sin uso */
-  alColgar() { var a = this.act; if (a && a.visto && !this.fijo()) { a.corto = true; this._vigila(a); } }
+  alColgar() { var a = this.act; if (a && !a.visto && a.m === 'wd' && !this._llamando(a.nx)) { this.cierra('colgaron mientras se montaba'); return; } // i18n-ok: registro
+    if (a && a.visto && !this.fijo()) { a.corto = true; this._vigila(a); } }
   abre(nx, gesto, llamada, sin) {
     llamada = llamada || this._enLlamada(nx); // de voz: el grupo, al contestar (sonando, un teléfono lento ya tiene bastante, y puede que no contesten)
     var self = this, p = self.act ? null : self._puede(nx, gesto, llamada, sin);
@@ -227,7 +231,9 @@ export class AwareEnlace {
   caido(nx) { var a = this.act; if (!a || a.nx !== nx || !a.visto) return;
     var k = this._caidas[nx], now = Date.now(), n = k && now - a.listoAt < CAE_SANO_MS ? k.n + 1 : 0;
     this._caidas[nx] = { n: n };
-    this._suelta(a); this._nativo(a); this._otraVez(nx, CAE_MS[Math.min(n, CAE_MS.length - 1)]);
+    var ms = CAE_MS[Math.min(n, CAE_MS.length - 1)];
+    ['aw', 'wd'].forEach(function(m) { var f = _fk(nx, m); this.failUntil[f] = Math.max(this.failUntil[f] || 0, now + ms); }, this); // hasta entonces, tampoco la ronda
+    this._suelta(a); this._nativo(a); this._otraVez(nx, ms + 50);
   }
   /** Se cierra y se avisa al otro; lo pendiente sigue por Bluetooth (lan.js, al caer la conexión) */
   cierra(why, callado) {
@@ -259,11 +265,16 @@ export class AwareEnlace {
   // Contestaron: si al sonar no se pudo (su app dormía), se prueba ya, sin esperar al castigo; el que recibe, un poco después (si no, los dos a la vez)
   _alLlamar(c) {
     var self = this;
-    if (!c || c.state !== 'active' || c.id === self._vista) return;
-    self._vista = c.id;
+    if (!c || c.state !== 'active' || self._vistas.has(c.id)) return;
+    self._vistas.add(c.id); if (self._vistas.size > 20) self._vistas.delete(self._vistas.values().next().value);
     var nx = _nid(c.nx);
     setTimeout(function() { if (self._enLlamada(nx)) self._yaPuede(nx); }, c.dir === 'out' ? 300 : 4000);
     setTimeout(function() { self._miraWifi(nx, c.id); }, AVISO_MS);
+    var ronda = setInterval(function() {
+      if (![self.ble.calls, self.ble.calls2].some(function(x) { return x && x.call && x.call.id === c.id; })) { clearInterval(ronda); return; }
+      if (!self.act && self._enLlamada(nx)) self.alMandar(nx);
+      var wd = self._wd(); if (wd && wd.status && wd.status.wifiOn === false) self._miraWifi(nx, c.id); // pasó a Bluetooth más tarde
+    }, RONDA_MS);
   }
   _yaPuede(nx) { if (this.act) return; [nx, _fk(nx, 'wd')].forEach(function(f) { delete this.failUntil[f]; }, this); this.alMandar(nx); }
   // Mi Wi-Fi o el suyo se encendió (wifi_tarjeta.js): en una llamada se sube solo; el mío se apagó a mitad: se dice. Android tarda un poco en tener listas sus radios
@@ -312,7 +323,16 @@ export class AwareEnlace {
         : { k: 'aw', enlace: 1, transferId: a.id, nx: a.nx, svc: r.obj.svc, pass: r.obj.pass });
     }).then(function(x) { var n = (x && x.fases) || {}; Object.keys(n).forEach(function(k) { if (typeof n[k] === 'number') a.f[k] = n[k]; }); }).catch(function(e) { self._falla(a, e && e.message, (e && e.code) || 'CN_OTHER'); });
   }
-  _ofrecen(id, nx, dev, m) {
+  _ofrecen(id, nx, dev, m, desde) {
+    // Wi-Fi Direct, solo para una llamada con él: sin ella no se enciende la radio (su aviso puede llegar un poco después que esto)
+    if (m === 'wd' && !this._llamando(nx)) {
+      var yo = this, t0 = desde || Date.now();
+      if (Date.now() - t0 > OFERTA_MS) { this._pideWd = 0; this._ctl(dev, { type: 'yn', id: id, code: 'CN_BUSY' }).catch(function() {}); return; }
+      if (!desde) { if (this._pideWd > Date.now()) return; this._pideWd = t0 + OFERTA_MS; } // uno a la vez
+      setTimeout(function() { yo._ofrecen(id, nx, dev, m, t0); }, 250);
+      return;
+    }
+    if (m === 'wd') this._pideWd = 0;
     var self = this, aw = self.aw, me = _nid(self.ble.localNexoId), l = self._lan(nx), mio = self.act, pl = _plugin();
     var no = function(code) { self._ctl(dev, { type: 'yn', id: id, code: code }).catch(function() {}); };
     // Las credenciales abren una red de este teléfono: solo para un contacto con su clave guardada, y cifradas para él

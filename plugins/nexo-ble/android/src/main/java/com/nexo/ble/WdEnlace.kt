@@ -29,7 +29,16 @@ internal fun wdEnlaceEs(a: InetAddress): Boolean = a is Inet4Address && try {
 internal fun NexoBlePlugin.wdEnlaceBaja(e: AwareEnlace) {
     e.aviso?.let { try { context.unregisterReceiver(it) } catch (x: Exception) {} }
     e.aviso = null
-    if (wdTurno.soltar(e.dir, e.id)) wdTearDown()
+    if (!wdTurno.soltar(e.dir, e.id)) return
+    // Ya, sin la espera de wdTearDown por un archivo grande: los que iban por este grupo ya se cerraron, y los demás no van por él
+    mainHandler.post {
+        val m = p2pManager
+        val ch = p2pChannel
+        if (m != null && ch != null) {
+            try { m.removeGroup(ch, null) } catch (x: Exception) {}
+            try { m.cancelConnect(ch, null) } catch (x: Exception) {}
+        }
+    }
 }
 
 private fun NexoBlePlugin.wdeEmpieza(call: PluginCall, dir: String): AwareEnlace? {
@@ -44,11 +53,11 @@ private fun NexoBlePlugin.wdeEmpieza(call: PluginCall, dir: String): AwareEnlace
     return e
 }
 
-// Desde que el grupo está formado: si Android dice que ya no lo está, el enlace se acabó (la llamada sigue por Bluetooth). El aviso es pegajoso y
-// puede traer lo de antes: «sin grupo» solo cuenta después de haberlo visto formado.
+// Desde que el grupo está formado: si Android dice que ya no lo está, el enlace se acabó (la llamada sigue por Bluetooth). Quien lo monta
+// puede oír antes lo del grupo anterior: «sin grupo» solo cuenta después de verlo formado. Quien entra ya lo vio (Android no repite ese aviso).
 @Suppress("DEPRECATION")
-private fun NexoBlePlugin.wdeMira(e: AwareEnlace) {
-    var formado = false
+private fun NexoBlePlugin.wdeMira(e: AwareEnlace, ya: Boolean) {
+    var formado = ya
     val r = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
             val info = try { if (Build.VERSION.SDK_INT >= 33) i?.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo::class.java) else i?.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO) } catch (x: Exception) { null } ?: return
@@ -91,7 +100,7 @@ internal fun NexoBlePlugin.wdEnlaceHostImpl(call: PluginCall) {
                 override fun onSuccess() {
                     // Llegó tarde: el enlace ya se cerró. Se baja, salvo que Wi-Fi Direct ya sea de otro
                     if (e.fin.get()) { if (wdTurno.quien() == null) wdTearDown(); return }
-                    wdeMira(e)
+                    wdeMira(e, false)
                     remLog("INFO", "CAMINOS", "[wd] Enlace ${e.id}: grupo listo en ${SystemClock.elapsedRealtime() - t0} ms; espero su conexión")
                     if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ssid", nombre).put("pass", clave).put("port", lanHub?.port ?: 0).put("ms", SystemClock.elapsedRealtime() - t0))
                 }
@@ -128,7 +137,7 @@ internal fun NexoBlePlugin.wdEnlaceSendImpl(call: PluginCall) {
         if (addr == null || hub == null) { aeKo(e, call, "No entré al grupo del otro", "WD_TIMEOUT"); return@wdAlAviso }
         e.addr = addr
         val tG = SystemClock.elapsedRealtime()
-        wdeMira(e)
+        wdeMira(e, true)
         hub.connectPor(addr, port, { }) { ok, msg ->
             if (!ok) aeKo(e, call, "No conecta por Wi-Fi Direct: $msg", "WD_SEND")
             else if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ok", true).put("setupMs", SystemClock.elapsedRealtime() - t0)

@@ -6,7 +6,7 @@
 import { t } from './i18n.js';
 
 var ICONO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a14.5 14.5 0 0 1 20 0"/><circle cx="12" cy="19.5" r=".6"/><path d="M3 3l18 18"/></svg>';
-var dicha = '';
+var dichas = new Set();
 
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -14,8 +14,8 @@ function _quita() { var v = document.getElementById('nx-wifi-llamada'); if (v) v
 
 export function avisaWifi(id) {
   var sc = document.querySelector('#nexo-call-screen .nc-bottom');
-  if (!sc || dicha === id) return;
-  dicha = id;
+  if (!sc || dichas.has(id)) return;
+  dichas.add(id);
   _quita();
   var c = _el('div', 'nx-wifi-aviso'), ic = _el('span', 'ic'), tx = _el('div', 'tx'), no = _el('button', 'no', '×'), si = _el('button', 'si', t('wt_encender', 'Encender'));
   c.id = 'nx-wifi-llamada'; c.setAttribute('role', 'status');

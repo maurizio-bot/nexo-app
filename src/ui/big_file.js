@@ -198,6 +198,7 @@ export class BigFiles {
     // F-38 (apagado: nunca hay): el enlace por Wi-Fi Aware no va antes que el Wi-Fi Direct, solo antes que el Bluetooth
     var ae = this._enlace(), porAw = h.lan && !!ae && ae.va(nx);
     if (porAw) h.lan = false;
+    if (porAw && ae.enDirecto()) h.wd = false; // F-255: Wi-Fi Direct lo tiene la llamada: el archivo va por el mismo enlace
     var c = elegir(h, 'file').orden[0];
     if (porAw && c !== 'wd' && ae.grandeOk(nx)) return 'lan';
     return c === 'ble' ? 'l2' : (c === 'lan' || c === 'wd') ? c : null;
