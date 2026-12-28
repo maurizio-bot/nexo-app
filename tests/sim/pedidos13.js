@@ -64,12 +64,12 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubb
   }
   r.S_nexo_recibido_se_ve = fs.existsSync(path.join(buildDir, 'dist', 'assets', 'stickers', 'nexo.png')) && /nexo:\s*'assets\/stickers\/nexo\.png'/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'stickers.js'), 'utf8'));
 
-  // ---- A: Actualizaciones primero en Ajustes ----
+  // ---- A: Actualizaciones en «Seguridad y privacidad» (F-249, dueño 28-12: «actualización va en seguridad y privacidad») ----
   w.dispatchEvent(new w.CustomEvent('nexo:ui:profile')); await sleep(400);
   const setBtn = Array.from(d.querySelectorAll('#nexo-profile-sheet button')).find((b) => /Ajustes|Settings|Impostazioni/.test(b.textContent || ''));
   click(w, setBtn); await sleep(500);
-  const firstCard = d.querySelector('#nexo-settings-sheet .nx-card .nx-h');
-  r.A_actualizaciones_primero = !!firstCard && /Actualizaciones/.test(firstCard.textContent || '');
+  const upd = Array.from(d.querySelectorAll('#nexo-settings-sheet .nx-card')).find((c) => c.querySelector('#nexo-updater-now')), pane = upd && upd.closest('.nx-set-pane');
+  r.A_actualizaciones_en_seguridad = !!pane && pane.getAttribute('data-sec') === 'sec' && /Actualizaciones/.test((upd.querySelector('.nx-h') || {}).textContent || '');
   const ss = d.getElementById('nexo-settings-sheet'); if (ss) ss.remove();
 
   // ---- G: gesto atrás ----
@@ -111,7 +111,7 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubb
     r.V_tam_kb = it && it.big ? Math.round(it.big.size / 1024) : null;
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.S_sin_N && r.S_caritas_nuevas && r.S_imagenes_existen && r.S_nexo_recibido_se_ve && r.A_actualizaciones_primero && r.G_todo && r.G_busqueda && r.G_nada_abierto_sale && r.V_objetivo_pasado && r.V_usa_720p && !r.errores.length;
+  const ok = r.S_sin_N && r.S_caritas_nuevas && r.S_imagenes_existen && r.S_nexo_recibido_se_ve && r.A_actualizaciones_en_seguridad && r.G_todo && r.G_busqueda && r.G_nada_abierto_sale && r.V_objetivo_pasado && r.V_usa_720p && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PEDIDOS13 ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_pedidos13.txt'), logs.join('\n'));
