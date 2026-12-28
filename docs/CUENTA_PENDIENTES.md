@@ -14,3 +14,6 @@ Por hacer: **11** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **7** ·
 16. **F-159 Guardar y llevar mensajes de otros:** los teléfonos que se cruzan llevan copias cerradas, sin poder leerlas, hasta el destinatario.
 17. **F-165 Buscar por correo:** encontrar a alguien por su correo, comprobado con Google; va implícito, no se pregunta.
 18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo. Las dos están programadas y APAGADAS: falta la consola de Google (dueño).
+
+## Encargo del dueño 28-12, después de F-39, D-20 y F-159
+Ordenar y poner al día los documentos, la página, las políticas y el tutorial, y un análisis completo de los primeros 60 segundos de experiencia (de abrir la app por primera vez al primer mensaje).
