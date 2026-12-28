@@ -5,6 +5,7 @@
 //  A  apagado a propósito: sin Wi-Fi ni internet no hay videollamada por Bluetooth, y no se anuncia
 //  B  buena señal: imagen en los dos sentidos, a 8 por segundo o más, en binario; la voz con menos de 0,3 s y sin perderse; ninguna foto suelta
 //     y el codificador del Wi-Fi, parado en los dos (gastaba batería para nada en quien contesta)
+//  Z  teléfonos con Wi-Fi Aware que no se logran unir: el video chico va igual, y no se dice «Sin video»; pasar de voz a video también lo intenta
 //  D  señal floja (~17 escrituras por segundo): o 5 imágenes por segundo o más, o se apaga y se dice; la voz con menos de 0,6 s
 //  E  la señal se hunde: se apaga la imagen y se dice en los dos, y la voz sigue; al mejorar, la imagen vuelve sola
 //  W  videollamada por Wi-Fi que se queda en Bluetooth y vuelve: sigue la imagen, y al volver el Wi-Fi, la de siempre
@@ -22,10 +23,11 @@ const { importSrc } = require('./srcmod'), { callHarness, waitFor, clickRowNamed
 const buildDir = path.resolve(process.argv[2]), SALIDA = path.join(__dirname, 'last_logs_videobtchico.txt');
 
 const mide = (page) => page.evaluate(() => {
-  const bi = window.bleInterface, m = window.__m = { tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [] };
+  const bi = window.bleInterface, m = window.__m = { avisos: [], tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [] };
   const b0 = bi._sendBinaryNative.bind(bi); bi._sendBinaryNative = function (l, h, d, a) { const p = JSON.parse(h); if (p.type === 'vf') m.tx[p.k + p.s] = Date.now(); return b0(l, h, d, a); };
   const s0 = bi._sendMessageNative.bind(bi); bi._sendMessageNative = function (l, tx, x) { if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); m.tx[(p.k || 'a') + p.s] = Date.now(); if (p.k === 's') m.fotos++; } return s0(l, tx, x); };
   const f0 = bi.calls.onFrame.bind(bi.calls); bi.calls.onFrame = function (p, v, b) { const k = (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = Date.now(); return f0(p, v, b); };
+  window.addEventListener('nexo:callAviso', (e) => m.avisos.push(String((e.detail || {}).texto)));
   let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n; if (c.call && c.call.btNo) m.ha = true;
     const t = Array.from(document.querySelectorAll('#nexo-call-screen *')).filter((e) => !e.children.length && e.offsetParent && /solo voz/.test(e.textContent)).map((e) => e.textContent).join('|'); if (t !== m.nota) { m.nota = t; m.notas.push([Date.now(), t]); } }, 20);
 });
@@ -38,7 +40,7 @@ function sentido(de, a, t0, t9) {
 }
 async function caso(nombre, o, fn) {
   if (process.env.CASOS && nombre[0] !== 'X' && !process.env.CASOS.includes(nombre[0])) return { caso: nombre, error: 'sin correr', errores: [] };
-  const n = { pace: [o.ms, o.ms], archivoDetras: true, wifi: o.wifi || null, paceKB: o.kb || 0 }; if (o.mtu) n.mtu = o.mtu;
+  const n = { pace: [o.ms, o.ms], archivoDetras: true, wifi: o.wifi || null, paceKB: o.kb || 0 }; if (o.aware) Object.assign(n, { aware: true, awFail: true, retain: ['onPayloadReceived', 'onCaminoReceived'] }); if (o.mtu) n.mtu = o.mtu;
   const H = await callHarness({ buildDir, names: ['A', 'B'], shots: '', nativo: { A: n, B: n }, sinReles: true }), out = { caso: nombre };
   const X = { H, ms: (v) => { ['A', 'B'].forEach((x) => { H.nat[x].opts.pace = [v, v]; }); }, ve: async (t0, t9) => { const A = await lee(H.P.A), B = await lee(H.P.B); return { AB: sentido(A, B, t0, t9), BA: sentido(B, A, t0, t9), A, B }; } };
   try {
@@ -141,6 +143,12 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
       out.otra = await X.H.P.A.evaluate(async () => { const bi = window.bleInterface, m = 'DE:AD:00:00:00:01', nx = bi.calls.call.nx; bi._remapDevice(m, nx, 'prueba'); bi._macToNexoId.set(m.toLowerCase(), nx); bi._macToNexoId.set(m, nx); try { const r = await bi._sendBinaryNative(m, '{"v":2,"type":"vf","c":"x","s":1,"k":"m"}', 'AAAA', true); return !!r.sent; } catch (e) { return e.code || e.message; } });
     }),
   ]);
+  const z = await caso('Z', { ms: 25, aware: true }, async (X, out) => { // solo, cuando acaban los demás
+    const nx = X.H.id.B;
+    await llama(X, out); await sleep(12000); const t0 = Date.now(); await sleep(6000); out.v = await X.ve(t0, Date.now()); out.sale = Object.keys(await X.H.P.A.evaluate(() => window.bleInterface.caminos.enlace.failUntil)).length; // lo intentó y no pudo
+    await X.H.hangAll(); await sleep(2500); await X.H.P.A.evaluate(() => { const e = window.bleInterface.caminos.enlace, p = e.paraVideo.bind(e); window.__pv = 0; e.paraVideo = (n) => { window.__pv++; return p(n); }; });
+    out.conecta2 = await X.H.call('A', 'B', { voice: true }); await sleep(1000); await waitFor(() => X.H.P.A.evaluate((n) => window.bleInterface.calls.videoAbriendo(n), nx), 20000); await X.H.P.A.evaluate(() => window.bleInterface.calls.toVideo()); await sleep(500); out.intenta = await X.H.P.A.evaluate(() => window.__pv);
+  });
   const nada = (x) => !x.error && !(x.uno || ['x']).some(Boolean);
   r.A = nada(a) && a.anuncia === false; r.M = nada(m);
   r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0 && b.cod.every((x) => x === 0);
@@ -148,10 +156,11 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
+  r.Z = z.sale > 0 && z.intenta > 0 && dos(z.v, (x) => x.img_s >= 5) && !z.v.A.avisos.length && !z.v.B.avisos.length;
   r.P = dos(p.v, (x) => x.perdidas <= 2) && dos(p0.v, () => true) && ['AB', 'BA'].every((k) => p.v[k].p95 <= p0.v[k].p95 + 150) && p.v.A.soltadas + p.v.B.soltadas <= p0.v.A.soltadas + p0.v.B.soltadas + 120; // la voz sola suelta de 60 a 184 según la corrida (enlace al límite); lo fino lo mira T, sin azar
   r.H = dos(h.v, (x) => x.img_s >= 5) && h.vuelve !== null && h.primera === 1 && h.otra === true;
-  r.medidas = { cod: b.cod, H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
-  r.errores = [a, b, d, e, w, m, p, h].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
-  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
+  r.medidas = { cod: b.cod, Z: [z.sale, z.intenta, z.v && z.v.A.avisos, corto(z.v)], H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
+  r.errores = [a, b, d, e, w, m, p, h, z].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
+  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H', 'Z'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('VIDEOBTCHICO ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })();
