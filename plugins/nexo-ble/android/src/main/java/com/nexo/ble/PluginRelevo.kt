@@ -25,7 +25,8 @@ internal fun escuchaCambio() { relevoHilo.post { NexoBlePlugin.live?.let { it.no
 internal fun escuchaGuardo() { relevoHilo.post { NexoBlePlugin.live?.let { if (it.appInBackground) it.avisaApp() } } }
 internal fun NexoBlePlugin.netBgEscuchaImpl(call: PluginCall) {
     NexoBlePlugin.netBgShared?.let { it.escucha.suelta = call.getBoolean("suelta", false) == true && it.running && appInBackground }
-    call.resolve(escuchaDice())
+    val f = JSObject(); NexoBlePlugin.netBgShared?.faltan()?.forEach { (u, por) -> f.put(u, por) } // F-226: solo para el diagnóstico
+    call.resolve(escuchaDice().put("faltan", f))
 }
 
 /** Un sobre de la app, ya cerrado y firmado, por las conexiones del teléfono (NetBgSalida). ok = un relé lo aceptó. */
