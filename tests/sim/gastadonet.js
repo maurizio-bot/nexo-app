@@ -10,6 +10,8 @@
 //             actualizar los dos. soloA: actualiza solo quien lo mandó. Sin NEXO_VIEJA (el CI) no se corre
 //  guardado   lo contrario: un texto y una nota de voz que B SÍ tiene llegan repetidos 40 veces, también tras reiniciar: ni un pedido, ni un reenvío, ni otra
 //             copia; solo su ✓✓
+//  unpedido   quien lo mandó no está: un solo pedido en espera; otro solo si falta algo más
+//  grupo      un mensaje de grupo, igual
 //  hecho: una acción oculta ya atendida, cuyo ✓✓ se perdió, vuelve tras reiniciar B: se confirma sin pedirla ni hacerla otra vez
 // Uso: node gastadonet.js <dir_build> <caso>
 'use strict';
@@ -80,6 +82,14 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
     r.resultado = r.atendido_s !== null && r.repetido && r.confirma_s !== null && !r.pide ? 'OK' : 'FALLO';
     console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_hecho.txt'), logs.join('\n')); process.exit(0);
   }
+  if (caso === 'unpedido') { // A no está: con un pedido esperando basta (salían tres en un minuto)
+    nA.vida = 1; A.win.close(); nA.destroyActivity(); await sleep(500); const n1 = logs.length;
+    const pide = () => B.win.NEXO_resyncNote(idA, 'msg' + 1700000000000 + 'perdido01', 'DUP'), cuenta = () => logs.slice(n1).filter((l) => /\[B\].*le pido que reenvíe/.test(l)).length;
+    for (let i = 0; i < 3; i++) { pide(); await sleep(17000); }
+    r.pedidos = cuenta(); B.win.NEXO_resyncNote(idA, 'msg' + 1700000000000 + 'perdido02', 'DUP'); await sleep(17000); r.con_otro = cuenta();
+    r.resultado = r.pedidos === 1 && r.con_otro === 2 ? 'OK' : 'FALLO';
+    console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_unpedido.txt'), logs.join('\n')); process.exit(0);
+  }
   if (caso === 'guardado') {
     const mira = (p, sale) => { const n = p.win.bleInterface.net, s0 = n.send.bind(n); n.send = (nx, c, o) => { sale(typeof c === 'string' ? c : '', nx); return s0(nx, c, o); }; };
     const pasos = new Map(); mira(A, (c) => { try { const o = JSON.parse(c); if (o.type === 'chat' && o.msgId && !pasos.has(o.msgId)) pasos.set(o.msgId, c); } catch (e) {} });
@@ -98,13 +108,20 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
     console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_guardado.txt'), logs.join('\n')); process.exit(0);
   }
   const mata = async (p, n, antes) => { n.vida = (n.vida || 0) + 1; const ls = p.win.localStorage; p.win.close(); n.destroyActivity(); await sleep(400); if (antes) antes(); };
+  let gid = '';
+  if (caso === 'grupo') {
+    const gs = A.win.bleInterface.groups, g = gs.create('Vecinos', [idB]); gid = g.id; gs.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: 'creado' }), null, null, null, null, { s: await gs.signGenesis(gid, 'o', 0) });
+    r.invitado_s = await wait(() => B.win.bleInterface.groups.isInvited(gid), 30); B.win.bleInterface.groups.acceptInvite(gid);
+    gs.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: 'primero' })); r.grupo_s = await wait(async () => (await B.win.vaultLoadMessages(gid)).some((m) => String(m.content).includes('primero')), 30); await sleep(3000);
+  }
   const txt = caso !== 'largoviejo' ? 'corto de verdad' : 'L' + 'argo '.repeat(110) + 'fin';
   nB.failSaves = caso === 'audio' ? /^nexo_(vault_msgs_v2|att|pend_ptr)/ : MSGF;
   if (caso === 'audio') { B.win.bleInterface._blobRunQueue = () => {}; const b = Buffer.alloc(60000); for (let i = 0, x = 7; i < b.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = (x >> 8) & 255; } A.win.NEXO_sendAttachment('audio', b.toString('base64'), { format: 'webm', mime: 'audio/webm', duration: 5 }, { contactId: idB }); }
+  else if (caso === 'grupo') { r.gm = 'gm' + Date.now() + 'gastad'; A.win.NEXO_sendGroupText(gid, JSON.stringify({ type: 'nexo_txt', t: 'para todos' }), 'para todos', r.gm); }
   else sendText(A, txt);
-  const mio = async () => (await A.win.vaultLoadMessages(idB)).find((m) => m._own && (caso === 'audio' ? m.attachmentType === 'audio' : m.content === txt));
+  const mio = caso === 'grupo' ? async () => { const m = (await A.win.vaultLoadMessages(gid)).find((x) => x.msgId === r.gm), g = A.win.bleInterface.groups.st && A.win.bleInterface.groups.st[r.gm]; return m && Object.assign({}, m, { status: (g && g.m && g.m[idB]) || m.status }); } : async () => (await A.win.vaultLoadMessages(idB)).find((m) => m._own && (caso === 'audio' ? m.attachmentType === 'audio' : m.content === txt));
   await wait(async () => !!(await mio()), 20); const mid = (await mio()).msgId;
-  const enDisco = () => Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + mid + '"'));
+  const enDisco = () => Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + mid + (gid ? '_' : '"')));
   r.abierto_s = await wait(() => (nB.stats.failedSaves || 0) > 0 && (caso !== 'audio' || (B.win.bleInterface._blobIn || new Map()).size > 0), 60); await sleep(300);
   logs.push('=== MUERE ' + mid); await mata(B, nB, () => { nB.failSaves = null; }); r.perdido = !enDisco(); r.estado0 = (await mio()).status;
   if (caso !== 'corto') { await sleep(3000); await mata(A, nA); SKEW = (caso === 'audio' ? 3 : 26) * 3600000; // (un archivo, a las 24 h, ya no se reintenta solo: regla del dueño)
@@ -115,7 +132,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   }
   nB.load(); B = await boot('B', nB); if (caso === 'callado') B.win.NEXO_resyncNote = null; logs.push('=== VUELVE'); const n0 = logs.length, cuenta = (t) => logs.slice(n0).filter((l) => l.includes(t)).length;
   r.fin_s = await wait(async () => enDisco() && /delivered|read/.test((await mio()).status), 100);
-  r.estado = (await mio()).status; r.veces = (await B.win.vaultLoadMessages(idA)).filter((m) => m.msgId === mid).length; r.pedido = cuenta('le pido que reenvíe');
-  r.resultado = r.perdido && r.fin_s !== null && r.veces === 1 && (!/viejo|audio/.test(caso) || r.pedido === 1) && (caso !== 'audio' || r.fin_s < 30) && (!DOS || r.vieja_entra_s === null) ? 'OK' : 'FALLO';
+  r.estado = (await mio()).status; r.veces = (await B.win.vaultLoadMessages(gid || idA)).filter((m) => m.msgId === mid || (gid && String(m.msgId).startsWith(mid))).length; r.pedido = cuenta('le pido que reenvíe');
+  r.resultado = r.perdido && r.fin_s !== null && r.veces === 1 && (!/viejo|audio|grupo/.test(caso) || r.pedido === 1) && (caso !== 'audio' || r.fin_s < 30) && (!DOS || r.vieja_entra_s === null) ? 'OK' : 'FALLO';
   console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_' + caso + '.txt'), logs.join('\n')); process.exit(0);
 })().catch((e) => { console.log('GASTADONET ' + JSON.stringify({ prueba: 'gastadonet', resultado: 'FALLO', error: String(e && e.stack).slice(0, 300) })); process.exit(1); });
