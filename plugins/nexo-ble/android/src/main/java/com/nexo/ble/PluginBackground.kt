@@ -770,7 +770,7 @@ internal fun NexoBlePlugin.avisoBotonesImpl(call: PluginCall) {
     val l = AvisoBotonesHome.libro(appCtx ?: context).recoge(ids("hechas"), ids("mudosHechos"), ids("noSalen"), ids("sinChat"))
     // F-233: llaves: las que aparta la app para contestar sin ella (RespLlaves). Devuelve cuántas quedan de cada contacto
     val ll = AvisoBotonesHome.llaves(appCtx ?: context); var quedan: org.json.JSONObject? = null
-    if (!moveFrozen) try { call.getObject("llaves")?.let { ll.pon(it) }; quedan = ll.quedan() } catch (e: Exception) { nlog()?.add("WARN", "AVISO", "Llaves para contestar sin la app: ${e.javaClass.simpleName}") }
+    if (!moveFrozen) try { call.getObject("llaves")?.let { ll.pon(it) }; quedan = ll.quedan(System.currentTimeMillis()) } catch (e: Exception) { nlog()?.add("WARN", "AVISO", "Llaves para contestar sin la app: ${e.javaClass.simpleName}") }
     fun arr(c: List<AvisoBotones.Cosa>) = org.json.JSONArray(c.map { org.json.JSONObject(AvisoBotones.json(it)) })
     call.resolve(JSObject().put("resp", arr(l.filterIsInstance<AvisoBotones.Resp>())).put("mudos", arr(l.filterIsInstance<AvisoBotones.Mudo>())).put("quedan", quedan))
 }

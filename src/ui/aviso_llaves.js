@@ -13,8 +13,9 @@ import { readReceiptsOn } from './chat_state.js';
 import { ratchetInit, ratchetReserva, ratchetSesionDe } from '../vault/e2e_ratchet.js';
 
 var CADA = 6, MINIMO = 3;                         // por contacto: se llena hasta 6 cuando bajan de 3 (no en cada mensaje)
+var VIEJA_MS = 3 * 86400000;                      // las de hace más de 3 días se cambian por otras (en el teléfono caducan a los 7)
 var CHATS = 40, GRUPOS = 15, TOTAL = 150, RECIENTE = 30 * 86400000;
-var _corre = false, _otra = false;
+var _corre = false, _otra = false, _t = null;
 function _pl() { var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE; return p && typeof p.avisoBotones === 'function' ? p : null; }
 function _vivo(t) { return Date.now() - (Number(t) || 0) < RECIENTE; }
 
@@ -47,9 +48,10 @@ export async function reponeLlaves() {
     await ratchetInit();
     var st = await p.avisoBotones({}), quedan = st && st.quedan;
     if (!quedan) return; // versión anterior de la parte nativa
-    var q = _quienes(b), pide = [], c = {}, net = b.net;
+    var q = _quienes(b), pide = [], c = {}, cambia = {}, net = b.net, ahora = Date.now();
     Object.keys(q.c).forEach(function(nx) {
       var ik = q.c[nx].publicKey, y = quedan[nx], n = y && y.ik === ik && y.sid === ratchetSesionDe(nx, ik) ? Number(y.n) || 0 : 0;
+      if (n && !(Date.now() - Number(y.t) < VIEJA_MS)) { n = 0; cambia[nx] = 1; }
       if (n < MINIMO) pide.push({ nx: nx, ik: ik, n: CADA - n });
     });
     var nuevas = pide.length ? await ratchetReserva(pide) : {};
@@ -58,8 +60,8 @@ export async function reponeLlaves() {
       if (!r && !y) return;
       try { mf = (q.solos[nx] || !b.miembroDe(nx)) && net && typeof net._myWakeFor === 'function' ? net._myWakeFor(nx) || '' : ''; } catch (e) {}
       c[nx] = { ik: x.publicKey, sid: r ? r.sid : y.sid, wk: (peer && peer.fcmToken) || '', mf: mf.indexOf('s2.') === 0 ? mf : '',
-        mas: r ? r.es.map(function(e) { return { h: e.h, k: e.k, q: b.getNextSeq() }; }) : [] };
-      if (r) c[nx].ad = r.ad;
+        mas: r ? r.es.map(function(e) { return { h: e.h, k: e.k, q: b.getNextSeq(), t: ahora }; }) : [] };
+      if (r) { c[nx].ad = r.ad; if (cambia[nx]) c[nx].nuevo = 1; }
     });
     await p.avisoBotones({ llaves: { yo: b.localNexoId, nom: b.localDeviceName || 'Nexo Device', leer: readReceiptsOn() ? 1 : 0, c: c, g: q.g } });
     if (pide.length) console.log('[AVISO] Llaves para contestar sin la app: ' + Object.keys(nuevas).length + ' contacto(s) repuestos de ' + Object.keys(c).length); // i18n-ok: registro
@@ -70,5 +72,7 @@ export async function reponeLlaves() {
 /** Al arrancar (ya todo leído) y cada vez que la app se oculta, que es cuando pueden hacer falta. */
 export function avisoLlavesInstala() {
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') reponeLlaves(); });
+  // bloqueado, eliminado o con otra clave: las suyas se borran del teléfono ya, no la próxima vez que la app se oculte
+  ['nexo:block', 'nexo:ble:contactRemoved', 'nexo:e2e:key'].forEach(function(n) { window.addEventListener(n, function() { if (!_t) _t = setTimeout(function() { _t = null; reponeLlaves(); }, 400); }); });
   setTimeout(reponeLlaves, 3000);
 }

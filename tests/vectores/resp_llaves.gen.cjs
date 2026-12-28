@@ -47,6 +47,11 @@ function sella(e, sad, outer, texto) {
   const ab = async (i) => assert.strictEqual(await dec(B, A, casos[i].p, casos[i].id), casos[i].t, 'caso ' + i);
   await ab(2); await dec(A, B, await enc(B, A, 'y tú', 'r1'), 'r1'); await dec(B, A, await enc(A, B, 'aquí', 'm3'), 'm3'); await ab(0); await ab(3); await ab(1);
   await assert.rejects(dec(B, A, casos[1].p, 'otro'), 'atado a su id');
+  // las que se cambian sin usar no agotan el hueco del otro: 40 cambios seguidos (120 días), y siguen valiendo las últimas, lo normal y lo que llega tarde
+  const tarde = await enc(A, B, 'llega tarde', 'm4'); let u = null;
+  for (let i = 0; i < 40; i++) { u = (await aparta(6))[B.nx]; if (i % 10 === 0) assert.strictEqual(await dec(B, A, await enc(A, B, 'n' + i, 'n' + i), 'n' + i), 'n' + i); if (i % 20 === 7) { await dec(A, B, await enc(B, A, 'z', 'z' + i), 'z' + i); } }
+  await enc(A, B, 'sigue', 'm5').then((x) => dec(B, A, x, 'm5')); for (const e of u.es) assert.strictEqual(await dec(B, A, sella(e, u.ad, ad(A, B, 'q' + e.h.slice(-4)), 'última'), 'q' + e.h.slice(-4)), 'última');
+  assert.strictEqual(await dec(B, A, tarde, 'm4'), 'llega tarde');
   const out = { yo: A.nx, para: B.nx, ik: B.ik, sid: r.sid, ad: r.ad, es: r.es, casos };
   if (!process.argv.includes('--mira')) fs.writeFileSync(path.join(__dirname, 'resp_llaves.json'), JSON.stringify(out, null, 1) + '\n');
   say('RESPLLAVES ' + JSON.stringify({ resultado: 'OK', casos: casos.length })); process.exit(0);

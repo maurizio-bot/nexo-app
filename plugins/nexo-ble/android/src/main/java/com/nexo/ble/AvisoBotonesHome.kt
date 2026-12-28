@@ -54,7 +54,7 @@ object AvisoBotonesHome {
             NetBgHome.startWithoutApp(ctx, "una respuesta en un aviso") // si ya escucha, no hace nada; sin ella no están las claves de la pareja
             val bg = NetBgHome.peek() ?: return 0
             val h = llaves(ctx).sella(r, ahora(), { !MutedChats.isBlocked(it) }) { nx, f -> NexoBlePlugin.ackKeys[nx]?.let { NexoBlePlugin.ackTag(it, f) } } ?: return 0
-            bg.outboxSet(h.items + bg.outbox.todo(), bg.outbox.myToken, bg.outbox.wakeUrl) // delante: el tope no deja fuera lo recién escrito
+            bg.outboxSet(bg.outbox.con(h.items), bg.outbox.myToken, bg.outbox.wakeUrl)
             if (r.chat.startsWith("nx") && r.vistos.isNotEmpty() && llaves(ctx).leer()) leidos(r.chat, r.vistos.takeLast(MAX_LEIDOS), 0)
             NexoBlePlugin.live?.let { p -> android.os.Handler(android.os.Looper.getMainLooper()).post { try { p.outboxKick() } catch (e: Throwable) { } } }
             return if (h.entera) 2 else 1

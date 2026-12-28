@@ -3,10 +3,10 @@
 const nc = require('crypto');
 class RespLlaves {
   constructor() { this.o = { c: {}, g: {} }; this.usadas = []; }
-  quedan() { const r = {}; Object.keys(this.o.c).forEach((nx) => { const x = this.o.c[nx]; r[nx] = { ik: x.ik, sid: x.sid, n: x.es.length }; }); return r; }
+  quedan() { const r = {}, now = Date.now(); Object.values(this.o.c).forEach((x) => { x.es = x.es.filter((e) => now - e.t <= 7 * 86400e3); }); Object.keys(this.o.c).forEach((nx) => { const x = this.o.c[nx]; r[nx] = { ik: x.ik, sid: x.sid, n: x.es.length, t: x.es.length ? Math.min(...x.es.map((e) => e.t)) : 0 }; }); return r; }
   pon(n) {
     const c = {};
-    Object.keys(n.c || {}).slice(0, 200).forEach((nx) => { const x = n.c[nx], a = this.o.c[nx], v = a && a.ik === x.ik && a.sid === x.sid && (x.ad === undefined || a.ad === x.ad) ? a : null, es = [];
+    Object.keys(n.c || {}).slice(0, 200).forEach((nx) => { const x = n.c[nx], a = this.o.c[nx], v = a && x.nuevo !== 1 && a.ik === x.ik && a.sid === x.sid && (x.ad === undefined || a.ad === x.ad) ? a : null, es = [];
       (v ? v.es : []).concat(x.mas || []).forEach((e) => { if (es.length < 12 && !es.some((y) => y.h === e.h)) es.push(e); }); c[nx] = { ik: x.ik, sid: x.sid, ad: x.ad || (v && v.ad) || '', wk: x.wk, mf: x.mf, es }; });
     this.o = { yo: n.yo, nom: n.nom, leer: n.leer, c, g: n.g || {} };
   }

@@ -2,7 +2,7 @@
 //  B1  con la app detrás, lo escrito en el aviso le llega al otro una vez, con el id que fijó el teléfono, y el chat queda leído
 //      (contador a 0 y el «leído» al otro); un mensaje llegado DESPUÉS de contestar sigue sin leer;
 //  B2  con la app cerrada sale en el momento (F-233), sin esperar a que se abra; al abrirla no se repite, queda en su chat con el mismo id, y el
-//      chat queda leído aunque el mensaje entre después; B2b en un grupo, igual; B2c con la app viva pero dormida, también; B2d sin llaves, al abrirla;
+//      chat queda leído aunque el mensaje entre después; B2b en un grupo, igual; B2e tres seguidas llegan en orden; B2c con la app viva pero dormida, también; B2d sin llaves, al abrirla;
 //  B3  la app murió entre mandarlo y borrarlo del teléfono: no sale dos veces;
 //  B4  en un grupo;  B5  bloqueado: no sale ni se pierde (queda en la barra del chat, que dice «No se envió») y el aviso se entera;
 //  B6  «Silenciar» y «Deshacer», con la app viva y cerrada: lo que da la app al arrancar no lo borra;
@@ -119,6 +119,9 @@ const barra = (p) => { const b = $(p, '#nx-prog-bar'); return b ? b.textContent 
   const s2 = nA.tocaResponder(idB, 'cerrada secreto5 [R2]'), u2 = Date.now() + H8; nA._pend().resp.get(s2).vistos = ['msgtardio00000001'];
   nA._pend().resp.set(ya.msgId, { id: ya.msgId, chat: idB, t: 'hola B', at: Date.now(), vistos: [] }); nA.tocaSilenciar(gid, u2);
   r.B2_cerrada_s = await waitFor(() => has(B, idA, '[R2]'), 25000); r.B2_cerrada = await cuantos(B, idA, '[R2]');
+  // varias seguidas, sin el otro al alcance y luego sí: salen todas y en orden (B2e)
+  radio.block(nA, nB); await sleep(300); ['uno', 'dos', 'tres'].forEach((x) => nA.tocaResponder(idB, x + ' secreto2 [R2e]')); await sleep(1500); r.B2e_lejos = await cuantos(B, idA, '[R2e]'); radio.unblock(nA, nB);
+  r.B2e_s = await waitFor(async () => (await cuantos(B, idA, '[R2e]')) === 3, 45000); r.B2e_orden = (await msgsOf(B, idA)).map((m) => (/(\w+) secreto2 \[R2e\]/.exec(m.content) || [])[1]).filter(Boolean).join();
   const s2b = nA.tocaResponder(gid, 'grupo cerrada secreto7 [R2b]'); r.B2b_s = await waitFor(() => has(B, gid, '[R2b]'), 25000); r.B2b_sinapp = !nA.listeners.size;
   let mud = nA.muted; const vioSinSilencio = []; Object.defineProperty(nA, 'muted', { configurable: true, get: () => mud, set: (v) => { mud = v; } }); // durante el arranque el silencio del aviso no se pierde ni un momento
   const mira = setInterval(() => { if (nA.muted.get(gid) !== u2) vioSinSilencio.push(ts()); }, 5); const nLog = logs.length;
@@ -126,6 +129,7 @@ const barra = (p) => { const b = $(p, '#nx-prog-bar'); return b ? b.textContent 
   r.B2_sale_s = await waitFor(() => has(B, idA, '[R2]'), 30000); await waitFor(() => !pend(), 15000); await sleep(1500);
   r.B2_veces = await cuantos(B, idA, '[R2]'); r.B3_veces = await cuantos(B, idA, 'hola B'); r.B2_quedan = pend();
   setVisible(A, false); const n0 = unreadOf(A, idB); A.win.NEXO_notifier.incoming({ cid: idB, name: 'B', msgId: 'msgtardio00000001', preview: 'x' }); r.B2_tardio = unreadOf(A, idB) - n0;
+  r.B2e_ok = r.B2e_lejos === 0 && r.B2e_orden === 'uno,dos,tres' && (await cuantos(B, idA, '[R2e]')) === 3 && r.B2b_sinapp;
   r.B2b_veces = [await cuantos(A, gid, '[R2b]'), await cuantos(B, gid, '[R2b]')]; r.B2b_ok = r.B2b_s !== null && r.B2b_sinapp && String(r.B2b_veces) === '1,1' && ((await msgsOf(A, gid)).find((m) => /\[R2b\]/.test(m.content)) || {}).msgId === s2b;
   r.B2_ok = r.B2_cerrada === 1 && r.B2_cerrada_s !== null && r.B2_sale_s !== null && r.B2_veces === 1 && r.B2_quedan === 0 && r.B2_tardio === 0 && ((await msgsOf(B, idA)).find((m) => /\[R2\]/.test(m.content)) || {}).msgId === s2;
   r.B3_reenvios = logs.slice(nLog).filter((l) => l.includes('[A]') && l.includes(ya.msgId) && !/contestado desde el aviso/.test(l)).map((l) => l.slice(0, 160)); r.B3_ok = r.B3_veces === 1 && !r.B3_reenvios.length;
@@ -178,5 +182,5 @@ const barra = (p) => { const b = $(p, '#nx-prog-bar'); return b ? b.textContent 
 
   r.B7_ok = !logs.some((l) => /secreto\d/.test(l));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  fin([1, 2, '2b', '2c', 3, 4, 5, 6, 7, 8, 9, 10].every((n) => r['B' + n + '_ok']) && !r.errores.length);
+  fin([1, 2, '2b', '2c', '2e', 3, 4, 5, 6, 7, 8, 9, 10].every((n) => r['B' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('AVISOBOTONES ' + JSON.stringify({ prueba: 'avisobotones', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_avisobotones.txt'), logs.join('\n')); process.exit(1); });

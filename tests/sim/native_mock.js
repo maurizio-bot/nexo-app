@@ -1110,7 +1110,7 @@ class NativePhone {
     const va = () => {
       const x = this._pend().resp.get(id); if (!x || x.no || x.sale) return;
       const h = this._respLl().sella(x, Date.now(), (nx) => !(this.blocked && this.blocked.has(nx)), (nx, f) => this._linkSign(nx, f)); if (!h) return;
-      this.outbox = this.outbox || { items: [] }; this.outbox.items = h.items.concat(this.outbox.items); x.sale = h.entera ? 2 : 1; this.stats.respSola = (this.stats.respSola || 0) + 1;
+      this.outbox = this.outbox || { items: [] }; this.outbox.items = this.outbox.items.concat(h.items); x.sale = h.entera ? 2 : 1; this.stats.respSola = (this.stats.respSola || 0) + 1;
       this.outboxBlePump();
     };
     if (this.destroyed) va(); else if (this.jsFrozen) setTimeout(va, 1500);

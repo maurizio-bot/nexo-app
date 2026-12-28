@@ -22,6 +22,7 @@ class RespLlaves(private val d: Disco) {
     companion object {
         const val FILE = "nexo_netbg_llaves.json" // «nexo_netbg_»: no viaja al pasar la cuenta
         const val MAX = 12; const val MAX_CHATS = 200; const val MAX_TEXTO = 4000
+        const val CADUCA_MS = 7 * 86400_000L // una llave sin usar no espera más: si alguien copió este disco, deja de servirle
         private val NX = Regex("^nx[0-9a-z]{8}$"); private val GR = Regex("^gr[0-9a-z]{8}$")
 
         /** [pt] cifrado con una llave de mensaje, como _seal de e2e_ratchet.js: "E2:cabecera:base64". */
@@ -52,17 +53,26 @@ class RespLlaves(private val d: Disco) {
     private fun lee(): JSONObject = o ?: (try { d.lee()?.takeIf { !SafeJson.reject(it) }?.let { JSONObject(it) } } catch (e: org.json.JSONException) { null } ?: JSONObject()).also { o = it } // ilegible: vacío, la app aparta otras. Si el disco falla, lanza
     private fun chats(): JSONObject = lee().let { it.optJSONObject("c") ?: JSONObject().also { n -> it.put("c", n) } }
 
-    /** Cuántas quedan de cada contacto, de qué clave y de qué sesión. */
-    @Synchronized fun quedan(): JSONObject = JSONObject().also { r -> val c = chats(); c.keys().forEach { nx -> c.getJSONObject(nx).let { x -> r.put(nx, JSONObject().put("ik", x.optString("ik")).put("sid", x.optString("sid")).put("n", x.getJSONArray("es").length())) } } }
+    /** Fuera del disco las caducadas (t = cuándo se apartó; con el reloj cambiado, también). */
+    private fun poda(now: Long) {
+        val c = chats(); var hubo = false
+        c.keys().forEach { nx -> val x = c.getJSONObject(nx); val a = x.getJSONArray("es"); val b = JSONArray()
+            for (i in 0 until a.length()) a.getJSONObject(i).let { if (now - it.optLong("t") in -86400_000L..CADUCA_MS) b.put(it) }
+            if (b.length() < a.length()) { x.put("es", b); hubo = true } }
+        if (hubo) try { d.escribe(lee().toString()) } catch (e: Throwable) { o = null; throw e }
+    }
+    /** Cuántas quedan de cada contacto, de qué clave, de qué sesión y de cuándo es la más vieja. */
+    @Synchronized fun quedan(now: Long): JSONObject { poda(now); return JSONObject().also { r -> val c = chats(); c.keys().forEach { nx -> c.getJSONObject(nx).let { x -> val a = x.getJSONArray("es")
+        r.put(nx, JSONObject().put("ik", x.optString("ik")).put("sid", x.optString("sid")).put("n", a.length()).put("t", (0 until a.length()).minOfOrNull { a.getJSONObject(it).optLong("t") } ?: 0L)) } } } }
 
     /**
-     * Lo que da la app: { yo, nom, leer, c: { nx: { ik, sid, ad, wk, mf, mas: [{h, k, q}] } }, g: { gr: { e, to } } }. Quien no viene en c se borra. Las llaves
-     * se AÑADEN a las que quedan aquí: la app nunca devuelve una lista entera, porque podría traer una que ya se usó mientras la armaba.
+     * Lo que da la app: { yo, nom, leer, c: { nx: { ik, sid, ad, wk, mf, mas: [{h, k, q, t}], nuevo } }, g: { gr: { e, to } } }. Quien no viene en c se borra; con nuevo, las que
+     * quedaban de ese contacto también. Las llaves se AÑADEN a las que quedan aquí: la app nunca devuelve una lista entera, porque podría traer una que ya se usó mientras la armaba.
      */
     @Synchronized fun pon(n: JSONObject) {
         val c = chats(); val nuevo = JSONObject(); val de = n.optJSONObject("c") ?: JSONObject()
         de.keys().asSequence().filter { NX.matches(it) }.take(MAX_CHATS).forEach { nx ->
-            val x = de.getJSONObject(nx); val antes = c.optJSONObject(nx)?.takeIf { it.optString("ik") == x.optString("ik") && it.optString("sid") == x.optString("sid") && (!x.has("ad") || it.optString("ad") == x.optString("ad")) }
+            val x = de.getJSONObject(nx); val antes = c.optJSONObject(nx)?.takeIf { x.optInt("nuevo") != 1 && it.optString("ik") == x.optString("ik") && it.optString("sid") == x.optString("sid") && (!x.has("ad") || it.optString("ad") == x.optString("ad")) }
             val es = JSONArray(); val hay = HashSet<String>()
             for (l in listOf(antes?.optJSONArray("es"), x.optJSONArray("mas"))) if (l != null) for (i in 0 until l.length()) { val e = l.getJSONObject(i); if (es.length() < MAX && e.optString("h").isNotEmpty() && e.optString("k").isNotEmpty() && hay.add(e.getString("h"))) es.put(e) }
             nuevo.put(nx, JSONObject().put("ik", x.optString("ik")).put("sid", x.optString("sid")).put("ad", x.optString("ad").ifEmpty { antes?.optString("ad") ?: "" }).put("wk", x.optString("wk")).put("mf", x.optString("mf")).put("es", es))
@@ -82,7 +92,7 @@ class RespLlaves(private val d: Disco) {
      * [firma] = firma corta de la pareja (ackTag). Lanza si no se pudo apuntar en el disco que la llave ya no está: entonces no se cifra nada.
      */
     @Synchronized fun sella(r: AvisoBotones.Resp, now: Long, vale: (String) -> Boolean, firma: (String, String) -> String?): Hecho? {
-        val yo = lee().optString("yo"); val nom = lee().optString("nom"); val c = chats()
+        poda(now); val yo = lee().optString("yo"); val nom = lee().optString("nom"); val c = chats()
         if (r.no || yo.isEmpty() || nom.isEmpty() || r.t.length > MAX_TEXTO) return null
         val g = if (GR.matches(r.chat)) (lee().optJSONObject("g")?.optJSONObject(r.chat) ?: return null) else null
         val para = if (g == null) listOf(r.chat) else g.optJSONArray("to")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: return null
