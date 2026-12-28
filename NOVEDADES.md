@@ -14,29 +14,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app detrás gasta menos datos y batería: ya no escuchan a la vez la app y el teléfono.
-- Abre más ligera: varias pantallas se cargan solo cuando las tocas.
-- Si se corta la bajada de una versión nueva, sigue desde donde iba.
+- Videollamada solo con Bluetooth: imagen chica junto con la voz, sin Wi-Fi ni internet. Los dos con esta versión.
+- Con señal débil sigue la voz, y la imagen vuelve sola.
 </es-419>
 <it-IT>
-- Con l’app in secondo piano consuma meno dati e batteria: l’app e il telefono non ascoltano più insieme.
-- Si apre più leggera: diverse schermate si caricano solo quando le tocchi.
-- Se il download di una nuova versione si interrompe, riprende da dove era.
+- Videochiamata solo con il Bluetooth: immagine piccola insieme alla voce, senza Wi-Fi né internet. Entrambi con questa versione.
+- Con segnale debole resta la voce, e l’immagine torna da sola.
 </it-IT>
 <en-US>
-- In the background it uses less data and battery: the app and the phone no longer listen at the same time.
-- It opens lighter: several screens load only when you tap them.
-- If downloading a new version is cut off, it continues where it left off.
+- Video call over Bluetooth only: a small picture along with the voice, no Wi-Fi or internet. Both on this version.
+- With a weak signal the voice goes on, and the picture comes back by itself.
 </en-US>
 <pt-BR>
-- Em segundo plano gasta menos dados e bateria: o app e o telefone não escutam mais ao mesmo tempo.
-- Abre mais leve: várias telas só carregam quando você toca nelas.
-- Se o download de uma nova versão for interrompido, continua de onde parou.
+- Chamada de vídeo só com Bluetooth: imagem pequena junto com a voz, sem Wi-Fi nem internet. Os dois com esta versão.
+- Com sinal fraco a voz continua, e a imagem volta sozinha.
 </pt-BR>
 <fr-FR>
-- En arrière-plan, elle utilise moins de données et de batterie : l’app et le téléphone n’écoutent plus en même temps.
-- Elle s’ouvre plus légère : plusieurs écrans ne se chargent que quand tu les touches.
-- Si le téléchargement d’une nouvelle version est coupé, il reprend où il en était.
+- Appel vidéo en Bluetooth seul : une petite image avec la voix, sans Wi-Fi ni internet. Les deux avec cette version.
+- Si le signal est faible, la voix continue et l’image revient toute seule.
 </fr-FR>
 <!-- /APK -->
 

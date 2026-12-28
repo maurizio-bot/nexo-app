@@ -1,8 +1,8 @@
 // Videollamada por Bluetooth con video chico (dueño 27-12: «o es video o no es video»). Chromium de verdad (voz Opus y cámara de prueba), sin internet.
-// APAGADO en la app (VIDEO_BT en voz_bt.js): aquí se enciende con window.NEXO_VIDEO_BT, menos en A.
+// Tal como sale la app (VIDEO_BT en voz_bt.js); solo A lo apaga, con window.NEXO_VIDEO_BT.
 //  F  el formato: voz y trozos de imagen en una escritura van y vuelven iguales; uno roto o cortado se descarta; si falta un trozo no se pinta hasta la
 //     siguiente imagen completa, y se pide
-//  A  apagado (como sale hoy): sin Wi-Fi ni internet no hay videollamada por Bluetooth, y no se anuncia
+//  A  apagado a propósito: sin Wi-Fi ni internet no hay videollamada por Bluetooth, y no se anuncia
 //  B  buena señal: imagen en los dos sentidos, a 8 por segundo o más, en binario; la voz con menos de 0,3 s y sin perderse; ninguna foto suelta
 //     y el codificador del Wi-Fi, parado en los dos (gastaba batería para nada en quien contesta)
 //  D  señal floja (~17 escrituras por segundo): o 5 imágenes por segundo o más, o se apaga y se dice; la voz con menos de 0,6 s
@@ -42,7 +42,7 @@ async function caso(nombre, o, fn) {
   const H = await callHarness({ buildDir, names: ['A', 'B'], shots: '', nativo: { A: n, B: n }, sinReles: true }), out = { caso: nombre };
   const X = { H, ms: (v) => { ['A', 'B'].forEach((x) => { H.nat[x].opts.pace = [v, v]; }); }, ve: async (t0, t9) => { const A = await lee(H.P.A), B = await lee(H.P.B); return { AB: sentido(A, B, t0, t9), BA: sentido(B, A, t0, t9), A, B }; } };
   try {
-    if (o.on !== false) for (const x of ['A', 'B']) await H.P[x].evaluate(() => { window.NEXO_VIDEO_BT = true; });
+    if (o.on === false) for (const x of ['A', 'B']) await H.P[x].evaluate(() => { window.NEXO_VIDEO_BT = false; });
     out.par = await H.pair('A', 'B'); for (const x of ['A', 'B']) await mide(H.P[x]);
     if (o.wifi) out.wifi = await H.wifiAll();
     else out.lista = await waitFor(() => H.P.A.evaluate((nx) => window.bleInterface.calls.canCall(nx), H.id.B), 30000);
