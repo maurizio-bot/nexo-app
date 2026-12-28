@@ -36,7 +36,7 @@ const logs = [];
   let gid = '';
   // Estado de alguien en un teléfono: dentro (en la lista del grupo y, si es el suyo, aceptado) o fuera
   const dentro = (p, x) => p.P.evaluate(([g, y]) => { const gs = window.bleInterface.groups, o = gs.get(g); return !!o && !o.left && !o.inv && gs._isMember(o, y); }, [gid, x.id]);
-  const panel = (p) => p.P.evaluate((g) => { const o = document.querySelector('#nexo-gset'); if (o) o.remove(); window.NEXO_openGroupSettings(g); }, gid);
+  const panel = (p) => p.P.evaluate((g) => { const o = document.querySelector('#nexo-gset'); if (o) o.remove(); return Promise.resolve(window.NEXO_openGroupSettings(g)).then(() => 1); }, gid);
   const fila = (p, x) => p.P.evaluate((y) => { const f = document.querySelector('#nexo-gset .nx-person-row[data-nx="' + y + '"]'); return f && { t: f.textContent, exp: !!f.querySelector('.gset-kick'), can: !!f.querySelector('.gset-inv-no') }; }, x.id);
   const boton = (x) => '#nexo-gset .nx-person-row[data-nx="' + x.id + '"] .gset-inv-no';
   const invitado = (p, ms) => hay(p, (g) => { const b = window.bleInterface; if (!b.groups.isInvited(g)) return 0; const pn = document.querySelector('#ble-panel'); if (pn && pn.classList.contains('active')) b.togglePanel(); if (document.body.classList.contains('chat-view-active')) window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} })); b.renderRequests(); b.renderContactsList(); return !!document.querySelector('.grp-inv-accept'); }, gid, ms);

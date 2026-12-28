@@ -171,12 +171,13 @@ export function _altoLibre() {
 }
 
 // F-237: las pantallas que solo se usan al tocar algo no se cargan al abrir la app; van en la APK, en su propio archivo, y se leen al primer toque.
-// carga: () => import(...); abre(módulo). Mientras se lee, otro toque de lo mismo no abre dos: vale el último. Si la lectura falla se repite una vez.
-var _leyendo = {};
+// carga: () => import(...); abre(módulo). Ya leída, abre en el acto y devuelve lo que devuelva abre; la primera vez, una promesa. Mientras se lee, otro toque de lo mismo no abre dos: vale el último. Si la lectura falla se repite una vez.
+var _leyendo = {}, _leidas = {};
 export function alTocar(clave, carga, abre) {
+  if (_leidas[clave]) return abre(_leidas[clave]);
   var y = _leyendo[clave];
   if (y) { y.abre = abre; return y.p; }
   y = _leyendo[clave] = { abre: abre, p: null };
-  y.p = carga().catch(carga).then(function(m) { delete _leyendo[clave]; return y.abre(m); }, function(e) { delete _leyendo[clave]; console.warn('[PANTALLA] No cargó ' + clave + ': ' + ((e && e.message) || e)); return null; });
+  y.p = carga().catch(carga).then(function(m) { delete _leyendo[clave]; _leidas[clave] = m; return y.abre(m); }, function(e) { delete _leyendo[clave]; console.warn('[PANTALLA] No cargó ' + clave + ': ' + ((e && e.message) || e)); return null; });
   return y.p;
 }

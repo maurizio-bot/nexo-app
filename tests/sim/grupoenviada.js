@@ -79,7 +79,8 @@ const libreta = (p) => p.win.bleInterface.getBLEContacts().map((c) => String(c.n
 async function abre(p, cid) { try { await p.win.bleInterface.openChat(cid); } catch (e) {} await sleep(600); }
 function corta(p) { p.noNet = true; p.win.bleInterface.net.relays.forEach((rl) => { try { if (rl.ws) rl.ws.close(); } catch (e) {} }); }
 // cerrar la app y abrirla: lo que solo vivía en memoria se pierde
-async function reabre(p) { const ls = Object.keys(p.win.localStorage).map((k) => [k, p.win.localStorage.getItem(k)]); try { p.win.bleInterface.net._closeAll(); } catch (e) {} p.win.close(); await boot(p, ls); }
+async function reabre(p) { const ls = Object.keys(p.win.localStorage).map((k) => [k, p.win.localStorage.getItem(k)]); try { p.win.bleInterface.net._closeAll(); } catch (e) {} p.win.close(); await boot(p, ls); await lee(p); }
+const lee = (p) => p.win.NEXO_openGroupSettings('grninguno1');
 function vuelve(p) { p.noNet = false; p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); }
 const online = (p) => p.win.bleInterface.net.online();
 const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_grupoenviada.txt'), logs.join('\n'));
@@ -107,6 +108,8 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   const dentro = (p, gid, nx) => { const g = gs(p).get(gid); return !!g && (g.members || []).indexOf(nx) >= 0; };
   const enLista = (gid) => gs(B).all().some((g) => g.id === gid);
   const caso = async (nombre, fn) => { const falla = (t) => { mal.push(nombre + ': ' + t); }; try { await fn(falla); } catch (e) { falla('error ' + e.message); } };
+  // F-237: los ajustes del grupo se leen la primera vez que se abren; de ahí en adelante salen en el acto
+  for (const p of [A, B, C]) await lee(p);
   // la pantalla «Información» del grupo en p: qué dice de nx
   const ve = (p, gid, nx) => {
     const v = p.win.document.getElementById('nexo-gset'); if (v) v.remove();
