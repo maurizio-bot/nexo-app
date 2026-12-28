@@ -1,8 +1,8 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 28-12 06:56 UTC, APK 3990
-Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **20**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **21**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas y caminos (8):** F-238 (la Wi-Fi a plena potencia: falta medirla en un teléfono) · F-241 (video chico por Bluetooth; se enciende con el visto del dueño) · F-242 (en un grupo, claves que faltan y se piden sin fin) · F-244 (dos mensajes que se piden y no se vuelven a mandar) · F-230 (mensajes que se reenvían sin fin y nunca entran, también por internet; el resto, en la 3978; se cierra al verlo en los teléfonos) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
-- **Pantallas, medidas y textos (0)**
+- **Pantallas, medidas y textos (1):** F-245 (el diagnóstico cuenta como tardanza del Wi-Fi el rato con la app cerrada; hecha, por juntar)
 - **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
 
 **REGLA (dueño 26-12, segunda vez): cada APK CIERRA mínimo DOS pendientes. Una parte de un pendiente no cuenta.** Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
