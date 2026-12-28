@@ -884,6 +884,7 @@ export default {
   notas_d: "Guarde aqui ideias, listas, fotos ou arquivos. Não são enviados a ninguém.",
   wt_yo_t: "Seu Wi-Fi está desligado",
   wt_yo_s: "Ligue-o e os arquivos sairão mais rápido. Não precisa de internet.",
+  wt_llamada_s: "Ligue-o e a chamada ficará melhor. Não precisa de internet.",
   wt_espera: "O arquivo espera e sai sozinho quando o Wi-Fi ligar. Não precisa de internet.",
   wt_encender: "Ligar",
   wt_otro_t: "O Wi-Fi de {name} está desligado",

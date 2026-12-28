@@ -859,6 +859,7 @@ export default {
   notas_d: "Sere lide, lis, foto oswa fichye isit la. Nou pa voye yo bay pèsonn.",
   wt_yo_t: "Wi-Fi ou etenn",
   wt_yo_s: "Limen l epi fichye yo ap ale pi vit. Ou pa bezwen entènèt.",
+  wt_llamada_s: "Limen l epi apèl la ap pi bon. Ou pa bezwen entènèt.",
   wt_espera: "Fichye a ap tann epi l ap ale poukont li lè Wi-Fi a limen. Ou pa bezwen entènèt.",
   wt_encender: "Limen",
   wt_otro_t: "Wi-Fi {name} etenn",

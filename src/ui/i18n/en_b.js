@@ -883,6 +883,7 @@ export default {
   notas_d: "Save ideas, lists, photos or files here. They aren't sent to anyone.",
   wt_yo_t: "Your Wi-Fi is off",
   wt_yo_s: "Turn it on and files will go faster. No internet needed.",
+  wt_llamada_s: "Turn it on and the call will be better. No internet needed.",
   wt_espera: "The file waits and is sent by itself once Wi-Fi is on. No internet needed.",
   wt_encender: "Turn on",
   wt_otro_t: "{name}'s Wi-Fi is off",

@@ -884,6 +884,7 @@ export default {
   notas_d: "Garde ici tes idées, listes, photos ou fichiers. Rien n'est envoyé à personne.",
   wt_yo_t: "Votre Wi-Fi est désactivé",
   wt_yo_s: "Activez-le et les fichiers partiront plus vite. Pas besoin d'internet.",
+  wt_llamada_s: "Activez-le et l'appel sera meilleur. Pas besoin d'internet.",
   wt_espera: "Le fichier attend et part tout seul dès que le Wi-Fi est activé. Pas besoin d'internet.",
   wt_encender: "Activer",
   wt_otro_t: "Le Wi-Fi de {name} est désactivé",

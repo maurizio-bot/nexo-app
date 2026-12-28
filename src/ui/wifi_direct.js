@@ -579,7 +579,7 @@ export class WifiDirect {
     return this.ble._sendMessageNative(deviceId, JSON.stringify(obj), null);
   }
 
-  get busy() { return !!this.turno; }
+  get busy() { var k = this.ble && this.ble.caminos; return !!this.turno || !!(k && k.enlace && k.enlace.enDirecto()); } // F-255: una llamada va por el grupo
   set busy(v) { if (!v) this._soltar(this.turno && this.turno.dir, this.turno && this.turno.id); else if (!this.turno) this.turno = { dir: '?', id: null, at: Date.now() }; }
   // F-9 (dueño 21-12): el turno guarda con quién (nx) para que la cabecera del chat cambie su símbolo a Wi-Fi Direct mientras dura
   _tomar(dir, id, nx) {

@@ -857,6 +857,7 @@ export default {
   notas_d: "Ajiye tunani, jeri, hotuna ko fayiloli a nan. Ba a aika wa kowa.",
   wt_yo_t: "Wi-Fi ɗinka a kashe yake",
   wt_yo_s: "Kunna shi don fayiloli su tafi da sauri. Ba a buƙatar intanet.",
+  wt_llamada_s: "Kunna shi don kiran ya fi kyau. Ba a buƙatar intanet.",
   wt_espera: "Fayil ɗin yana jira, zai tafi da kansa idan an kunna. Ba a buƙatar intanet.",
   wt_encender: "Kunna",
   wt_otro_t: "Wi-Fi na {name} a kashe yake",

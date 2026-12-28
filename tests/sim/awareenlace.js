@@ -183,10 +183,10 @@ async function caso(nombre, on, extra, red) {
     else {
       chk('pasa_al_enlace ' + cam(A) + cam(B), (await waitFor(() => cam(A) === 'lan' && cam(B) === 'lan' && enl(A).va(nxB), 20000)) !== null);
       await sleep(3000); chk('no_se_cierra', !!enl(A).act && !!enl(B).act && cam(A) === 'lan'); chk('se_oyen', (await voz(A)) && (await voz(B)));
-      const e = A.win.bleInterface.calls, p1 = e.p2p; e.p2p = { ready: () => true }; chk('directa_por_internet_antes', /^p2p:/.test(String(e._link(nxB)))); 
-      const g = A.win.bleInterface.gcall, gp = g._p2p; g._p2p = { ready: () => true }; e.p2p = null; chk('directa_antes_en_grupo', /^p2p:/.test(String(g._link(nxB)))); g._p2p = gp;
+      const e = A.win.bleInterface.calls, p1 = e.p2p; e.p2p = { ready: () => true }; chk('directa_por_internet_detras', /^lan:/.test(String(e._link(nxB)))); 
+      const g = A.win.bleInterface.gcall, gp = g._p2p; g._p2p = { ready: () => true }; e.p2p = null; chk('directa_detras_en_grupo', /^lan:/.test(String(g._link(nxB)))); g._p2p = gp;
       let abre = null; const bA = A.win.bleInterface, nl = bA._netLlego, cr = bA.net && bA.net.canReach; if (bA.net) bA.net.canReach = () => true; bA._netLlego = () => true;
-      e.p2p = { enabled: () => true, ready: () => false, trying: () => false, start: (n) => { abre = n; } }; const ra = e.call.p2pRetryAt; e.call.p2pRetryAt = 0; e._p2pTick(e.call); chk('prueba_la_directa', abre === nxB);
+      e.p2p = { enabled: () => true, ready: () => false, trying: () => false, start: (n) => { abre = n; } }; const ra = e.call.p2pRetryAt; e.call.p2pRetryAt = 0; e._p2pTick(e.call); chk('sin_gastar_datos', abre === null); // F-255 (dueño 28-12): con la misma calidad se queda en el enlace
       e.call.p2pRetryAt = ra; bA._netLlego = nl; if (bA.net) bA.net.canReach = cr; e.p2p = p1;
       nA.awCorta(); chk('sigue_por_bluetooth', (await waitFor(() => cam(A) === 'ble' && cam(B) === 'ble', 8000)) !== null && (await voz(A)) && (await voz(B)));
     }

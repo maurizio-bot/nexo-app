@@ -884,6 +884,7 @@ export default {
   notas_d: "Salva qui idee, liste, foto o file. Non vengono inviati a nessuno.",
   wt_yo_t: "Il tuo Wi-Fi è spento",
   wt_yo_s: "Accendilo e i file partiranno più veloci. Non serve internet.",
+  wt_llamada_s: "Accendilo e la chiamata andrà meglio. Non serve internet.",
   wt_espera: "Il file aspetta e parte da solo quando il Wi-Fi si accende. Non serve internet.",
   wt_encender: "Accendi",
   wt_otro_t: "Il Wi-Fi di {name} è spento",

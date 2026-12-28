@@ -110,9 +110,11 @@ export class WifiTarjeta {
       if (m === 'yo' || m === 'pide') self.quita(nx);
       if (m === 'pide') self._quitaAviso(nx);
     });
+    if (cambio) this._enlace(); // F-255
     if (cambio) this.wd.peers.forEach(function(nx) { subeArchivos(self.wd, nx); });
   }
-  suWifi(nx, on, estaba) { if (!on) return; this.quita(nx, ['otro']); if (estaba) subeArchivos(this.wd, nx); }
+  suWifi(nx, on, estaba) { if (!on) return; this.quita(nx, ['otro']); if (estaba) { this._enlace(); subeArchivos(this.wd, nx); } }
+  _enlace() { var b = this.wd.ble, k = b && b.caminos; if (k && k.enlace) k.enlace.wifiListo(); } // en una llamada, el enlace sube solo
   // De vuelta en la app: ¿ya dio el permiso?
   _alVolver() {
     var self = this, wd = this.wd, hay = Array.from(this.hoy.keys()).filter(function(k) { return self.hoy.get(k).m === 'permiso'; });

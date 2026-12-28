@@ -18,6 +18,7 @@ internal fun NexoBlePlugin.caminoHostImpl(call: PluginCall) {
     when (call.getString("k")) {
         CaminoNuevo.AWARE -> wdListoAntes { if (call.getInt("enlace") == 1) awareEnlaceHostImpl(call) else awareHostImpl(call) } // enlace: F-38
         CaminoNuevo.HOTSPOT -> wdListoAntes { hsHostImpl(call) }
+        CaminoNuevo.DIRECTO -> mainHandler.post { wdListoSoltar { wdEnlaceHostImpl(call) } }   // F-255: solo el enlace de una llamada
         CaminoNuevo.RFCOMM -> rfHostImpl(call)
         else -> call.reject("camino desconocido", "CN_KIND")
     }
@@ -27,6 +28,7 @@ internal fun NexoBlePlugin.caminoSendImpl(call: PluginCall) {
     when (call.getString("k")) {
         CaminoNuevo.AWARE -> wdListoAntes { if (call.getInt("enlace") == 1) awareEnlaceSendImpl(call) else awareSendImpl(call) }
         CaminoNuevo.HOTSPOT -> wdListoAntes { hsSendImpl(call) }
+        CaminoNuevo.DIRECTO -> mainHandler.post { wdListoSoltar { wdEnlaceSendImpl(call) } }
         CaminoNuevo.RFCOMM -> rfSendImpl(call)
         else -> call.reject("camino desconocido", "CN_KIND")
     }

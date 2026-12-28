@@ -60,7 +60,7 @@ internal fun NexoBlePlugin.wdApMhz(): Int = try {
 } catch (e: Exception) { 0 }
 
 // Canal nuevo con el servicio de Wi-Fi Direct (el anterior puede haberse quedado sin servicio)
-private fun NexoBlePlugin.p2pReset() {
+internal fun NexoBlePlugin.p2pReset() {
     try { if (Build.VERSION.SDK_INT >= 27) p2pChannel?.close() } catch (e: Exception) {}
     p2pManager = null
     p2pChannel = null

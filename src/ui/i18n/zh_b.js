@@ -884,6 +884,7 @@ export default {
   notas_d: "在这里保存想法、清单、照片或文件。不会发送给任何人。",
   wt_yo_t: "你的 Wi-Fi 已关闭",
   wt_yo_s: "打开后文件发送更快，无需互联网。",
+  wt_llamada_s: "打开后通话效果更好，无需互联网。",
   wt_espera: "文件正在等待，Wi-Fi 打开后会自动发送，无需互联网。",
   wt_encender: "打开",
   wt_otro_t: "{name} 的 Wi-Fi 已关闭",

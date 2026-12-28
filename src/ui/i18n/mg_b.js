@@ -857,6 +857,7 @@ export default {
   notas_d: "Tehirizo eto ny hevitra, lisitra, sary na rakitra. Tsy alefa amin'olona izy ireo.",
   wt_yo_t: "Maty ny Wi-Fi-nao",
   wt_yo_s: "Velomy izy dia ho lasa haingana kokoa ny rakitra. Tsy mila internet.",
+  wt_llamada_s: "Velomy izy dia hihatsara ny antso. Tsy mila internet.",
   wt_espera: "Miandry ny rakitra dia ho lasa ho azy rehefa velona ny Wi-Fi. Tsy mila internet.",
   wt_encender: "Velomy",
   wt_otro_t: "Maty ny Wi-Fi-n'i {name}",

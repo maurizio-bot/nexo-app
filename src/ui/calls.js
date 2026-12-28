@@ -129,7 +129,7 @@ export class Calls {
     var p2p = this.p2p, ble = this.ble;
     if (!c || c.state !== 'active' || c.dir !== 'out' || !p2p || !p2p.enabled() || p2p.ready(c.nx) || p2p.trying(c.nx)) return;
     if (Date.now() < (c.p2pRetryAt || 0)) return;
-    var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx) && !this._porAware(c.nx); // F-38: el enlace Aware va detrás de la directa
+    var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx); // F-255 (dueño 28-12): por Aware o Wi-Fi Direct, igual que por el Wi-Fi: si va bien, no gasta datos
     var net = ble && ble.net && typeof ble.net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(c.nx) : ble.net.canReach(c.nx));
     if ((lan && !this._flojo(c)) || !net) return; // misma Wi-Fi BUENA: ya va directo (E4: floja, se prepara); sin internet con él: nada
     p2p.start(c.nx);
@@ -178,9 +178,8 @@ export class Calls {
     // y lo que me dijo él con «cq», así los DOS teléfonos cambian a la vez): elegir() salta el camino en MALO mientras haya otro listo que no
     // lo esté (todos malos → el de siempre). La llamada no se corta: cada trama vuelve a preguntar (_sendPacket) y el otro acepta la voz por
     // cualquier camino. Lo de antes (preferBle: «la voz del otro dejó de llegar por Wi-Fi») sigue como red de seguridad.
-    // F-38 (apagado: nunca hay): el enlace por Wi-Fi Aware no va antes que la conexión directa por internet, solo antes que el Bluetooth
+    // F-255 (dueño 28-12): el enlace por Wi-Fi Aware o Wi-Fi Direct va como el Wi-Fi local; la directa por internet, solo si él va mal
     var malos = _malosDe(ble, nx), p2p = !!(this.p2p && this.p2p.ready(nx));
-    if (wifi && p2p && !malos.p2p && _porAware(ble, nx)) wifi = false;
     var e = elegir({ lan: !!wifi, p2p: p2p, ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: malos }, 'call'), c = e.orden[0];
     this._ultElegir = e;
     return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
