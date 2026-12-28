@@ -8,7 +8,7 @@
 //  3. A: franja «Modo concierto» en el chat del grupo y «¿Dónde están todos?» en sus opciones: B y C con su esfera de color.
 //  4. A busca a B: B ve «A te está buscando» (fijo y SILENCIOSO: sin vibrar, sin aviso, sin nada en los chats), su teléfono manda su
 //     ubicación sola; la señal guía (🟡 → 🔵 «sigue el color»); sin Bluetooth, 🔴 con distancia y flecha por GPS.
-//  5. «Muy cerca» 10 s → «¡Ya lo encontraste!» → Terminar: B ve «A te encontró», su aviso se va y su GPS se apaga; A olvida la ubicación.
+//  5. «Muy cerca» 10 s → azul y «¡Ya estás con B! ¿Quieres salir del modo concierto?» → Seguir no vuelve a preguntar; Salir: A deja el modo, B ve «A te encontró», su aviso se va y su GPS se apaga; A olvida la ubicación.
 //  6. B responde «Estoy cerca de …» desde el aviso: llega al chat del grupo.
 //  7. Recíproco: C sale del modo (sin salir del grupo): A ya no lo ve ni lo puede buscar; un 'seek' de C a B se ignora.
 //  8. «¿Sigues en modo concierto?» 15 min antes; «Sí» renueva 12 h; al vencer se apaga solo y los demás lo saben.
@@ -196,14 +196,20 @@ const cc = (p) => p.win.bleInterface.groups;
   r.A_recibe_respuesta = await wait(async () => (await A.win.vaultLoadMessages(gid)).some((m) => /torre de sonido/.test(m.content || '')), 30);
 
   // 5. encontrado
-  r.ya_lo_encontraste = await wait(() => /Ya lo encontraste/.test(($(A, '#nexo-find-found') || {}).textContent || ''), 25);
+  r.ya_estan_juntos = await wait(() => /¡Ya estás con .+!¿Quieres salir del modo concierto\?SalirSeguir$/.test(($(A, '#nexo-find-found') || {}).textContent || ''), 25);
+  { const st = A.win.__nexoFind(); click(A.win, $(A, '#nexo-find-found .find-found-more')); st.askAt = 0; await sleep(2500); // pasó el minuto: siguen juntos, no pregunta
+    r.seguir_no_repite = !$(A, '#nexo-find-found') && !!$(A, '#nexo-find') && st.dicho === true;
+    st.dicho = false; await wait(() => !!$(A, '#nexo-find-found'), 10); }
   click(A.win, $(A, '#nexo-find-found .find-found-end')); await sleep(300);
+  r.A_sale_del_modo = !(cc(A).get(gid).cc.me > Date.now()) && !cc(A).get(gid).left;
   r.A_cerrada = !$(A, '#nexo-find');
   r.B_aviso_se_va = await wait(() => !$(B, '#nexo-cc-sought'), 30);
   r.B_gps_apagado = await wait(() => gB.cleared >= 1, 10);
   r.A_olvida_ubicacion = !A.win.__nexoCC.seeking().length;
   r.nativo_fin_al_nativo_de_B = await wait(() => (nB.ccMarks || []).some((m) => m.from === id(A) && /^gr[0-9a-z]{8}\.0\./.test(m.cs || '')), 10);
   r.B_sabe_que_lo_encontro = foundB; // y le sale «A te encontró 🎉»
+  r.B_ve_que_A_salio = await wait(() => !(cc(B).get(gid).cc.mem[id(A)] > Date.now()), 30);
+  A.win.__nexoCC.accept(gid); await wait(() => cc(B).get(gid).cc.mem[id(A)] > Date.now(), 30); // A vuelve para lo que sigue
   await closeChat(A);
 
   // 7. recíproco: C sale del modo

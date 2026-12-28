@@ -6,7 +6,7 @@
  *    15 s mientras lo buscas) · ⚪ no se le alcanza. Mientras la pantalla está a la vista el escaneo no para (uno largo de 90 s, relanzado
  *    cada minuto); con la app detrás o el teléfono apagado, aquí no gasta nada: ni escaneo, ni GPS, ni brújula (F-250).
  *  - DIBUJO Y FRASE (F-250, visto por el dueño 28-12): find_dial.js pinta y find_guia.js decide; aquí solo se juntan.
- *  - «Muy cerca» sostenido 10 s → «¡Ya lo encontraste! ¿Terminar la búsqueda?» (como «Llegaste» de Google Maps).
+ *  - «Muy cerca» sostenido 10 s (azul) → «¡Ya estás con X! ¿Quieres salir del modo concierto?».
  *  - La búsqueda dura 20 min; al cerrar o vencer, el otro deja de mandar su ubicación y aquí se olvida (sin historial).
  *  - «Pantalla de luz»: la pantalla parpadea en colores con tu nombre, para que te vean entre la gente.
  * Datos: find_near.js.
@@ -23,7 +23,7 @@ import { haptic } from './haptics.js';
 import { nearInfo, nearMuestras, locOf, bearingWord } from './find_near.js';
 import { guiaNueva, guiaRumbo, guiaPaso, guiaGira } from './find_guia.js';
 import { dialNuevo, dialPon, dialFlecha } from './find_dial.js';
-import { ccSeek, ccUnseek, ccSetGeo, CC_COLORS, FOUND_MS } from './concierto.js';
+import { ccSeek, ccUnseek, ccLeave, ccSetGeo, CC_COLORS, FOUND_MS } from './concierto.js';
 import { uwbTick, uwbNow } from './uwb_cerca.js';
 
 export var FIND_SCAN_MS = 90000;        // escaneo largo que pide la pantalla
@@ -232,29 +232,29 @@ function _apaga(st) {
 function _aLaVista() { if (!_st) return; if (_tapada()) _apaga(_st); else { _enciende(_st); _paint(); } }
 
 /** Cierra la pantalla y termina la búsqueda (found: porque lo encontré). */
-export function closeFind(found) {
+export function closeFind(found, luego) {
   var st = _st;
   if (!st) return;
   _st = null;
   _apaga(st); scanRelease();
   document.removeEventListener('visibilitychange', _aLaVista);
-  ccUnseek(st.nx, !!found);
+  ccUnseek(st.nx, !!found, luego);
   var fo = document.getElementById('nexo-find-found'); if (fo) fo.remove();
   if (st.el && st.el.parentNode) st.el.remove();
   console.log('[FIND] Buscar a ' + st.nx + ' cerrado' + (found ? ' (encontrado)' : ''));
 }
 
-// «¡Ya lo encontraste!»: muy cerca sostenido 10 s
+// F-250 (dueño 28-12): el azul es el aviso de que ya están juntos; sostenido 10 s, pregunta si salir del modo. «Seguir»: no vuelve a preguntar hasta que se separen
 function _foundAsk(st) {
   if (document.getElementById('nexo-find-found')) return;
   haptic('confirm');
   var ov = _el('div', 'position:fixed;left:16px;right:16px;bottom:24px;z-index:2147483642;background:#16182c;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:18px;text-align:center;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,0.5);');
   ov.id = 'nexo-find-found';
-  ov.appendChild(_el('div', 'font-size:20px;font-weight:700;margin-bottom:4px;', t('find_found', '¡Ya lo encontraste!')));
-  ov.appendChild(_el('div', 'font-size:14px;opacity:0.75;margin-bottom:10px;', t('find_found_q', '¿Terminar la búsqueda?')));
-  var yes = _btn(t('find_found_end', 'Terminar'), function() { closeFind(true); }, 'find-found-end'); yes.style.background = 'var(--nx-grad,#00c8ff)';
+  ov.appendChild(_el('div', 'font-size:20px;font-weight:700;margin-bottom:4px;', t('find_found', '¡Ya estás con {name}!').split('{name}').join(st.name)));
+  ov.appendChild(_el('div', 'font-size:14px;opacity:0.75;margin-bottom:10px;', t('find_found_q', '¿Quieres salir del modo concierto?')));
+  var yes = _btn(t('find_found_end', 'Salir'), function() { closeFind(true, function() { ccLeave(st.g); }); }, 'find-found-end'); yes.style.background = 'var(--nx-grad,#00c8ff)';
   ov.appendChild(yes);
-  ov.appendChild(_btn(t('find_found_more', 'Seguir buscando'), function() { ov.remove(); st.askAt = Date.now(); st.nearSince = 0; }, 'find-found-more'));
+  ov.appendChild(_btn(t('find_found_more', 'Seguir'), function() { ov.remove(); st.askAt = Date.now(); st.dicho = true; }, 'find-found-more'));
   document.body.appendChild(ov);
 }
 
@@ -306,9 +306,10 @@ function _paint() {
   _frase(st, c);
   st.left.textContent = t('find_left', 'La búsqueda termina sola en {t}').replace('{t}', Math.max(1, Math.ceil((st.until - now) / 60000)) + ' min');
   // encontrado: «juntos» (azul) sostenido 10 s
-  if (c.col === 'blue') { if (!st.nearSince) st.nearSince = now; } else st.nearSince = 0;
-  if (st.nearSince && now - st.nearSince >= FOUND_MS && now - st.askAt > 60000) _foundAsk(st);
+  if (c.col === 'blue') { if (!st.nearSince) st.nearSince = now; } else { st.nearSince = 0; st.dicho = false; }
+  if (st.nearSince && now - st.nearSince >= FOUND_MS && !st.dicho && now - st.askAt > 60000) _foundAsk(st);
 }
 
 /** [pruebas] estado de la pantalla abierta */
 export function _findState() { return _st; }
+if (typeof window !== 'undefined') window.__nexoFind = _findState;
