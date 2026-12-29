@@ -110,11 +110,15 @@ CalidadLive.prototype.buenoTras = function(nx, carril, t) {
   var e = this.peer && this.peer.get(nx), s = e && e.r[carril];
   return this.rangoDe(nx, carril) === 'b' && !!s && s.r === 'b' && s.at > (t || 0) && Date.now() - s.at < CQ_VIGENTE_MS;
 };
-// F-261 (dueño 28-12, llamada de Katy: 8 min por Bluetooth con el Wi-Fi local «intermedio» en los dos): ¿vale para pasar la llamada a él? Lo mido
-// (contesta) y no va mal, ni él me dijo que vaya mal. Sin pedirle un «bueno»: solo avisa cuando cambia, y con el Wi-Fi de siempre no cambia.
-CalidadLive.prototype.sirve = function(nx, carril) {
-  nx = _nid(nx); var r = this.rangoDe(nx, carril);
-  return (r === 'b' || r === 'i') && this.pistaDe(nx, carril) !== 'm';
+// F-261 (dueño 28-12, llamada de Katy: 8 min por Bluetooth con el Wi-Fi local «intermedio» en los dos): la llamada `c` va por Bluetooth y el Wi-Fi sirve
+// (contesta y no va mal, ni él me dijo que vaya mal): mi voz pasa a él PRUEBA_MS; en cuanto le llega, la suya también pasa. Si la suya sigue llegando por
+// Bluetooth (su Wi-Fi murió sin avisar: ya no me oye), se vuelve, y no se prueba otra vez hasta pasados OTRA_MS. Quien va por el Wi-Fi no prueba nada.
+var LAN_PRUEBA_MS = 4000, LAN_OTRA_MS = 20000;
+CalidadLive.prototype.sirve = function(c, now) {
+  var nx = _nid(c.nx), r = this.rangoDe(nx, 'lan');
+  if ((r !== 'b' && r !== 'i') || this.pistaDe(nx, 'lan') === 'm') return false;
+  if (c.camino !== 'lan' && now - Math.max(c.lanPruebaAt || 0, c.lanFueraAt || 0) > LAN_OTRA_MS) c.lanPruebaAt = now;
+  return now - (c.lanPruebaAt || 0) < LAN_PRUEBA_MS;
 };
 CalidadLive.prototype._actuar = function(nx, carril, de, now) {
   if (!CAMBIA[carril]) return;

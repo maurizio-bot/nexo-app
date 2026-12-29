@@ -14,6 +14,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Sin camino hacia alguien, tu texto cerrado se deja a hasta 4 personas con Nexbeat que se crucen contigo; si una lo encuentra en 30 minutos, se lo entrega. No pueden leerlo.
+- Al colgar, el aviso de la llamada se quita de la pantalla bloqueada.
+- Una llamada que empieza por Bluetooth pasa al Wi-Fi si los dos lo tienen.
+- Por Bluetooth, la imagen ya no se enciende y se apaga a cada rato.
+</es-419>
+<it-IT>
+- Senza collegamento, il testo chiuso viene lasciato a un massimo di 4 persone con Nexbeat che incroci; se una trova il destinatario entro 30 minuti, glielo consegna. Non possono leggerlo.
+- A fine chiamata l’avviso sparisce dalla schermata di blocco.
+- Una chiamata iniziata via Bluetooth passa al Wi-Fi se lo avete entrambi.
+- Via Bluetooth l’immagine non si accende e spegne di continuo.
+</it-IT>
+<en-US>
+- With no way to reach someone, your sealed text is left with up to 4 people with Nexbeat you cross paths with; if one meets them within 30 minutes, it is delivered. They can’t read it.
+- After hanging up, the call notice leaves the lock screen.
+- A call that starts over Bluetooth moves to Wi-Fi if you both have it.
+- Over Bluetooth, the picture no longer keeps turning on and off.
+</en-US>
+<pt-BR>
+- Sem caminho até alguém, seu texto fechado fica com até 4 pessoas com Nexbeat que cruzarem com você; se uma encontrar o destinatário em 30 minutos, entrega. Elas não podem ler.
+- Ao desligar, o aviso da chamada sai da tela bloqueada.
+- Uma chamada que começa por Bluetooth passa para o Wi-Fi se os dois tiverem.
+- Por Bluetooth, a imagem não fica mais ligando e desligando.
+</pt-BR>
+<fr-FR>
+- Sans chemin vers quelqu’un, votre texte scellé est confié à 4 personnes au plus avec Nexbeat ; si l’une croise le destinataire dans les 30 minutes, il est remis. Elles ne peuvent pas le lire.
+- Après l’appel, son avis quitte l’écran verrouillé.
+- Un appel commencé en Bluetooth passe au Wi-Fi si vous l’avez tous les deux.
+- En Bluetooth, l’image ne s’allume et ne s’éteint plus sans cesse.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4010 (F-39 y D-20 apagada; 28-12-2026)
+
+<es-419>
 - Internet por satélite, donde tu compañía lo ofrezca: salen los textos y los audios cortos. Las fotos, los archivos y las videollamadas esperan a que vuelva el Wi-Fi o los datos.
 - Durante una llamada, lo que queda detrás de la pantalla deja de gastar batería.
 </es-419>
@@ -33,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet par satellite, là où votre opérateur le propose : les textes et les audios courts partent. Photos, fichiers et appels vidéo attendent le retour du Wi-Fi ou des données.
 - Pendant un appel, ce qui reste derrière l’écran ne consomme plus de batterie.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4008 (F-252 y F-256; 28-12-2026)
 
