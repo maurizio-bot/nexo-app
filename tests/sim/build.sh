@@ -9,9 +9,9 @@ OUT="$ROOT/tests/sim/builds/${NEXO_OUT:-$REF}"
 DEPS="$ROOT/tests/sim/.deps"
 rm -rf "$OUT"; mkdir -p "$OUT"
 if [ "$REF" = "wip" ]; then
-  cp -r "$ROOT/src" "$ROOT/index.html" "$ROOT/webpack.config.js" "$ROOT/package.json" "$OUT/"
+  cp -r "$ROOT/src" "$ROOT/web" "$ROOT/index.html" "$ROOT/webpack.config.js" "$ROOT/package.json" "$OUT/"
 else
-  git -C "$ROOT" archive "$REF" src index.html webpack.config.js package.json | tar -x -C "$OUT"
+  git -C "$ROOT" archive "$REF" src web index.html webpack.config.js package.json | tar -x -C "$OUT"
 fi
 # node_modules del repo está incompleto (falta webpack-cli): se instalan aparte una sola vez
 if [ ! -d "$DEPS/node_modules/webpack-cli" ]; then
