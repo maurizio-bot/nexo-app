@@ -19,7 +19,9 @@ internal object BuscaHome {
     @Volatile private var una: Una? = null
     /** Buscar a otros, y que me encuentren. No se encienden sin el sí del dueño. */
     private val BUSCAR = false; private val ENCONTRAR = false
-    private val va get() = BUSCAR || ENCONTRAR
+    internal val va get() = BUSCAR || ENCONTRAR
+    /** El número recién escogido, solo en memoria, hasta que [BuscaNodo] lo guarda cifrado. */
+    internal val hoja = java.util.concurrent.atomic.AtomicReference<String?>(null)
 
     fun mira(ctx: Context) { if (va) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
     /** null = se está pasando la cuenta a otro teléfono. */
@@ -71,8 +73,9 @@ internal object BuscaHome {
             val nx = id.lowercase(java.util.Locale.ROOT); if (MutedChats.isBlocked(nx) || NetBgHome.peek()?.conocido(nx) == true) return
             NetBgHome.requestNotify(app, NetBg.Req(nx, nombre.replace(Regex("[<>]"), "").take(40), if (acepta) "acc" else "req", busca = true))
         }
-        // PUNTOS DE CONEXIÓN con Google (falta su consola): la hoja de la cuenta y la del número, el testigo del correo y `aud`, el id de la consola
-        override fun elige(clase: String): String? = null
+        /** Lo que la persona escogió en la hoja, que se abre antes de llamar aquí (PluginBusca.kt): el hilo de los relés no espera a una persona. */
+        override fun elige(clase: String): String? = if (clase == "numero") hoja.getAndSet(null) else null
+        // PUNTOS DE CONEXIÓN con Google (falta su consola): la hoja de la cuenta, el testigo del correo y `aud`, el id de la consola
         override fun testigo(correo: String, k: ByteArray): String? = null
         private val aud = ""
         private var llaves: Pair<Long, JSONArray>? = null

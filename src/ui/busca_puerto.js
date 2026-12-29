@@ -19,7 +19,7 @@
  *      ficha = { nombre, fotos: [b64 de 8 KB, b64 de 4 KB] }: lo único mío que sale (la parte del número o del correo la pone el teléfono de quien busca, de lo que él escribió). Sin ella, se queda la que había
  *      bases = { correo: { 'AAAA-MM': hex }, numero: {…} }, del mes anterior a dentro de 3. REEMPLAZA las que había; sin ella, se quedan
  *      Se manda al cambiarlo, al arrancar, tras 'elige' y al cambiar mi nombre, mi foto o «en línea»; bases, solo si es otro mes o se eligió otro correo o número
- *  que:'elige', clase  → { ok: bool }      PUNTO DE CONEXIÓN con Google: la hoja de la cuenta ('correo') y la del número ('numero'). Falta la consola de Google.
+ *  que:'elige', clase  → { ok: bool }      PUNTO DE CONEXIÓN con Google: la hoja de la cuenta ('correo') y la del número ('numero', PluginBusca.kt). Del correo falta la consola de Google.
  * Cuando llega una respuesta el nativo avisa con el evento 'buscaGente' y aquí se vuelve a pedir la lista.
  */
 export var BUSCA_GENTE_ON = false;
@@ -30,7 +30,13 @@ function _nativo() { return (window.Capacitor && window.Capacitor.Plugins && win
 export function buscaPide(que, mas) {
   var pl = buscaOn() ? _nativo() : null;
   if (!pl || typeof pl.buscaGente !== 'function') return Promise.resolve(null);
-  return Promise.resolve().then(function() { return pl.buscaGente(Object.assign({ que: que }, mas || {})); }).then(function(o) { return o || null; }, function() { return null; });
+  return Promise.resolve().then(function() { return pl.buscaGente(Object.assign({ que: que }, mas || {})); }).then(function(o) { return que === 'estado' && o ? _miNumero(o) : o || null; }).catch(function() { return null; });
+}
+/** El número elegido sale de la SIM como esté escrito: aquí, en la misma forma única que calcula quien lo busca. Si no se entiende, es como no haberlo elegido. */
+async function _miNumero(e) {
+  var x = (e.mio || {}).numero; if (!x) return e;
+  var n = (await import('../core/numero.js')).numeroNorm(x, e.pais || ''), mio = Object.assign({}, e.mio); if (n) mio.numero = n; else delete mio.numero;
+  return Object.assign({}, e, { numero: !!n, mio: mio });
 }
 /** Lo que el núcleo (ble_links.js) le pide al trato (busca_trato.js se apunta al cargar): así el núcleo no arrastra pantallas. */
 var _trato = null;

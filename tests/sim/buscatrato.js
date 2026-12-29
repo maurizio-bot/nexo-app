@@ -2,7 +2,8 @@
 // llaves y firmas de la cuenta son las de la app; el nativo, tests/sim/busca_nativo.js; sin relés: nada puede llegar por el buzón de siempre.
 //  T1 por número, con la app a la vista; T2 por correo, con el testigo de Google: sin su llave espera y no se pierde; T3 un testigo de otro correo no agrega y se dice;
 //  T4 la app de B detrás; T5 la de B cerrada, y la de A cerrada al llegar el sí; T6 si ahora no se puede aceptar, la solicitud se queda;
-//  T7 frenada por la bandeja no se da por recogida; T8 un bloqueado no sale; T9 un contacto con otra llave no se pisa; T10 si ya lo tengo, mi sí sale solo.
+//  T7 frenada por la bandeja no se da por recogida; T8 un bloqueado no sale; T9 un contacto con otra llave no se pisa; T10 si ya lo tengo, mi sí sale solo;
+//  T11 el número elegido, escrito como lo dé el teléfono, sirve para encontrarme.
 // Uso: node buscatrato.js <dir_build>
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -73,6 +74,10 @@ const seTienen = (A, B) => hasta(() => { const a = contacto(A, B.id), b = contac
     async T8() { const { A, B } = await par({ clase: 'numero' }); B.win.__nexoBlock.set(A.id, true); await manda(A, '5512345678'); ok('T8_recogido', await hasta(async () => B.n.avisos.length && !(await B.n.pide({ que: 'llegadas' })).l.length, 5000)); ok('T8_no_sale', !pend(B, A.id)); },
     async T9() { const { A, B } = await par({ clase: 'numero' }), C = await telefono(new Red(), 'Otra', '99'), k2 = await llave(C); B.bi.addSharedContacts([{ nexoId: A.id, name: 'Ana', publicKey: k2, nt: 1 }], null); ok('T9_puesto', (contacto(B, A.id) || {}).publicKey === k2);
       await manda(A, '5512345678'); ok('T9_recogido', await hasta(async () => B.n.avisos.length && !(await B.n.pide({ que: 'llegadas' })).l.length, 5000)); ok('T9_no_pisa', contacto(B, A.id).publicKey === k2 && !pend(B, A.id)); },
+    // Lo que da la hoja del número viene como esté en la SIM: la app lo pone en su forma única, y uno que no se entiende no cuenta como elegido
+    async T11() { const { A, B } = await par({ clase: 'numero' }); B.n.disco.mio = {}; B.n.disco.bases = {}; B.n.elige = { numero: '12' }; B.win.localStorage.removeItem('nexo_busca_bases'); cierra(B); await abre(B);
+      const b = await hasta(() => $(B, '#nx-bg-tarjeta .nx-bg-elige')); if (b) b.click(); await sleep(6000); ok('T11_no_se_entiende', !!$(B, '#nx-bg-tarjeta .nx-bg-elige') && !Object.keys(B.n.disco.bases.numero || {}).length, B.n.disco.bases);
+      B.n.elige = { numero: '55 1234 5678', correo: 'beto@gmail.com' }; const b2 = await hasta(() => $(B, '#nx-bg-tarjeta .nx-bg-elige')); if (b2) b2.click(); ok('T11_bases', await hasta(() => Object.keys(B.n.disco.bases.numero || {}).length === 5)); ok('T11_lo_encuentran', await manda(A, '5512345678')); },
     async T10() { const { A, B } = await par({ clase: 'numero' }); await manda(A, '5512345678'); const s = await hasta(() => pend(B, A.id), 5000); B.bi.addSharedContacts([{ nexoId: A.id, name: 'Ana', publicKey: s.pk, nt: 1 }], null); B.bi.rejectRequest(A.id);
       A.n.disco.busquedas = []; A.n.phone.emit('buscaGente', {}); await hasta(() => !$(A, '.nx-bg-manda')); await manda(A, '5512345678'); ok('T10_solo', await seTienen(A, B)); },
   };
