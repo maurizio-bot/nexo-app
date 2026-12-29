@@ -56,6 +56,12 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
   const falla = (p) => p.then(() => ({}), (e) => e), espera = (ms) => new Promise((x) => setTimeout(x, ms));
   const wa = mk(); const ea = await falla(wa.send(MAC, 'fa', 'x'.repeat(50000), {}, { offerMs: 300 }));
   ok('F1_sin_acuse', ea.code === 'WD_NO_ACK' && castigo(wa) <= 0, ea.code + ' s=' + castigo(wa));
+  // F5 (F-107, S24 28-12: dos archivos sin Wi-Fi Direct porque la oferta no tuvo acuse): se repite una vez a los 3 s; quien ya la tenía contesta otra vez
+  // «la recibí» y no «ocupado»
+  sent.length = 0; const wr = mk(), pr = falla(wr.send(MAC, 'fr', 'x'.repeat(50000), {}, {})); await espera(3600); const van = sent.filter((x) => x.type === 'wq' && x.id === 'fr').length;
+  wr.handle({ type: 'wk', id: 'fr', from: NX }, MAC); await espera(100); wr.handle({ type: 'wn', id: 'fr', why: 'ocupado', code: 'WDP_BUSY', from: NX }, MAC); await pr; ok('F5_se_repite_una_vez', van === 2, 'van ' + van);
+  const wq = mk(); wq._tomar('in', 'fq', NX); sent.length = 0; wq.handle({ type: 'wq', id: 'fq', size: 300000, meta: {}, from: NX }, MAC);
+  ok('F5_repetida_no_es_ocupado', sent.length === 1 && sent[0].type === 'wk', JSON.stringify(sent).slice(0, 120));
   // F2 aceptó («wk») y las credenciales no llegaron: otro código y castigo desde la 1.ª
   const wc = mk(); const pc = falla(wc.send(MAC, 'fc', 'x'.repeat(50000), {}, { offerMs: 300 }));
   for (let i = 0; i < 50 && !sent.some((x) => x.type === 'wq' && x.id === 'fc'); i++) await espera(5); // el otro solo acepta una oferta que ya salió (F-89: el archivo está «en vuelo» desde antes)

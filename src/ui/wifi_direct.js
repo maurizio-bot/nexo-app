@@ -389,9 +389,10 @@ export class WifiDirect {
   }
 
   _ackWait(st, fileId, offerTimer, reject, offerMs) {
-    var self = this;
+    var self = this, vivo = function() { return !st.acked && self.out.get(fileId) === st; };
+    if (!offerMs) setTimeout(function() { if (vivo() && st.otra) st.otra(); }, 3000); // F-107 (S24 28-12): la oferta o su acuse se perdió: otra vez, una sola; quien ya la tiene repite el acuse
     setTimeout(function() {
-      if (st.acked || self.out.get(fileId) !== st) return;
+      if (!vivo()) return;
       clearTimeout(offerTimer); self.out.delete(fileId);
       console.warn('[WIFI-DIRECT] ' + fileId + ': la oferta no tuvo acuse en ' + OFFER_ACK_MS / 1000 + ' s → otro camino'); // i18n-ok: registro
       reject(_err('sin acuse', 'WD_NO_ACK'));
@@ -676,7 +677,8 @@ export class WifiDirect {
         if (wire.xs) { delete wire.caption; delete wire.once; } delete wire.rp; // 4A (23-11): con el sello (xs), el comentario y «ver una vez» no van en claro en la oferta
         turno.ofrecida = true;
         hosted = true;   // desde aquí el otro puede estar montando (o tener montado) el grupo para esto
-        self._ctl(deviceId, { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: data.length, meta: wire, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
+        var of = { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: data.length, meta: wire, pk: e2eMyPublicKey() }; st.otra = function() { self._ctl(deviceId, of).catch(function() {}); };
+        self._ctl(deviceId, of).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
       });
     }).then(function() {
       self._soltar('out', fileId);
@@ -743,7 +745,7 @@ export class WifiDirect {
         };
         self.out.set(fileId, st);
         turno.ofrecida = true; hosted = true;
-        self._ctl(deviceId, { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('la oferta no salió: ' + (e && e.message), 'WD_NO_ACK')); }); // i18n-ok: registro // F-131: big_file espera y reintenta
+        var of = { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }; st.otra = function() { self._ctl(deviceId, of).catch(function() {}); }; self._ctl(deviceId, of).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('la oferta no salió: ' + (e && e.message), 'WD_NO_ACK')); }); // i18n-ok: registro // F-131: big_file espera y reintenta
       });
     }).then(function(r) { self._soltar('out', fileId); self._noteOk(peer); _noteWd('ok', _conCanal({ dir: 'out', act: Date.now() - t0 }, self, gMhz)); _wdPowerEnd(pw, 'envío grande ' + fileId, true); return r; }, function(e) {
       self._soltar('out', fileId);
@@ -794,6 +796,7 @@ export class WifiDirect {
     var refuse = function(why, code) { _noteWd('try', { dir: 'in' }); _noteWd('fail', { dir: 'in', cause: 'rechazamos: ' + why }); no(why, code); };
     // 06-12 (hallazgo 1): una oferta llegada por Wi-Fi local o internet no tiene enlace directo: no se monta un grupo para quien puede estar lejos
     if (self._notDirect(deviceId)) { refuse('sin enlace directo', 'WDP_NO_DIRECT'); return true; }
+    if (self.turno && self.turno.dir === 'in' && self.turno.id === id) { self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); return true; } // F-107: repetida
     if (!self.supported()) { refuse('no soportado', 'WDP_UNSUPPORTED'); return true; }
     var cr0 = self.busy && !(p.meta && p.meta.gw) ? self._cruce(deviceId, from, p.tr === 1) : null; // F-89: ofertas cruzadas entre los mismos dos
     if (cr0 === 'acaba') { alAcabar(self, p, deviceId); return true; }

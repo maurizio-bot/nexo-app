@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si en una llamada el Wi-Fi va mal y están cerca, Nexbeat pasa a la conexión directa entre los dos teléfonos, sin desconectarte del Wi-Fi.
+- Los archivos por Wi-Fi Direct lo intentan otra vez si el otro teléfono no contesta a la primera.
+</es-419>
+<it-IT>
+- Se durante una chiamata il Wi-Fi va male e siete vicini, Nexbeat passa alla connessione diretta tra i due telefoni, senza scollegarti dal Wi-Fi.
+- I file via Wi-Fi Direct riprovano se l’altro telefono non risponde subito.
+</it-IT>
+<en-US>
+- If Wi-Fi is poor during a call and you are close by, Nexbeat moves to a direct connection between the two phones, without disconnecting you from Wi-Fi.
+- Files over Wi-Fi Direct try again if the other phone doesn’t answer the first time.
+</en-US>
+<pt-BR>
+- Se durante uma chamada o Wi-Fi estiver ruim e vocês estiverem perto, o Nexbeat passa para a conexão direta entre os dois celulares, sem desconectar você do Wi-Fi.
+- Arquivos por Wi-Fi Direct tentam de novo se o outro celular não responder na primeira vez.
+</pt-BR>
+<fr-FR>
+- Si le Wi-Fi est mauvais pendant un appel et que vous êtes proches, Nexbeat passe à la connexion directe entre les deux téléphones, sans vous déconnecter du Wi-Fi.
+- Les fichiers par Wi-Fi Direct réessaient si l’autre téléphone ne répond pas du premier coup.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4014 (F-159, F-260, F-261 y F-262; 28-12-2026)
+
+<es-419>
 - Sin camino hacia alguien, tu texto cerrado se deja a hasta 4 personas con Nexbeat que se crucen contigo; si una lo encuentra en 30 minutos, se lo entrega. No pueden leerlo.
 - Al colgar, el aviso de la llamada se quita de la pantalla bloqueada.
 - Una llamada que empieza por Bluetooth pasa al Wi-Fi si los dos lo tienen.
@@ -43,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Un appel commencé en Bluetooth passe au Wi-Fi si vous l’avez tous les deux.
 - En Bluetooth, l’image ne s’allume et ne s’éteint plus sans cesse.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4010 (F-39 y D-20 apagada; 28-12-2026)
 

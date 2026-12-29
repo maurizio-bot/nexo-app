@@ -1,4 +1,4 @@
-import { apuntaCorte } from './ble_corte.js';
+import { apuntaCorte, hablaTxt } from './ble_corte.js';
 import { _hasNativeMethod, _normMac, _normId, _getContactByDeviceId, BLE_STATES, _getBLEContacts, _saveBLEContacts, _autoScanUnregister, _safeDispatchEvent, _autoScanRegister, _autoScanStart, _safeNativeCall } from './ble_helpers.js';
 import { CODED_ONLY_MS, CODED_HOLD_MS, CODED_NEAR_RSSI, CODED_HOLD_NEAR_MS } from './ble_interface_shared.js';
 // 3203: una ráfaga de desconexiones pide UN solo startAdvertising (ver _kickAdvertising)
@@ -212,7 +212,7 @@ export const bleNativeEvents = {
         var cutNx = _normId(peerUUID || lostNx || mapNx || '');
         if (evAt > 0 && /^nx[0-9a-z]{8}$/.test(cutNx)) { self._bleCutAt = self._bleCutAt || new Map(); self._bleCutAt.set(cutNx, evAt); if (self._bleCutAt.size > 300) self._bleCutAt.delete(self._bleCutAt.keys().next().value); }
         apuntaCorte(self, cutNx, data); // F-259
-        console.log('[BLEInterface] Enlace ' + (peerUUID || lostNx || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : '') + (tardeS >= 2 ? ' (cortado hace ' + tardeS + ' s: llegó tarde, app detrás)' : '')); // i18n-ok: registro
+        console.log('[BLEInterface] Enlace ' + (peerUUID || lostNx || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : '') + hablaTxt(data) + (tardeS >= 2 ? ' (cortado hace ' + tardeS + ' s: llegó tarde, app detrás)' : '')); // i18n-ok: registro
         // 3068 (diagnóstico automático S24 13-11 15:04, recién actualizado: «enlace_abre_cierra» con el Motorola, su app cerrada): solo
         // cuenta como «abre y cierra» un enlace que llegó a estar LISTO (peerReady). Los intentos «sin servicio» (no_service y su eco
         // sin motivo ~1 s después) nunca abrieron nada: los frena la pausa por no_service y ya salen en el diagnóstico; contarlos

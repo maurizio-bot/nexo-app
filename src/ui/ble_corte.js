@@ -25,3 +25,9 @@ export function corteDe(bi, nx, now) {
   var n = fresco(bi._linkLostNote && bi._linkLostNote.get(nx)), c = fresco(bi._bleCorte && bi._bleCorte.get(nx));
   return n || c ? { mot: (n && n.why) || (c && c.mot) || '', habla: c && c.habla } : null;
 }
+
+/** Lo mismo para la línea de la caída: la ENL- solo sale si alguien pregunta por la ruta mientras dura, y una de 8 s se quedó sin motivo. */
+export function hablaTxt(data) {
+  var r = [['oidoS', 'oído hace'], ['salioS', 'lo último mío hace'], ['debeS', 'debía respuesta hace']].filter(function(k) { return typeof data[k[0]] === 'number'; }).map(function(k) { return k[1] + ' ' + data[k[0]] + ' s'; });
+  return r.length ? ' · ' + r.join(', ') : ''; // i18n-ok: registro
+}

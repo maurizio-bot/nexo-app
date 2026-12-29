@@ -217,9 +217,11 @@ function fin(r, ok) {
     const seg = (l, k) => { const m = new RegExp(' ' + k + '=(\\d+)s').exec(l); return m ? Number(m[1]) : null; };
     r.A_dice_por_que = / mot=medio_muerto/.test(r.linea_A);
     r.B_oia_s = seg(r.linea_B, 'oido'); r.B_debia_s = seg(r.linea_B, 'debe');
+    // S24-S23 28-12 16:21: la caída estaba en el registro y la línea ENL- no (nadie preguntó por la ruta mientras duró): el motivo va también en la de la caída
+    r.caida_B = (logs.slice(n0).filter((l) => l.includes('[B] ') && / desconectado/.test(l)).find((l) => /oído hace \d+ s/.test(l)) || '').slice(-140);
     nB.opts.lpMudo = false;
     r.vuelve_s = await waitFor(() => listo(A, idB) && listo(B, idA), 90000);
-    return fin(r, r.medio_muerto_s !== null && r.A_dice_por_que && r.B_oia_s !== null && r.B_oia_s <= 8 && r.B_debia_s !== null && r.B_debia_s >= 5 && r.vuelve_s !== null);
+    return fin(r, !!r.caida_B && r.medio_muerto_s !== null && r.A_dice_por_que && r.B_oia_s !== null && r.B_oia_s <= 8 && r.B_debia_s !== null && r.B_debia_s >= 5 && r.vuelve_s !== null);
   }
 
   // ───────────────────────────── S20 ─────────────────────────────
