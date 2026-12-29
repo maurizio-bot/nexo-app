@@ -14,24 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si en una llamada el Wi-Fi va mal y están cerca, Nexbeat pasa a la conexión directa entre los dos teléfonos, sin desconectarte del Wi-Fi.
-- Los archivos por Wi-Fi Direct lo intentan otra vez si el otro teléfono no contesta a la primera.
+- En la miniatura de la videollamada, tu cámara sigue: el otro te sigue viendo.
+- Si en una llamada el Wi-Fi va mal y están cerca, pasa a la conexión directa entre los dos teléfonos, sin desconectarte del Wi-Fi.
+- La política de privacidad y los términos se leen dentro de la app, también sin internet.
+- Wi-Fi Direct lo intenta otra vez si el otro teléfono no contesta a la primera.
 </es-419>
 <it-IT>
-- Se durante una chiamata il Wi-Fi va male e siete vicini, Nexbeat passa alla connessione diretta tra i due telefoni, senza scollegarti dal Wi-Fi.
-- I file via Wi-Fi Direct riprovano se l’altro telefono non risponde subito.
+- Nella miniatura della videochiamata la fotocamera continua: l’altro ti vede ancora.
+- Se durante una chiamata il Wi-Fi va male e siete vicini, passa alla connessione diretta tra i due telefoni, senza scollegarti dal Wi-Fi.
+- L’informativa sulla privacy e i termini si leggono nell’app, anche senza internet.
+- Wi-Fi Direct riprova se l’altro telefono non risponde subito.
 </it-IT>
 <en-US>
-- If Wi-Fi is poor during a call and you are close by, Nexbeat moves to a direct connection between the two phones, without disconnecting you from Wi-Fi.
-- Files over Wi-Fi Direct try again if the other phone doesn’t answer the first time.
+- In the video call mini window your camera keeps going: the other person still sees you.
+- If Wi-Fi is poor during a call and you are close by, it moves to a direct connection between the two phones, without disconnecting you from Wi-Fi.
+- The privacy policy and terms open inside the app, even without internet.
+- Wi-Fi Direct tries again if the other phone doesn’t answer the first time.
 </en-US>
 <pt-BR>
-- Se durante uma chamada o Wi-Fi estiver ruim e vocês estiverem perto, o Nexbeat passa para a conexão direta entre os dois celulares, sem desconectar você do Wi-Fi.
-- Arquivos por Wi-Fi Direct tentam de novo se o outro celular não responder na primeira vez.
+- Na miniatura da chamada de vídeo, sua câmera continua: a outra pessoa segue vendo você.
+- Se durante uma chamada o Wi-Fi estiver ruim e vocês estiverem perto, passa para a conexão direta entre os dois celulares, sem desconectar você do Wi-Fi.
+- A política de privacidade e os termos abrem dentro do app, mesmo sem internet.
+- O Wi-Fi Direct tenta de novo se o outro celular não responder na primeira vez.
 </pt-BR>
 <fr-FR>
-- Si le Wi-Fi est mauvais pendant un appel et que vous êtes proches, Nexbeat passe à la connexion directe entre les deux téléphones, sans vous déconnecter du Wi-Fi.
-- Les fichiers par Wi-Fi Direct réessaient si l’autre téléphone ne répond pas du premier coup.
+- Dans la miniature de l’appel vidéo, votre caméra continue : l’autre vous voit toujours.
+- Si le Wi-Fi est mauvais pendant un appel et que vous êtes proches, il passe à la connexion directe entre les deux téléphones, sans vous déconnecter du Wi-Fi.
+- La politique de confidentialité et les conditions s’ouvrent dans l’app, même sans internet.
+- Wi-Fi Direct réessaie si l’autre téléphone ne répond pas tout de suite.
 </fr-FR>
 <!-- /APK -->
 
