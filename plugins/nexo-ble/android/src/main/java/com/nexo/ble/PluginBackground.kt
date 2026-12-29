@@ -416,7 +416,7 @@ internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: Strin
     // Ronda 2774 (el dueño: con la pantalla apagada no llegan por Wi-Fi/internet): al recibir por internet en segundo
     // plano se renueva el wakelock (rxWake), igual que por Bluetooth y Wi-Fi, para que dé tiempo a avisar antes de que
     // el teléfono vuelva a dormir.
-    if (appInBackground) rxWake(isCall)
+    if (appInBackground) { RecibeQue.despierta("internet", paquete); rxWake(isCall) } // F-267
     if (relevoOyo { netBgAvisa(nx, name, msgId, isCall, group, video, paquete) }) return // F-197: la app está a la vista: que lo recoja ella
     netBgAvisa(nx, name, msgId, isCall, group, video, paquete)
 }

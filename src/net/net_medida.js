@@ -138,8 +138,11 @@ export function medidaLineas(ms, detalle) {
   }
   return out;
 }
+var _recibe = '';
+/** F-266, F-267: qué despierta al teléfono con la app detrás y qué le repiten los relés (RecibeQue.kt) */
+export function medidaRecibe(t) { _recibe = String(t || '').slice(0, 1500); }
 export function medidaTexto() {
   var l = []; try { l = medidaLineas(Date.now(), true); } catch (e) {}
   var o = ''; try { o = oidaTexto(); } catch (e) {}
-  return o + (l.length ? 'Medida de relés y de red, hoy:\n' + l.join('\n') + '\n' : 'Medida de relés y de red, hoy: sin dato\n'); // i18n-ok: diagnóstico
+  return o + (l.length ? 'Medida de relés y de red, hoy:\n' + l.join('\n') + '\n' : 'Medida de relés y de red, hoy: sin dato\n') + (_recibe ? 'Con la app detrás, desde que arrancó el proceso: ' + _recibe + '\n' : ''); // i18n-ok: diagnóstico
 }

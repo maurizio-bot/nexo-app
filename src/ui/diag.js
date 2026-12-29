@@ -4,7 +4,7 @@
  */
 import { almacenDiagText, nativeDiagText, nativeDesde, desdeCola } from './diag_native.js';
 import { comprobanteTexto } from '../net/gw_presta.js';
-import { medidaNativa, medidaTexto } from '../net/net_medida.js'; // F-85 paso 1 y F-88: medidas de relés y de red
+import { medidaNativa, medidaTexto, medidaRecibe } from '../net/net_medida.js'; // F-85 paso 1 y F-88: medidas de relés y de red
 // S6 cond. 4 (validador 13-12): lo que escribieron builds anteriores (con nombres de quien no era contacto: la red de salida no los
 // conoce) no sale en ningún diagnóstico. Al primer arranque con esta build se anota la hora de corte; la SESIÓN ANTERIOR de ese arranque
 // es de la build vieja y no se usa, y del REGISTRO NATIVO solo van las líneas desde el corte.
@@ -32,7 +32,7 @@ var DIAG_KEY_MAX = 1500; // «eventos clave» por sesión (actual y anterior)
 // hizo mientras estaba cerrada (el registro de consola de arriba no existe sin WebView).
 var _nativeLog = '';
 var _almacen = ''; // SEG-A: total por tipo de lo que negaría la lista de nombres (sombra)
-function _natLeido(r) { if (r && typeof r.medida === 'string') medidaNativa(r.medida); if (r && r.content) _nativeLog = r.content; if (r && typeof r.almacen === 'string') _almacen = r.almacen; }
+function _natLeido(r) { if (r && typeof r.medida === 'string') medidaNativa(r.medida); if (r && typeof r.recibe === 'string') medidaRecibe(r.recibe); if (r && r.content) _nativeLog = r.content; if (r && typeof r.almacen === 'string') _almacen = r.almacen; }
 // 3173 (dueño 28-11: «rehacer bien el retraso del diagnóstico emparejado»): ¿ya se leyeron del disco la SESIÓN ANTERIOR y el REGISTRO
 // NATIVO? autodiag espera a esto (no a 15 s fijos) antes de armar un diagnóstico pedido con la app recién abierta.
 var _regListos = false, _regCbs = [];
