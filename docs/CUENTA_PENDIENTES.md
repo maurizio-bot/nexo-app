@@ -3,16 +3,16 @@ Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **5** ·
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas, caminos y gasto (8):** F-266 (relés: atrasado repetido con datos móviles; medida en la 4019, falta un diagnóstico con ella) · F-267 (S23: despertares por recibir) · F-265 (cámara en miniatura; en la 4017, falta verlo) · F-262 (aviso de llamada pegado; en la 4014, falta verlo) · F-259 (falta un corte con la 4017) · F-238 · F-230 (falta verlo) · F-100 (segundo servicio)
 - **Funciones nuevas (5):** D-19 (la prueba el dueño) · D-20 (pantalla y montos aprobados 28-12; falta la consola) · F-106 · F-165 y F-166 (en la 4021 se encienden a mano en Ajustes → Diagnóstico; falta probarlas en dos teléfonos; app de Google Play creada 28-12)
-- **Orden del dueño (28-12, noche):** lo prioritario es preparar el lanzamiento en Google Play. D-20 y F-106 quedan para después del lanzamiento; F-165 y F-166 (buscar por correo y por número) SÍ van antes del lanzamiento. Lista de lo que falta: nexo-private docs/TIENDA_FALTA_26-12.md
+- **Orden del dueño (28-12, noche):** lo prioritario es preparar el lanzamiento en Google Play. D-20 y F-106 quedan para después del lanzamiento; F-165 y F-166 (buscar por correo y por número) SÍ van antes del lanzamiento. Qué está hecho y qué falta: nexo-private docs/AVANCE_LANZAMIENTO.md
 
 **REGLA (dueño 26-12, segunda vez): cada APK CIERRA mínimo DOS pendientes. Una parte de un pendiente no cuenta.** Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
 
 ## Funciones nuevas sin empezar, en palabras sencillas · revisadas con el dueño 24-12 20:31 UTC: se pueden empezar, pero DESPUÉS de terminar los otros pendientes (D-15 ya está asignada)
 8. **D-19 UWB en modo concierto (ENCENDIDO en la 3946; se cierra cuando el dueño lo pruebe en dos teléfonos):** en teléfonos que lo tienen, dirección y distancia más exactas para encontrarse.
-9. **D-20 Donaciones:** «Apoya a Nexbeat», una forma de aportar dinero; la decide el dueño.
+9. **D-20 Donaciones:** «Apoya a Nexbeat», una forma de aportar dinero; pantalla y montos aprobados (28-12); después del lanzamiento.
 12. **F-106 Misma cuenta en varios aparatos:** usarla en otro teléfono o en la computadora; por ahora solo estudio.
 17. **F-165 Buscar por correo:** encontrar a alguien por su correo, comprobado con Google; va implícito, no se pregunta.
-18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo. Las dos están programadas y APAGADAS: falta la consola de Google (dueño).
+18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo. Las dos están conectadas y APAGADAS para todos: la consola de Google ya está (28-12) y en la 4021 se encienden a mano para probarlas en dos teléfonos.
 
 ## Orden del dueño (28-12 tarde, con 80 % del semanal gastado)
 1º F-263, F-107 y F-259 · 2º D-20, F-165 y F-166 (de una en una: qué hace falta de él) · después, lo demás en su orden. F-230, F-238 y F-262: buscar en los diagnósticos que mande; D-19 la prueba él.
