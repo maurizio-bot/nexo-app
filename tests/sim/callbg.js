@@ -28,6 +28,12 @@ const { importSrc, buildDir } = require('./srcmod');
   const ks = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BleService.kt'), 'utf8'), nu = (n) => (ks.match(new RegExp('const val ' + n + ' = (\\d+)')) || [])[1];
   r.aviso_de_llamada_aparte = !!nu('CALL_NOTIFICATION_ID') && nu('CALL_NOTIFICATION_ID') !== nu('NOTIFICATION_ID') && !/startForeground\(NOTIFICATION_ID/.test(ks) && /if \(builtCall\) CALL_NOTIFICATION_ID else NOTIFICATION_ID/.test(ks);
   r.al_colgar_se_quita = /if \(!on\) svc\.quitaAvisoLlamada\(\)/.test(kc) && /fun quitaAvisoLlamada\(\)[\s\S]{0,400}if \(inCall\) return[\s\S]{0,200}cancel\(CALL_NOTIFICATION_ID\)/.test(ks);
+  // F-265 (dueño 28-12, S24 y S23 4010): 5 s después de la miniatura Android cortaba la cámara. La ventanita ya no cuenta como app a la vista: manda el
+  // servicio, y era de micrófono, no de cámara. Los dos manifiestos (GitHub y tienda) y el servicio, con cámara solo en videollamada y con su permiso
+  const mf = (v) => fs.readFileSync(path.join(__dirname, '../../android/app/src', v, 'AndroidManifest.xml'), 'utf8');
+  r.camara_en_los_manifiestos = /FOREGROUND_SERVICE_CAMERA"/.test(mf('main')) && ['main', 'release'].every((v) => /BleService"[^>]*foregroundServiceType="[^"]*\bcamera\b/.test(mf(v)));
+  r.camara_en_el_servicio = /if \(conCamara\(\)\) try \{ startForeground\(aviso\(\), n, base or ServiceInfo\.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo\.FOREGROUND_SERVICE_TYPE_CAMERA\)/.test(ks) && /fun conCamara\(\)[^\n]*pipVideo[^\n]*Manifest\.permission\.CAMERA/.test(ks);
+  r.pasa_a_video_en_llamada = /if \(on && BleService\.inCall && !BleService\.fgsState\.contains\("cámara"\)\) callFgs = callForeground\(true\)/.test(kc);
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALLBG ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

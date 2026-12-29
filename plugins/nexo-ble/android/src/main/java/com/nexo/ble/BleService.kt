@@ -117,6 +117,8 @@ class BleService : Service() {
     // 3189 (#87): mic = false al volver sola (RestartPolicy.micAllowed): solo «dispositivo conectado». Desde Android 15 un servicio
     // arrancado por BOOT_COMPLETED no puede ser de micrófono, y desde segundo plano tampoco se puede pedir.
     fun foreground(mic: Boolean = true): String { val r = foregroundTyped(mic); fgsState = r; return r }
+    // F-265 (dueño 28-12, Android 17): en la miniatura, o en otra app, Android corta la cámara a los 5 s si el servicio no la lleva también
+    private fun conCamara() = (callVideo || pipVideo) && checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     private fun foregroundTyped(mic: Boolean): String {
         val n = buildNotification()
         if (Build.VERSION.SDK_INT < 29) { startFg(n, 0); return if (inCall) "micrófono (Android 8–9)" else "normal" }
@@ -126,6 +128,9 @@ class BleService : Service() {
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 startFg(n, base); return "sin micrófono (sin permiso)"
             }
+            // F-265: si con la cámara no se puede, sigue como siempre, con el micrófono (startFg pararía el servicio)
+            if (conCamara()) try { startForeground(aviso(), n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA); fgFail = null; return "micrófono y cámara" }
+                catch (e: Throwable) { Log.w(TAG, "startForeground con cámara falló: ${e.javaClass.simpleName}; sin ella") }
             if (startFg(n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)) return "micrófono"
             // Con la app en segundo plano Android no deja el tipo micrófono (se reintenta al volver a la app)
             startFg(n, base); return "sin micrófono (en segundo plano)"

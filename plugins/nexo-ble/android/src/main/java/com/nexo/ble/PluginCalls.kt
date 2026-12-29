@@ -147,6 +147,7 @@ internal fun NexoBlePlugin.setPipActiveImpl(call: PluginCall) {
     val on = call.getBoolean("on", false) ?: false
     if (on != BleService.pipVideo) remLog("INFO", "PIP", "marca «al irse, pasar a miniatura»: " + (if (on) "puesta" else "quitada") + (if (on && !BleService.inCall) " (aún sin audio de llamada)" else ""))
     BleService.pipVideo = on
+    if (on && BleService.inCall && !BleService.fgsState.contains("cámara")) callFgs = callForeground(true) // F-265: la de voz pasó a videollamada
     pipAutoEnter(on)
     // 3227 (dueño 17-11 22:49, captura: «colgó la S23 y quedó la miniatura así»): al terminar la videollamada con la ventanita
     // abierta, la ventanita se quedaba enseñando la app (el chat en miniatura). Ahora se cierra (la app va atrás, como al salir

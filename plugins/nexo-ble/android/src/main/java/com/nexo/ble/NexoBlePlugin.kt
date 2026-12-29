@@ -400,7 +400,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
             if (!appInBackground) { remLog("INFO", "LIFECYCLE", "vuelve de la miniatura de la videollamada: la app nunca estuvo en segundo plano (sin reconectar ni vaciar colas)"); return }
         }
         appInBackground = false; NetBgPres.oculta = false; LinkHost.visible(true, linkNow())
-        if (BleService.inCall && !BleService.fgsState.startsWith("micrófono")) {
+        if (BleService.inCall && (!BleService.fgsState.startsWith("micrófono") || BleService.pipVideo && !BleService.fgsState.contains("cámara"))) {
             callFgs = callForeground(true)
             remLog("INFO", "CALL", "Servicio en llamada al volver a la app: $callFgs")
         }

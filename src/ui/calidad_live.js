@@ -113,10 +113,11 @@ CalidadLive.prototype.buenoTras = function(nx, carril, t) {
 // F-261 (dueño 28-12, llamada de Katy: 8 min por Bluetooth con el Wi-Fi local «intermedio» en los dos): la llamada `c` va por Bluetooth y el Wi-Fi sirve
 // (contesta y no va mal, ni él me dijo que vaya mal): mi voz pasa a él PRUEBA_MS; en cuanto le llega, la suya también pasa. Si la suya sigue llegando por
 // Bluetooth (su Wi-Fi murió sin avisar: ya no me oye), se vuelve, y no se prueba otra vez hasta pasados OTRA_MS. Quien va por el Wi-Fi no prueba nada.
-var LAN_PRUEBA_MS = 4000, LAN_OTRA_MS = 20000;
+var LAN_PRUEBA_MS = 4000, LAN_OTRA_MS = 20000, LAN_CALLADO_MS = 9000;
 CalidadLive.prototype.sirve = function(c, now) {
   var nx = _nid(c.nx), r = this.rangoDe(nx, 'lan');
   if ((r !== 'b' && r !== 'i') || this.pistaDe(nx, 'lan') === 'm') return false;
+  var q = this.ble.lan && typeof this.ble.lan.quality === 'function' ? this.ble.lan.quality(nx) : null; if (!q || !q.up || q.idle > LAN_CALLADO_MS) return false; // callado: puede haberse ido sin avisar, y serían 4 s sin voz
   if (c.camino !== 'lan' && now - Math.max(c.lanPruebaAt || 0, c.lanFueraAt || 0) > LAN_OTRA_MS) c.lanPruebaAt = now;
   return now - (c.lanPruebaAt || 0) < LAN_PRUEBA_MS;
 };

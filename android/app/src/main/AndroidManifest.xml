@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Ronda 2770: micrófono con la pantalla bloqueada u otra app durante una llamada (BleService.foreground) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- F-265: en la miniatura de la videollamada, sin esto Android corta la cámara a los 5 s -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <!-- 13-11 (dueño): compartir pantalla en la videollamada (MediaProjection, ScreenShareService) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     
@@ -151,7 +153,7 @@
             android:enabled="true"
             android:exported="false"
             android:stopWithTask="false"
-            android:foregroundServiceType="connectedDevice|microphone|location" />
+            android:foregroundServiceType="connectedDevice|microphone|camera|location" />
 
         <!-- 13-11 (dueño): compartir pantalla en la videollamada. Android exige un servicio en primer plano de tipo
              mediaProjection mientras se captura la pantalla (con el permiso que el usuario da cada vez). -->
