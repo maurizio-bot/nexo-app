@@ -23,7 +23,16 @@
  * Cuando llega una respuesta el nativo avisa con el evento 'buscaGente' y aquí se vuelve a pedir la lista.
  */
 export var BUSCA_GENTE_ON = false;
-export function buscaOn() { return BUSCA_GENTE_ON || (typeof window !== 'undefined' && window.NEXO_BUSCA_GENTE_ON === true); } // (perilla de las pruebas)
+var PRUEBA = 'nexo_busca_prueba', _prueba = false; try { _prueba = localStorage.getItem(PRUEBA) === '1'; } catch (e) {}
+/** Encendida a mano solo en este teléfono, para probarla (busca_medir.js; en la tienda no está el botón). Vale al volver a abrir la app. */
+export function buscaPrueba() { return _prueba; }
+export async function buscaPruebaPon(on) {
+  var pl = _nativo(), r = null; try { r = pl && pl.buscaGente ? await pl.buscaGente({ que: 'prueba', on: on ? 1 : 0 }) : null; } catch (e) {}
+  if (!r || r.ok !== true) return false;
+  try { if (on) localStorage.setItem(PRUEBA, '1'); else localStorage.removeItem(PRUEBA); } catch (e) { return false; }
+  return true;
+}
+export function buscaOn() { return BUSCA_GENTE_ON || _prueba || (typeof window !== 'undefined' && window.NEXO_BUSCA_GENTE_ON === true); } // (perilla de las pruebas)
 
 function _nativo() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 /** null = no se pudo. Un fallo no va al registro: su texto podría traer el correo o el número. */

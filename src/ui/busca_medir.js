@@ -7,12 +7,15 @@
  */
 import { isStoreBuild } from './store_flag.js';
 import { t } from './i18n.js';
+import { buscaPrueba, buscaPruebaPon } from './busca_puerto.js';
 
 function _nativo() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 export function buscaMedirHtml(card) {
   return isStoreBuild() ? '' : card('🔎', t('bmd_t', 'Medir para la búsqueda'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('bmd_d', 'Prueba técnica para buscar por correo o por número. Google te enseñará tus números: elige uno. El número no se guarda ni se manda.') + '</div>' +
-    '<button id="nexo-busca-medir" class="nx-btn">' + t('bmd_medir', 'Medir') + '</button><div id="nexo-busca-res"></div>');
+    '<button id="nexo-busca-medir" class="nx-btn">' + t('bmd_medir', 'Medir') + '</button><div id="nexo-busca-res"></div>' +
+    '<div class="nx-sub" style="margin:12px 0 8px;">Prueba en este teléfono de buscar y que te encuentren por correo o por número. Enciéndela en los dos teléfonos.</div>' + // i18n-ok: prueba del desarrollador
+    '<button id="nexo-busca-prueba" class="nx-btn">' + (buscaPrueba() ? 'Apagar la prueba' : 'Encender la prueba') + '</button>'); // i18n-ok
 }
 
 // Lo que se ve y se copia: texto técnico, solo en español, como el diagnóstico
@@ -32,6 +35,8 @@ var _enCurso = false;
 function _suelta() { _enCurso = false; var b = document.getElementById('nexo-busca-medir'); if (b) b.disabled = false; }
 
 export function buscaMedirPon(sheet) {
+  var pr = sheet.querySelector('#nexo-busca-prueba');
+  if (pr) pr.onclick = function() { pr.disabled = true; buscaPruebaPon(!buscaPrueba()).then(function(ok) { if (ok) location.reload(); else { pr.disabled = false; pr.textContent = 'No se pudo. Toca para intentar otra vez'; } }); }; // i18n-ok
   var btn = sheet.querySelector('#nexo-busca-medir'), res = sheet.querySelector('#nexo-busca-res'); if (!btn || !res) return;
   var m = null; btn.disabled = _enCurso;
   var pide = function(que) { // un fallo se dice en la pantalla y no va al registro: su texto podría traer el número

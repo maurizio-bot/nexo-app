@@ -3,6 +3,7 @@
 //  hoja cerrada y teléfono sin números; B4 cuántos enseñó lo dice la persona (Google no se lo dice a la app); B5 se copia lo que se ve;
 //  B6 el número no aparece en la pantalla, lo copiado, el registro, el diagnóstico ni el almacén, aunque el nativo lo diera por error; B7 no se manda nada solo;
 //  B10 cerrar Ajustes a medias no abre después la hoja de Google, y nunca hay dos medidas a la vez;
+//  B11 la prueba de la búsqueda se enciende a mano, solo en este teléfono;
 //  B8 si el nativo falla o no lo tiene, lo dice y el botón vuelve; B9 en la versión de tienda no sale.
 // Uso: node buscamedir.js <dir_build>
 'use strict';
@@ -75,6 +76,11 @@ const NUM = '5512345678', RE = /55\s?1234\s?5678|5512345678/;
   click(w, $('medir')); await sleep(50); ok.B10_una_a_la_vez = pedidos.join() === 'chip';
   suelta({ vale: true, motivo: '', ms: 10, tel: 'X' }); await sleep(100); ok.B10_no_salta = pedidos.join() === 'chip' && !$('medir').disabled;
   click(w, $('medir')); await sleep(50); ok.B10_vuelve = pedidos.join() === 'chip,chip'; suelta(null); await sleep(50); suelta({ hoja: 'cerrada', sims: 1 }); await sleep(100);
+
+  // B11: apagada de fábrica; se enciende solo tocando el botón, y si el nativo no pudo no queda a medias
+  const pg = []; let vale = false; pl.buscaGente = (o) => { pg.push(o); return Promise.resolve({ ok: vale }); }; await abre(); ok.B11_apagada = !w.localStorage.getItem('nexo_busca_prueba') && $('prueba').textContent === 'Encender la prueba' && !pg.length;
+  click(w, $('prueba')); await sleep(80); ok.B11_no_pudo = !w.localStorage.getItem('nexo_busca_prueba') && !$('prueba').disabled; vale = true; click(w, $('prueba')); await sleep(80);
+  ok.B11_encendida = w.localStorage.getItem('nexo_busca_prueba') === '1' && pg.every((o) => o.que === 'prueba' && o.on === 1);
 
   const h2 = await abre(), ta = h2.querySelector('#nexo-diag-text');
   const sitios = { pantalla: w.document.body.textContent, copiado, registro: logs.join('\n'), diag: ta ? ta.value : '', local: JSON.stringify(Object.entries(w.localStorage)), sesion: JSON.stringify(Object.entries(w.sessionStorage)) };

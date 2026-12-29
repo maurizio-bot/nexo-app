@@ -18,10 +18,11 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 // F-165/F-166: lo que piden las pantallas (src/ui/busca_puerto.js) → BuscaHome. Apagado: contesta que este teléfono no puede y no hace nada más.
 internal fun NexoBlePlugin.buscaGenteImpl(call: PluginCall) {
-    val que = call.getString("que")
-    if (BuscaHome.va && que == "elige" && call.getString("clase") == "numero") hojaNumero(call)
-    else if (BuscaHome.va && que == "elige" && call.getString("clase") == "correo") eligeCorreo(call)
-    else if (BuscaHome.va && que == "acepta") acepta(call)
+    val que = call.getString("que"); val va = BuscaHome.va(appCtx ?: context)
+    if (que == "prueba") { call.resolve(JSObject().put("ok", BuscaHome.prueba(appCtx ?: context, call.getInt("on") == 1))); return }
+    if (va && que == "elige" && call.getString("clase") == "numero") hojaNumero(call)
+    else if (va && que == "elige" && call.getString("clase") == "correo") eligeCorreo(call)
+    else if (va && que == "acepta") acepta(call)
     else buscaPasa(call)
 }
 private fun NexoBlePlugin.buscaPasa(call: PluginCall) = BuscaHome.pide(appCtx ?: context, call.getString("que") ?: "", call.data) { call.resolve(JSObject(it.toString())) }

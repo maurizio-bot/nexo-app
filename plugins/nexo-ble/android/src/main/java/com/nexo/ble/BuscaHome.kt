@@ -17,9 +17,13 @@ import java.util.concurrent.TimeUnit
 internal object BuscaHome {
     private const val TAG = "NEXO_NET"
     @Volatile private var una: Una? = null
-    /** Buscar a otros, y que me encuentren. No se encienden sin el sí del dueño. */
+    /** Buscar a otros, y que me encuentren. No se encienden para todos sin el sí del dueño. */
     private val BUSCAR = false; private val ENCONTRAR = false
-    internal val va get() = BUSCAR || ENCONTRAR
+    /** Solo en el teléfono donde alguien lo encendió a mano para probarlo (Ajustes → Diagnóstico; en la tienda no está el botón). null = sin leer. */
+    @Volatile private var prueba: Boolean? = null
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("nexo_busca", Context.MODE_PRIVATE)
+    internal fun va(ctx: Context): Boolean = BUSCAR || ENCONTRAR || (prueba ?: prefs(ctx).getBoolean("prueba", false).also { prueba = it })
+    internal fun prueba(ctx: Context, on: Boolean): Boolean { if (!prefs(ctx).edit().putBoolean("prueba", on).commit()) return false; prueba = on; if (on) mira(ctx) else if (!BUSCAR && !ENCONTRAR) olvida(); return true }
     /** El número recién escogido, solo en memoria, hasta que [BuscaNodo] lo guarda cifrado. */
     internal val hoja = java.util.concurrent.atomic.AtomicReference<String?>(null)
     /** Lo mismo con el correo; y su testigo (nonce, jwt) para aceptar, que se usa una vez. */
@@ -27,12 +31,12 @@ internal object BuscaHome {
     /** El «cliente web» de la consola de Google: público, el mismo para la APK de siempre y la de la tienda (google-services.json; lo compara BuscaGoogleTest). */
     internal const val AUD = "542237388502-mh2rdbu96v02scccb5g56aeaa6ebnbhv.apps.googleusercontent.com"
 
-    fun mira(ctx: Context) { if (va) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
+    fun mira(ctx: Context) { if (va(ctx)) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
     /** null = se está pasando la cuenta a otro teléfono. */
     private fun deLaCuenta(app: Context): Una? = if ((NexoBlePlugin.live ?: NexoBlePlugin.orphan)?.moveFrozen == true) null else una ?: synchronized(this) { una ?: Una(app).also { una = it; it.cadaRato() } }
     /** Lo que pide la pantalla; el contrato, en src/ui/busca_puerto.js. [sale] se llama siempre, una vez. */
     fun pide(ctx: Context, que: String, o: JSONObject, sale: (JSONObject) -> Unit) {
-        if (!va) return sale(JSONObject().put("chip", false))
+        if (!va(ctx)) return sale(JSONObject().put("chip", false))
         deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.pide(que, o, sale) ?: sale(JSONObject().put("como", BuscaPide.NO_PUDO).put("ok", false))
     }
     /** La cuenta sale de este teléfono: antes de borrar los archivos, para que lo que esté a medias no los vuelva a escribir. */
@@ -50,7 +54,7 @@ internal object BuscaHome {
         }
         override fun llave(): Boolean = try { AtRestKey.get(app, create = false) != null } catch (e: Throwable) { false }
 
-        override val busca get() = BUSCAR; override val encontrar get() = ENCONTRAR
+        override val busca get() = BUSCAR || prueba == true; override val encontrar get() = ENCONTRAR || prueba == true
         // Uno para los relés y el chip, y otro para lo que solo mira el disco. Con límite: lo que no cabe vuelve a pedirse al relé
         private fun hilo(n: String) = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(64), { Thread(it, n).apply { isDaemon = true } }, ThreadPoolExecutor.AbortPolicy())
         private val lento = hilo("nexo-busca"); private val rapido = hilo("nexo-busca-ve")
