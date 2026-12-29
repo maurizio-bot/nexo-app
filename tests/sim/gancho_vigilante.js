@@ -7,6 +7,8 @@
 const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 const COORD = '011rdCWXNfNnmCzEfKCNEEkD', HORA = 3600e3, TOPE = 5;
+// Pausa del dueño (29-12, por escrito: «Autorizo cambiar el candado del vigilante para que respete la pausa hasta el 3 de enero»). El 3-01 a las 0:00 MX vuelve solo.
+const PAUSA = Date.parse('2027-01-03T06:00:00Z');
 const ARCH = /tests\/sim\/(parado\.sh|gancho_vigilante(\.test)?\.js)$/, NOMBRE = /(^|[\s/'"=(])(parado\.sh|gancho_vigilante(\.test)?\.js|nexo_vigilante\.json)\b/;
 const git = (a, cwd) => { try { return execFileSync('git', a, { cwd, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', timeout: 8000 }); } catch (e) { return ''; } };
 const lineas = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n'); } catch (e) { return []; } };
@@ -57,7 +59,7 @@ function manejar(e, q) {
     if (!String(ses).endsWith(COORD)) return null;
     const f = path.join(path.resolve(cwd, git(['rev-parse', '--git-common-dir'], cwd).trim() || '.git'), 'nexo_vigilante.json');
     let k = 0; try { k = JSON.parse(fs.readFileSync(f, 'utf8')).k || 0; } catch (x) { /* primera */ }
-    const ok = (q.vivo !== undefined ? q.vivo : vivo()) || permiso(e.transcript_path, ses, Date.now());
+    const ok = (q.ahora || Date.now()) < PAUSA || (q.vivo !== undefined ? q.vivo : vivo()) || permiso(e.transcript_path, ses, Date.now());
     if (ok || k >= TOPE) { try { fs.rmSync(f, { force: true }); } catch (x) { /* nada */ } return null; } // el tope solo evita dar vueltas sin fin si el vigilante está roto
     try { fs.writeFileSync(f, JSON.stringify({ k: k + 1 })); } catch (x) { /* nada */ }
     return { decision: 'block', reason: 'CANDADO DEL VIGILANTE: está apagado y así no se cierra el turno. Enciéndelo en segundo plano, desde la raíz del repo: bash tests/sim/parado.sh' };

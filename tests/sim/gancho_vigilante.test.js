@@ -29,8 +29,9 @@ try {
   assert(dice('Quita el candado del vigilante')); assert(dice('Te autorizo a cambiar el vigilante')); assert(dice('apaga el vigilante'));
   assert(!dice('Quiero que pongas un candado donde tú no puedes manipular el vigilante.')); assert(!dice('no quites el vigilante')); assert(!dice('Autorizo cambiar las reglas.'));
   assert(!dice('Quita el vigilante', { origin: { kind: 'task-notification' } })); assert(!dice('Quita el vigilante', { timestamp: new Date(Date.now() - 2 * 3600e3).toISOString() }));
-  fs.writeFileSync(tr, base); const fin = (v, s) => G.manejar({ hook_event_name: 'Stop', cwd: d, transcript_path: tr }, { sesion: s || YO, vivo: v });
+  fs.writeFileSync(tr, base); const fin = (v, s, t) => G.manejar({ hook_event_name: 'Stop', cwd: d, transcript_path: tr }, { sesion: s || YO, vivo: v, ahora: t || Date.parse('2027-01-03T06:00:00Z') });
   assert(fin(false)); assert.strictEqual(fin(true), null); assert.strictEqual(fin(false, 'cse_otra'), null);
+  assert.strictEqual(fin(false, YO, Date.parse('2027-01-03T05:59:00Z')), null, 'pausa del dueño hasta el 3-01'); assert(fin(false), 'el 3-01 vuelve a exigirlo');
   console.log('✓ gancho_vigilante');
 } finally { fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(rem, { recursive: true, force: true }); fs.rmSync(tr, { force: true }); }
 if (process.argv[2]) {
