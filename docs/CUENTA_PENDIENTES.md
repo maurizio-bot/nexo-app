@@ -3,6 +3,7 @@ Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **5** ·
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas, caminos y gasto (8):** F-266 (relés: atrasado repetido con datos móviles; medida en la 4019, falta un diagnóstico con ella) · F-267 (S23: despertares por recibir) · F-265 (cámara en miniatura; en la 4017, falta verlo) · F-262 (aviso de llamada pegado; en la 4014, falta verlo) · F-259 (falta un corte con la 4017) · F-238 · F-230 (falta verlo) · F-100 (segundo servicio)
 - **Funciones nuevas (5):** D-19 (la prueba el dueño) · D-20 (pantalla y montos aprobados 28-12; falta la consola) · F-106 · F-165 · F-166
+- **Orden del dueño (28-12, noche):** lo prioritario es preparar el lanzamiento en Google Play. D-20, F-165, F-166 y F-106 quedan para después del lanzamiento. Lista de lo que falta: nexo-private docs/TIENDA_FALTA_26-12.md
 
 **REGLA (dueño 26-12, segunda vez): cada APK CIERRA mínimo DOS pendientes. Una parte de un pendiente no cuenta.** Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
 
