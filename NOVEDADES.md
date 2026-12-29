@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El texto de la guía para empezar se lee completo en la lista de chats.
+- El diagnóstico explica mejor en qué se van la batería y los datos.
+</es-419>
+<it-IT>
+- Il testo della guida iniziale si legge per intero nell’elenco delle chat.
+- La diagnostica spiega meglio dove vanno batteria e dati.
+</it-IT>
+<en-US>
+- The getting-started guide text is now fully readable in the chat list.
+- Diagnostics explain better where battery and data go.
+</en-US>
+<pt-BR>
+- O texto do guia inicial aparece completo na lista de conversas.
+- O diagnóstico explica melhor para onde vão a bateria e os dados.
+</pt-BR>
+<fr-FR>
+- Le texte du guide de démarrage se lit en entier dans la liste des discussions.
+- Le diagnostic explique mieux où partent la batterie et les données.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4017 (F-263, F-107, F-264 y F-265; 28-12-2026)
+
+<es-419>
 - En la miniatura de la videollamada, tu cámara sigue: el otro te sigue viendo.
 - Si en una llamada el Wi-Fi va mal y están cerca, pasa a la conexión directa entre los dos teléfonos, sin desconectarte del Wi-Fi.
 - La política de privacidad y los términos se leen dentro de la app, también sin internet.
@@ -43,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - La politique de confidentialité et les conditions s’ouvrent dans l’app, même sans internet.
 - Wi-Fi Direct réessaie si l’autre téléphone ne répond pas tout de suite.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4014 (F-159, F-260, F-261 y F-262; 28-12-2026)
 
