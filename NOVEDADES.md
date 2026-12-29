@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Preparamos la búsqueda por correo y por número. Sigue apagada; se puede probar desde Ajustes → Diagnóstico y ayuda.
+</es-419>
+<it-IT>
+- Stiamo preparando la ricerca per e-mail e per numero. È ancora spenta; si può provare da Impostazioni → Diagnostica e aiuto.
+</it-IT>
+<en-US>
+- We’re preparing search by email and by phone number. It’s still off; you can try it from Settings → Diagnostics and help.
+</en-US>
+<pt-BR>
+- Estamos preparando a busca por e-mail e por número. Ainda está desligada; dá para testar em Ajustes → Diagnóstico e ajuda.
+</pt-BR>
+<fr-FR>
+- Nous préparons la recherche par e-mail et par numéro. Elle est encore désactivée ; on peut l’essayer dans Réglages → Diagnostic et aide.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4019 (medida de F-266 y F-267, texto de la guía; 28-12-2026)
+
+<es-419>
 - El texto de la guía para empezar se lee completo en la lista de chats.
 - El diagnóstico explica mejor en qué se van la batería y los datos.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le texte du guide de démarrage se lit en entier dans la liste des discussions.
 - Le diagnostic explique mieux où partent la batterie et les données.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4017 (F-263, F-107, F-264 y F-265; 28-12-2026)
 
