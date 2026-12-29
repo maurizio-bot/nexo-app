@@ -3,6 +3,7 @@
  * la hoja de AGRADECIMIENTOS con los nombres de quienes ayudaron a probar la app (en orden alfabético, lista del dueño 28-11).
  * Texto fijo de la app; los nombres son de la lista del dueño, no de datos de usuarios.
  */
+import { abreLegal } from './legal.js';
 import { t } from './i18n.js';
 import { openExternal } from './links.js';
 import { gwHoja } from './gw_hoja.js';
@@ -70,7 +71,7 @@ export function aboutBind(root) {
   if (!root) return;
   var gw = root.querySelector('#nexo-about-gw'); if (gw) gw.onclick = gwHoja; // F-150
   var w = root.querySelector('#nexo-about-web'); if (w) w.onclick = function () { openExternal(WEB); };
-  var pv = root.querySelector('#nexo-about-privacy'); if (pv) pv.onclick = function () { openExternal(WEB + 'privacidad.html'); };
+  var pv = root.querySelector('#nexo-about-privacy'); if (pv) pv.onclick = function () { abreLegal('privacidad'); };
   var th = root.querySelector('#nexo-about-thanks'); if (th) th.onclick = showThanks;
 }
 

@@ -67,7 +67,8 @@ export default {
           from: 'src/assets',
           to: 'assets',
           noErrorOnMissing: true
-        }
+        },
+        { from: 'web/(privacidad|terminos).html', to: 'legal/[name][ext]' } // src/ui/legal.js: los mismos textos de la página, dentro de la app
       ]
     })
   ],

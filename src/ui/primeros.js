@@ -16,6 +16,7 @@
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
+import { abreLegal } from './legal.js';
 import { nombreO } from './i18n.js'; // F-222
 import { isBlocked } from './bloqueo.js'; import { openBlockSheet } from './bloqueo_ui.js'; // F-104
 import { esOculto } from './chats_ocultos.js'; // D-11
@@ -29,7 +30,6 @@ import { saludoPendiente, saludoToca } from './enviadas.js'; // F-94
 import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
 import { permisosQueFaltan, terminosAcepta } from './permisos_fila.js';
-import { openExternal } from './links.js';
 import { ponLetrero } from './toast.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
@@ -110,7 +110,7 @@ function _legal() {
   var d = _el('div', 'pp'), W = 'https://maurizio-bot.github.io/nexo-app/', hay = { '{t}': [t('in_terminos', 'Términos de uso'), 'terminos.html'], '{p}': [t('about_privacy', 'Política de privacidad'), 'privacidad.html'] };
   t('in_legal', 'Al continuar aceptas los {t} y la {p}.').split(/(\{[tp]\})/).forEach(function(x) {
     if (!hay[x]) { d.append(x); return; }
-    var a = _el('a', '', hay[x][0]); a.setAttribute('role', 'button'); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); openExternal(a.href); }; d.append(a);
+    var a = _el('a', '', hay[x][0]); a.setAttribute('role', 'button'); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); abreLegal(hay[x][1].slice(0, -5)); }; d.append(a);
   });
   d.append(' ' + t('in_edad', 'Edad recomendada: 16 años o más.'));
   return d;
