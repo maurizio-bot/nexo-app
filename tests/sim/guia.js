@@ -73,7 +73,10 @@ const ls = (p, k) => p.win.localStorage.getItem(k);
   r.G1_arriba = !!lista && lista.firstElementChild === $(M, 'nx-guia-fila');
   r.G1_cuenta = /0 de 5/.test(txt(M, 'nx-guia-fila'));
   r.G1_sin_tarjeta_prueba = !$(M, 'nx-pri-test') && !!$(M, 'nx-pri-near');
-  r.G1_ok = r.G1_fila && r.G1_arriba && r.G1_cuenta && r.G1_sin_tarjeta_prueba;
+  // el texto de la fila se lee entero (28-12: salía «manda tu …»): puede ocupar dos renglones
+  const gs = dM.querySelector('#nx-guia-fila .gs');
+  r.G1_texto_entero = !!gs && M.win.getComputedStyle(gs).whiteSpace !== 'nowrap';
+  r.G1_ok = r.G1_fila && r.G1_arriba && r.G1_cuenta && r.G1_sin_tarjeta_prueba && r.G1_texto_entero;
 
   // G2: «Cerca de ti» busca solo y muestra a Nora
   r.G2_muestra = await waitFor(() => /^(Nora|N)$/.test(((dM.querySelector('#nx-pri-near-list .nx-pri-near-row span') || {}).textContent || '')) && !!dM.querySelector('#nx-pri-near-list .nx-pri-near-add'), 20000);
