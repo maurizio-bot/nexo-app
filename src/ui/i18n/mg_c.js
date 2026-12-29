@@ -149,6 +149,7 @@ export default {
   bg_ven_no: "Ampahany amin'ny e-mail na laharanao ihany",
   bg_tar_t: "Hahitana anao amin'ny e-mail na laharanao",
   bg_tar_1: "Dingana iray sisa: fidio ny kaontinao Google sy ny laharanao.",
+  bg_dominio: "Tsy azo ampiasaina io mailaka io: Gmail na mailaka orinasa misy Google ihany no mandeha amin’izao.",
   bg_tar_2: "Ho hita ny anaranao, ny sarinao ary ampahany amin'ny e-mail na laharanao ihany.",
   bg_elegir: "Fidio",
   bg_av_t: "Ny e-mail sy ny laharanao",

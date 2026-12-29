@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "E-postanızın veya numaranızın yalnızca bir kısmı",
   bg_tar_t: "E-postanız veya numaranızla bulunun",
   bg_tar_1: "Bir adım kaldı: Google hesabınızı ve numaranızı seçmek.",
+  bg_dominio: "Bu e-posta olmuyor: şimdilik yalnızca Gmail veya Google kullanan bir şirketin e-postası çalışır.",
   bg_tar_2: "Adınız, fotoğrafınız ve e-postanızın veya numaranızın yalnızca bir kısmı görünür.",
   bg_elegir: "Seç",
   bg_av_t: "E-postanız ve numaranız",

@@ -22,6 +22,10 @@ internal object BuscaHome {
     internal val va get() = BUSCAR || ENCONTRAR
     /** El número recién escogido, solo en memoria, hasta que [BuscaNodo] lo guarda cifrado. */
     internal val hoja = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    /** Lo mismo con el correo; y su testigo (nonce, jwt) para aceptar, que se usa una vez. */
+    internal val cuenta = java.util.concurrent.atomic.AtomicReference<String?>(null); internal val jwt = java.util.concurrent.atomic.AtomicReference<Pair<String, String>?>(null)
+    /** El «cliente web» de la consola de Google: público, el mismo para la APK de siempre y la de la tienda (google-services.json; lo compara BuscaGoogleTest). */
+    internal const val AUD = "542237388502-mh2rdbu96v02scccb5g56aeaa6ebnbhv.apps.googleusercontent.com"
 
     fun mira(ctx: Context) { if (va) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
     /** null = se está pasando la cuenta a otro teléfono. */
@@ -74,16 +78,15 @@ internal object BuscaHome {
             NetBgHome.requestNotify(app, NetBg.Req(nx, nombre.replace(Regex("[<>]"), "").take(40), if (acepta) "acc" else "req", busca = true))
         }
         /** Lo que la persona escogió en la hoja, que se abre antes de llamar aquí (PluginBusca.kt): el hilo de los relés no espera a una persona. */
-        override fun elige(clase: String): String? = if (clase == "numero") hoja.getAndSet(null) else null
-        // PUNTOS DE CONEXIÓN con Google (falta su consola): la hoja de la cuenta, el testigo del correo y `aud`, el id de la consola
-        override fun testigo(correo: String, k: ByteArray): String? = null
-        private val aud = ""
+        override fun elige(clase: String): String? = if (clase == "numero") hoja.getAndSet(null) else cuenta.getAndSet(null)
+        /** Solo si es de ese correo y para esa llave: con el de otra cuenta, a quien me buscó le saldría que no soy yo. */
+        override fun testigo(correo: String, k: ByteArray): String? = jwt.getAndSet(null)?.takeIf { (n, j) -> n == BuscaGoogle.nonce(k) && BuscaGoogle.mio(j, AUD, n).first == BuscaGoogle.norm(correo) }?.second
         private var llaves: Pair<Long, JSONArray>? = null
         /** Las llaves con que Google firma. Por el hilo lento. */
         override fun google(nuevas: Boolean): JSONObject? {
             val ya = llaves; val hace = if (ya == null) Long.MAX_VALUE else hora().el - ya.first
             val l = if (ya != null && hace < (if (nuevas) 60_000L else 3_600_000L)) ya.second else baja("https://www.googleapis.com/oauth2/v3/certs", 100_000)?.let { JSONObject(it).getJSONArray("keys") }?.also { llaves = Pair(hora().el, it) } ?: return null
-            return JSONObject().put("aud", aud).put("keys", l)
+            return JSONObject().put("aud", AUD).put("keys", l)
         }
         override fun reles() = NetBgHome.peek()?.allRelays() ?: emptyList()
         /** Con «Usar Tor siempre», por Tor o nada; nunca por internet prestado. */

@@ -19,7 +19,7 @@
  *      ficha = { nombre, fotos: [b64 de 8 KB, b64 de 4 KB] }: lo único mío que sale (la parte del número o del correo la pone el teléfono de quien busca, de lo que él escribió). Sin ella, se queda la que había
  *      bases = { correo: { 'AAAA-MM': hex }, numero: {…} }, del mes anterior a dentro de 3. REEMPLAZA las que había; sin ella, se quedan
  *      Se manda al cambiarlo, al arrancar, tras 'elige' y al cambiar mi nombre, mi foto o «en línea»; bases, solo si es otro mes o se eligió otro correo o número
- *  que:'elige', clase  → { ok: bool }      PUNTO DE CONEXIÓN con Google: la hoja de la cuenta ('correo') y la del número ('numero', PluginBusca.kt). Del correo falta la consola de Google.
+ *  que:'elige', clase  → { ok: bool, por }      la hoja de la cuenta ('correo') y la del número ('numero'): PluginBusca.kt. por:'dominio' = Google no responde por ese correo.
  * Cuando llega una respuesta el nativo avisa con el evento 'buscaGente' y aquí se vuelve a pedir la lista.
  */
 export var BUSCA_GENTE_ON = false;

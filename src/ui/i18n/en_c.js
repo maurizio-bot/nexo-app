@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "Only part of your email or number",
   bg_tar_t: "Let people find you by your email or number",
   bg_tar_1: "One step left: choose your Google account and your number.",
+  bg_dominio: "That email can’t be used: for now only Gmail or a company email with Google works.",
   bg_tar_2: "Your name, your photo and only part of your email or number will be shown.",
   bg_elegir: "Choose",
   bg_av_t: "Your email and your number",

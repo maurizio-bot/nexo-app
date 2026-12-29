@@ -11,7 +11,7 @@ import { myAvatar } from './avatar.js';
 import { buscaOn, buscaPide } from './busca_puerto.js';
 import { buscaMioElegido } from './busca_mio.js';
 
-var CERRADA = 'nexo_busca_tarjeta';
+var CERRADA = 'nexo_busca_tarjeta', _dominio = false; // _dominio: el último correo elegido no es de los que Google responde
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
 /** La fila de Ajustes: [título, descripción]; null = apagado. */
@@ -42,7 +42,8 @@ function _falta() {
 function _tarjeta(cls, l, luego, cerrar) {
   var c = _el('div', cls + ' nx-bg-tar'), go = _el('button', 'nx-bg-b g nx-bg-elige', t('bg_elegir', 'Elegir'));
   c.append(_el('div', 'nx-bg-th', t('bg_tar_t', 'Que te encuentren por tu correo o tu número')), _el('p', '', t('bg_tar_1', 'Falta un paso: elegir tu cuenta de Google y tu número.')), _el('p', '', t('bg_tar_2', 'Se verán tu nombre, tu foto y solo una parte de tu correo o tu número.')), go);
-  go.onclick = async function() { go.disabled = true; for (var i = 0; i < l.length; i++) await buscaPide('elige', { clase: l[i] }); go.disabled = false; buscaMioElegido(); luego(); };
+  if (_dominio && l.indexOf('correo') >= 0) go.before(_el('p', 'nx-bg-dominio', t('bg_dominio', 'Con ese correo no se puede: por ahora solo sirve Gmail o el correo de una empresa con Google.')));
+  go.onclick = async function() { go.disabled = true; for (var i = 0; i < l.length; i++) { var r = await buscaPide('elige', { clase: l[i] }); if (l[i] === 'correo') _dominio = !!r && r.por === 'dominio'; } go.disabled = false; buscaMioElegido(); luego(); };
   if (cerrar) { var z = _el('button', 'nx-bg-b nx-bg-cierra', t('close', 'Cerrar')); z.onclick = cerrar; c.append(z); }
   return c;
 }

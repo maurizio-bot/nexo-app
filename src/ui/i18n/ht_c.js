@@ -151,6 +151,7 @@ export default {
   bg_ven_no: "Sèlman yon pati nan imèl ou oswa nimewo w",
   bg_tar_t: "Pou yo jwenn ou ak imèl ou oswa nimewo w",
   bg_tar_1: "Rete yon sèl bagay: chwazi kont Google ou ak nimewo w.",
+  bg_dominio: "Imel sa a pa ka sèvi: pou kounye a se Gmail oswa imel yon konpayi ki gen Google sèlman ki mache.",
   bg_tar_2: "Y ap wè non ou, foto w ak sèlman yon pati nan imèl ou oswa nimewo w.",
   bg_elegir: "Chwazi",
   bg_av_t: "Imèl ou ak nimewo w",

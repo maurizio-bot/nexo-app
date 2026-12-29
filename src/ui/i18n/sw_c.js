@@ -149,6 +149,7 @@ export default {
   bg_ven_no: "Sehemu tu ya barua pepe au namba yako",
   bg_tar_t: "Watu wakupate kwa barua pepe au namba yako",
   bg_tar_1: "Imebaki hatua moja: chagua akaunti yako ya Google na namba yako.",
+  bg_dominio: "Barua pepe hiyo haiwezi kutumika: kwa sasa ni Gmail au barua pepe ya kampuni yenye Google tu.",
   bg_tar_2: "Vitaonekana jina lako, picha yako na sehemu tu ya barua pepe au namba yako.",
   bg_elegir: "Chagua",
   bg_av_t: "Barua pepe na namba yako",

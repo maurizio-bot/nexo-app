@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "Chỉ một phần email hay số điện thoại của bạn",
   bg_tar_t: "Cho phép tìm thấy bạn qua email hoặc số điện thoại",
   bg_tar_1: "Còn một bước: chọn tài khoản Google và số điện thoại của bạn.",
+  bg_dominio: "Không dùng được email đó: hiện chỉ dùng được Gmail hoặc email công ty có Google.",
   bg_tar_2: "Sẽ hiển thị tên, ảnh và chỉ một phần email hay số điện thoại của bạn.",
   bg_elegir: "Chọn",
   bg_av_t: "Email và số điện thoại của bạn",

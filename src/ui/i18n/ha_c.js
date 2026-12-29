@@ -149,6 +149,7 @@ export default {
   bg_ven_no: "Wani ɓangare kawai na imel ko lambarka",
   bg_tar_t: "A same ka da imel ko lambarka",
   bg_tar_1: "Saura abu ɗaya: zaɓi asusunka na Google da lambarka.",
+  bg_dominio: "Ba za a iya amfani da wannan imel ba: a yanzu Gmail ko imel na kamfani mai Google kawai ke aiki.",
   bg_tar_2: "Za a ga sunanka, hotonka da wani ɓangare kawai na imel ko lambarka.",
   bg_elegir: "Zaɓa",
   bg_av_t: "Imel ɗinka da lambarka",

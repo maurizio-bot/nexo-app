@@ -34,7 +34,7 @@ class BuscaNativo {
     const l = Object.entries(D.tratos), guarda = (ref, x) => { D.tratos[ref] = JSON.parse(JSON.stringify(x)); };
     switch (o.que) {
       case 'estado': return { chip: true, pais: 'MX', correo: !!D.mio.correo, numero: !!D.mio.numero, mio: D.mio };
-      case 'elige': if (!this.elige[o.clase]) return { ok: false }; if (D.mio[o.clase] !== this.elige[o.clase]) delete D.bases[o.clase]; D.mio[o.clase] = this.elige[o.clase]; return { ok: true };
+      case 'elige': if (o.clase === 'correo' && this.por) return { ok: false, por: this.por }; if (!this.elige[o.clase]) return { ok: false }; if (D.mio[o.clase] !== this.elige[o.clase]) delete D.bases[o.clase]; D.mio[o.clase] = this.elige[o.clase]; return { ok: true };
       case 'ajustes': Object.assign(D, { a: o.a === 0 ? 0 : 1, en: o.en === 1 ? 1 : 0, ficha: o.ficha || D.ficha, bases: o.bases || D.bases }); return { ok: true };
       case 'busca': { const mes = hoy().slice(0, 7); if (o.mes !== mes) return { como: 'otro mes', mes }; const ya = D.busquedas.find((b) => b.base === o.base); if (ya) return { como: 'ya', rid: ya.rid };
         const b = { rid: hex(azar(16)), clase: o.clase, valor: o.valor, base: o.base, hay: [] }; D.busquedas.unshift(b);

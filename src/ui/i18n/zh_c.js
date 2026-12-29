@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "只显示你邮箱或号码的一部分",
   bg_tar_t: "让别人通过邮箱或号码找到你",
   bg_tar_1: "还差一步：选择你的 Google 账号和号码。",
+  bg_dominio: "这个邮箱不能用：目前只支持 Gmail 或使用 Google 的公司邮箱。",
   bg_tar_2: "会显示你的名字、照片，以及邮箱或号码的一部分。",
   bg_elegir: "选择",
   bg_av_t: "你的邮箱和号码",

@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "Nur einen Teil deiner E-Mail oder deiner Nummer",
   bg_tar_t: "Über deine E-Mail oder deine Nummer gefunden werden",
   bg_tar_1: "Ein Schritt fehlt noch: dein Google-Konto und deine Nummer auswählen.",
+  bg_dominio: "Diese E-Mail geht nicht: Im Moment funktioniert nur Gmail oder die E-Mail einer Firma mit Google.",
   bg_tar_2: "Zu sehen sind dein Name, dein Foto und nur ein Teil deiner E-Mail oder deiner Nummer.",
   bg_elegir: "Auswählen",
   bg_av_t: "Deine E-Mail und deine Nummer",

@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "Só uma parte do seu e-mail ou número",
   bg_tar_t: "Que encontrem você pelo seu e-mail ou número",
   bg_tar_1: "Falta um passo: escolher sua conta do Google e seu número.",
+  bg_dominio: "Esse e-mail não serve: por enquanto só funciona o Gmail ou o e-mail de uma empresa com Google.",
   bg_tar_2: "Vão aparecer seu nome, sua foto e só uma parte do seu e-mail ou número.",
   bg_elegir: "Escolher",
   bg_av_t: "Seu e-mail e seu número",

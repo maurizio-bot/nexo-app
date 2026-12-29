@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "Hanya sebagian email atau nomor Anda",
   bg_tar_t: "Agar Anda bisa ditemukan lewat email atau nomor Anda",
   bg_tar_1: "Tinggal satu langkah: pilih akun Google dan nomor Anda.",
+  bg_dominio: "Email itu tidak bisa dipakai: untuk sekarang hanya Gmail atau email perusahaan dengan Google.",
   bg_tar_2: "Yang terlihat: nama, foto, dan hanya sebagian email atau nomor Anda.",
   bg_elegir: "Pilih",
   bg_av_t: "Email dan nomor Anda",

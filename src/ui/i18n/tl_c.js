@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "Bahagi lang ng email o numero mo",
   bg_tar_t: "Hayaang mahanap ka gamit ang email o numero mo",
   bg_tar_1: "Isang hakbang na lang: piliin ang Google account at numero mo.",
+  bg_dominio: "Hindi puwede ang email na iyan: sa ngayon, Gmail o email ng kompanyang may Google lang ang gumagana.",
   bg_tar_2: "Makikita ang pangalan mo, larawan mo, at bahagi lang ng email o numero mo.",
   bg_elegir: "Pumili",
   bg_av_t: "Ang email at numero mo",

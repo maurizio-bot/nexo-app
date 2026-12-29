@@ -159,6 +159,7 @@ export default {
   bg_ven_no: "이메일이나 번호의 일부만",
   bg_tar_t: "이메일이나 번호로 나를 찾을 수 있게 하기",
   bg_tar_1: "한 단계 남았어요: Google 계정과 번호를 선택하세요.",
+  bg_dominio: "이 이메일은 사용할 수 없어요. 지금은 Gmail이나 Google을 쓰는 회사 이메일만 돼요.",
   bg_tar_2: "이름, 사진, 그리고 이메일이나 번호의 일부만 보여요.",
   bg_elegir: "선택",
   bg_av_t: "내 이메일과 번호",
