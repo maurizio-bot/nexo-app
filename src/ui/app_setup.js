@@ -322,6 +322,12 @@ export function _setupMessageInput() {
     };
 
     input.addEventListener('input', _updateBtnState);
+    // Dueño 30-12: un espacio o un salto suelto no se ve, pero la caja ya no está vacía: escondía «Mensaje...» y el tentáculo en todos los chats. Se quita solo
+    var _soloEsp = null;
+    input.addEventListener('input', function() {
+      clearTimeout(_soloEsp); if (!input.value || input.value.trim()) return;
+      _soloEsp = setTimeout(function() { if (input.value && !input.value.trim()) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); } }, 1000);
+    });
     instalaMenciones(input, function() { return !!_editing; }); // D-1
     // 3147 (dueño 16-11): al empezar a escribir un mensaje, preparar el camino (saludo por internet y Bluetooth si está cerca)
     var _routeTyped = ''; // contacto para el que ya se preparó este mensaje

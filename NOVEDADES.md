@@ -14,18 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El tentáculo de la sacudida ya no desaparece.
 - Mejoramos el diagnóstico: ahora anota, hora por hora, en qué se usa la red, para poder bajar el gasto de datos y batería.
 </es-419>
 <it-IT>
+- Il tentacolo della scossa non scompare più.
 - Abbiamo migliorato la diagnostica: ora annota, ora per ora, come viene usata la rete, per poter ridurre il consumo di dati e batteria.
 </it-IT>
 <en-US>
+- The shake tentacle no longer disappears.
 - We’ve improved diagnostics: it now notes, hour by hour, what the network is used for, so we can cut data and battery use.
 </en-US>
 <pt-BR>
+- O tentáculo da sacudida não some mais.
 - Melhoramos o diagnóstico: agora ele anota, hora a hora, em que a rede é usada, para podermos reduzir o gasto de dados e bateria.
 </pt-BR>
 <fr-FR>
+- Le tentacule de la secousse ne disparaît plus.
 - Nous avons amélioré le diagnostic : il note désormais, heure par heure, à quoi sert le réseau, afin de réduire la consommation de données et de batterie.
 </fr-FR>
 <!-- /APK -->

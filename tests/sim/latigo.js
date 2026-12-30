@@ -140,7 +140,9 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   const css = fs.readFileSync(path.join(buildDir, 'src/styles/chat_tools.css'), 'utf8'); r.L7_se_va_al_escribir = /#message-input:not\(:placeholder-shown\) ~ #latigo-btn \{ display: none; \}/.test(css);
   const bar = A.win.document.createElement('div'); bar.id = 'reply-bar'; A.win.document.body.appendChild(bar); A.win.dispatchEvent(new A.win.CustomEvent('nexo:barra')); await sleep(50); r.L7_respondiendo = visto(); bar.remove(); A.win.dispatchEvent(new A.win.CustomEvent('nexo:barra')); await sleep(50); r.L7_vuelve = visto();
   await closeChat(A); await openChat(A, idA); r.L7_notas = visto(); await closeChat(A); const gid = A.win.bleInterface.groups.create('G', [idB]).id; A.win.NEXO_openGroupChat(gid); await sleep(500); r.L7_grupo = visto(); await closeChat(A); await openChat(A, idB);
-  r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_vibra_antes === 0 && r.L7_en_quien_lo_da && r.L7_archivo && r.L7_se_quita;
+  // Dueño 30-12 (tres capturas): un espacio o un salto suelto en la caja no se ve, y escondía «Mensaje...» y el tentáculo en TODOS los chats
+  { const i = $(A, '#message-input'), pon = (v) => { i.value = v; i.dispatchEvent(new A.win.Event('input', { bubbles: true })); }; pon(' \n'); r.L7_solo_espacios = await waitFor(async () => i.value === '', 3000) !== null; pon('  hola'); await sleep(1500); r.L7_lo_escrito_queda = i.value === '  hola'; pon(''); }
+  r.L7_ok = r.L7_solo_espacios && r.L7_lo_escrito_queda && r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_vibra_antes === 0 && r.L7_en_quien_lo_da && r.L7_archivo && r.L7_se_quita;
 
   // ---------- L8: por internet, la ráfaga sale en pocos envíos: el primero ya y el resto junto cada 1,5 s ----------
   // Los avisos de 1,5 s de la app se guardan y se sueltan a mano: con la máquina cargada, los cuatro toques tardaban más de 1,5 s y no quedaba nada que mirar
