@@ -9,12 +9,13 @@ var MTU = 1400, BLOB = '"kind":1064'; // el de net_link_shared.js (los trozos de
 var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', app: 'actualizaciones', llamada: 'llamadas', tor: 'mensajes por Tor' }; // i18n-ok: texto para el desarrollador
 var DENTRO = { respaldo: 'respaldo', llamadas: 'llamadas' }; // i18n-ok: texto para el desarrollador
 var LOCALES = { latido: 1, local: 1, busca: 1, directo: 1 }; // siempre por Wi-Fi, aunque la red del teléfono sean los datos (un Wi-Fi sin internet)
+var web = {}; // LibroRed: lo mismo, para que el teléfono lo apunte en su hora
 var acu = {}, tope = 6, lecturas = 0;
 function _suma(o, c, paq, bytes) { var a = o[c] || (o[c] = [0, 0]); a[0] += paq; a[1] += bytes; }
 function _paq(bytes) { return 1 + Math.floor(Math.max(0, bytes - 1) / MTU); }
 
 /** Lo que la app manda o recibe por una causa. `paq`: si ya se saben los paquetes */
-export function redNota(causa, sale, paq, bytes) { if (CAUSAS[causa] && bytes >= 0) _suma(acu, causa, paq || _paq(bytes), bytes); }
+export function redNota(causa, sale, paq, bytes) { if (CAUSAS[causa] && bytes >= 0) { _suma(acu, causa, paq || _paq(bytes), bytes); _suma(web, causa, paq || _paq(bytes), bytes); } }
 /** Una trama entre la app y un relé (no la que va por Bluetooth a quien presta su internet) */
 export function redRele(r, trama, sale) {
   try {
@@ -27,12 +28,14 @@ export function redRele(r, trama, sale) {
 // reconectar y se tira. Va dentro de lo del relé: no se suma. Las del nativo (rele_*), NetBg.kt y WsClient.kt.
 var PARTES = { id: 'identificaciones', cop: 'copias de otro relé', rep: 'atrasado repetido', buz: 'archivos' }; // i18n-ok: texto para el desarrollador
 /** Un sobre que un relé manda y ya se tenía. `vivo`: en vivo; si no, de lo guardado que se pidió al conectar */
-export function redRepe(r, vivo, bytes) { if (!(r && r.gw)) _suma(acu, vivo ? 'rele_app_cop' : 'rele_app_rep', _paq(bytes), bytes); }
+export function redRepe(r, vivo, bytes) { if (!(r && r.gw)) { _suma(acu, vivo ? 'rele_app_cop' : 'rele_app_rep', _paq(bytes), bytes); if (!vivo) _suma(web, 'rele_app_rep', _paq(bytes), bytes); } }
 /** Un paquete del respaldo o de voz que va por los relés: su trama ya se contó en ellos; se dice aparte y no se suma. Por el internet de otro, no */
 export function redDentro(clase, bytes) {
   try { var n = window.bleInterface && window.bleInterface.net; if (n && typeof n.gwOnly === 'function' && n.gwOnly()) return; } catch (e) {}
   if (DENTRO[clase] && bytes > 0) _suma(acu, clase, _paq(bytes), bytes);
 }
+/** LibroRed.kt: lo contado en la app desde la última vez, para el teléfono */
+export function redWeb() { var a = web; web = {}; return a; }
 /** Lo contado en la app desde la última vez */
 export function redToma() { var a = acu; acu = {}; return a; }
 

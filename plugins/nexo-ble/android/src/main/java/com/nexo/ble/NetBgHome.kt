@@ -91,6 +91,7 @@ object NetBgHome {
         MedidaRed.guarda = { x -> synchronized(t) { t.writeText(x); t.renameTo(f) } }
         val c = File(app.filesDir, "nexo_diag_cuenta.json"); val ct = File(app.filesDir, "nexo_diag_cuenta.tmp") // F-226
         CuentaRed.shared.conDisco(android.os.Process.getStartElapsedRealtime(), try { if (c.exists() && c.length() < 1_000_000) c.readText() else null } catch (e: Throwable) { null }) { x -> ct.writeText(x); ct.renameTo(c) }
+        LibroRedHome.arranca(app); CuentaRed.shared.alEscribir = { LibroRedHome.vuelta() }
     }
     private fun loadTor(app: Context) = TorRoute.load(app.filesDir) // 13A: «Usar Tor siempre» guardado (la escucha sale por Tor o espera)
 

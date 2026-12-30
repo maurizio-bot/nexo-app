@@ -75,7 +75,7 @@ internal fun NexoBlePlugin.readNativeLogImpl(call: PluginCall) {
         if (call.getData().optBoolean("clear", false)) log?.clear()
         val r = JSObject().put("content", content)
         try { r.put("almacen", almacenTotales()) } catch (e: Exception) { /* sin dato: el diagnóstico lo dice */ }
-        try { r.put("medida", MedidaRed.texto()); r.put("recibe", RecibeQue.texto()) } catch (e: Exception) { }
+        try { r.put("medida", MedidaRed.texto()); r.put("recibe", RecibeQue.texto()); r.put("libro", LibroRedHome.texto()) } catch (e: Exception) { }
         call.resolve(r)
     } catch (e: Exception) { call.resolve(JSObject().put("content", "")) }
 }
@@ -121,6 +121,7 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
         try { if (android.os.Build.VERSION.SDK_INT >= 29) out.put("thermal", pm.currentThermalStatus) } catch (e: Throwable) {}
         // D2 (13-12): contador de carga en µAh (más fino que el %, como Battery Historian); la app decide si creerle (usage_power.js)
         try { val cc = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER); if (cc > 0) out.put("cc", cc) } catch (e: Throwable) {}
+        try { call.getObject("web")?.let { w -> LibroRed.shared.web(w.keys().asSequence().mapNotNull { k -> w.optJSONArray(k)?.let { a -> k to longArrayOf(a.optLong(0), a.optLong(1)) } }.toMap()) } } catch (e: Throwable) {} // LibroRed
         try { out.put("med", MedidaBatHome.json(context, call.getBoolean("gasto", false) == true)) } catch (e: Throwable) {} // F-32: qué tiene tomado Nexbeat (candados, Wi-Fi, escaneo) y su procesador
         try { out.put("idle", pm.isDeviceIdleMode) } catch (e: Exception) {}
         try { out.put("interactive", pm.isInteractive) } catch (e: Exception) {}

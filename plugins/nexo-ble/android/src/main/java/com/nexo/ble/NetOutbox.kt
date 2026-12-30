@@ -245,7 +245,7 @@ class NetOutbox {
         for (it in list) {
             if (next.size >= MAX_ITEMS) break
             if (!valid(it.id, it.nx, it.p, it.bt) || next.containsKey(it.id)) continue
-            val old = items[it.id]
+            val old = items[it.id]; if (old == null) LibroRed.shared.bandeja(it.id, false, t)
             // F-70: estaba solo para Bluetooth y ahora trae también TODO lo de internet (con «ya los tienes» no basta: sale en miss y se queda el de antes)
             val x = if (old != null && old.nx == it.nx && !(old.soloBt && it.p.isNotEmpty() && (it.chunks.isNotEmpty() || it.stub == 0))) old else it
             if (old != null && x === it) { conBt = true; it.bt = it.bt || old.bt }
@@ -362,7 +362,7 @@ class NetOutbox {
         if (evId.isEmpty()) return null
         val x = items.values.firstOrNull { it.evId == evId } ?: return null
         if (x.okAt > 0) return null
-        x.okAt = t
+        x.okAt = t; LibroRed.shared.bandeja(x.id, true, t)
         x.nextAt = t + RutaCalendario.esperaNet(1, true, rnd())
         return x
     }

@@ -27,8 +27,9 @@ class CuentaRed {
     private fun aDisco() {
         val g = guarda ?: return; val now = System.currentTimeMillis(); if (now - escritoAt in 0 until CADA_MS) return
         escritoAt = now; val t = JSONArray(antes + JSONObject().put("ini", ini).put("at", now).put("red", JSONObject().also { o -> m.forEach { (c, v) -> o.put(c, JSONArray(v.toList())) } })).toString()
-        try { mano.execute { try { g(t) } catch (e: Throwable) { } } } catch (e: Throwable) { }
+        try { mano.execute { try { g(t); alEscribir?.invoke() } catch (e: Throwable) { } } } catch (e: Throwable) { }
     }
+    @Volatile var alEscribir: (() -> Unit)? = null // LibroRed: una vuelta con cada escritura, fuera del cerrojo
     private val mano by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-cuenta").apply { isDaemon = true } } }
     /** F-226: qué parte de lo de un relé no es un mensaje nuevo (uso_red.js PARTES); va aparte y no se suma. */
     fun parte(causa: String, que: String, sale: Boolean, bytes: Int) = nota("${causa}_$que", sale, bytes)

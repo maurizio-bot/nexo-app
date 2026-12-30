@@ -14,7 +14,7 @@
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
 import { usoToma, usoLinea, usoActToma, usoPersonaToma } from '../core/diag/uso_datos.js';
-import { redToma, lecturaToma, gastoResta, gastoSuma, gastoLineas, redMovil } from '../core/diag/uso_red.js'; // F-191 (b)
+import { redToma, redWeb, lecturaToma, gastoResta, gastoSuma, gastoLineas, redMovil } from '../core/diag/uso_red.js'; // F-191 (b)
 import { versionSuma, versionLineas, versionBuild } from '../core/diag/gasto_version.js'; // 26-12: el gasto de esta versión contra la anterior
 import { fondoResta, fondoSuma, fondoLinea } from './usage_fondo.js'; // F-32
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
@@ -121,7 +121,7 @@ function _sample() {
   var pl = _plugin(); if (!pl || typeof pl.getPowerStatus !== 'function') return Promise.resolve(null);
   _flushVis();
   var vis = _visAccum; _visAccum = 0;
-  return Promise.resolve(pl.getPowerStatus({ gasto: true })).then(function(r) {
+  return Promise.resolve(pl.getPowerStatus({ gasto: true, web: redWeb() })).then(function(r) {
     if (!r || typeof r.level !== 'number') return null;
     var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med, temp: r.temp, v: versionBuild() };
     if (typeof r.temp === 'number') _note(function(d) { if (!(d.tmx >= r.temp)) { d.tmx = r.temp; d.tmxAt = _now(); } }); // 3256: temperatura máxima del día

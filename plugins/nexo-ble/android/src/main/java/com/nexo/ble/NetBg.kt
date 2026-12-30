@@ -776,7 +776,7 @@ class NetBg(
     }
 
     private fun onEvent(ev: JSONObject, de: NetBgRele? = null) {
-        val id = ev.optString("id"); val repe = { val by = ev.optString("content").length + 420; if (de != null && !de.enVivo()) RecibeQue.repetido(de.url, by, de.desdeMin, System.currentTimeMillis()); CuentaRed.shared.parte("rele", if (de?.enVivo() == true) "cop" else "rep", false, by) }; if (id.take(NetBgSaved.VIS) in vistosApp) return repe(); NetForApp.conHora(ev, System.currentTimeMillis()) // F-201: vale para lo entero, los trozos y los grupos
+        val id = ev.optString("id"); val repe = { val by = ev.optString("content").length + 420; if (de != null && !de.enVivo()) RecibeQue.repetido(de.url, by, de.desdeMin, System.currentTimeMillis()); val ya = System.currentTimeMillis(); LibroRed.shared.repite(id.take(NetBgSaved.VIS) in vistosApp, ya - (de?.openedAt ?: 0L), ya - ev.optLong("created_at") * 1000, by); CuentaRed.shared.parte("rele", if (de?.enVivo() == true) "cop" else "rep", false, by) }; if (id.take(NetBgSaved.VIS) in vistosApp) return repe(); NetForApp.conHora(ev, System.currentTimeMillis()) // F-201: vale para lo entero, los trozos y los grupos
         synchronized(seen) { if (!seen.add(id)) return repe(); if (seen.size > 3000) seen.remove(seen.first()) }
         val ts = ev.optLong("created_at") * 1000
         val tgs = ev.optJSONArray("tags") ?: return

@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Mejoramos el diagnóstico: ahora anota, hora por hora, en qué se usa la red, para poder bajar el gasto de datos y batería.
+</es-419>
+<it-IT>
+- Abbiamo migliorato la diagnostica: ora annota, ora per ora, come viene usata la rete, per poter ridurre il consumo di dati e batteria.
+</it-IT>
+<en-US>
+- We’ve improved diagnostics: it now notes, hour by hour, what the network is used for, so we can cut data and battery use.
+</en-US>
+<pt-BR>
+- Melhoramos o diagnóstico: agora ele anota, hora a hora, em que a rede é usada, para podermos reduzir o gasto de dados e bateria.
+</pt-BR>
+<fr-FR>
+- Nous avons amélioré le diagnostic : il note désormais, heure par heure, à quoi sert le réseau, afin de réduire la consommation de données et de batterie.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4021 (F-165 y F-166 a prueba; 28-12-2026)
+
+<es-419>
 - Preparamos la búsqueda por correo y por número. Sigue apagada; se puede probar desde Ajustes → Diagnóstico y ayuda.
 </es-419>
 <it-IT>
@@ -28,9 +49,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Nous préparons la recherche par e-mail et par numéro. Elle est encore désactivée ; on peut l’essayer dans Réglages → Diagnostic et aide.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4019 (medida de F-266 y F-267, texto de la guía; 28-12-2026)
 
