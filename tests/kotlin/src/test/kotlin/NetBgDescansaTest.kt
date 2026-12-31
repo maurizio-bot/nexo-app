@@ -12,6 +12,8 @@ import kotlin.test.*
  *  del teléfono en un día). La escucha de verdad (NetBg) con un relé que lo exige (netbg_helper.mjs relay): se para como al volver a la app y
  *  se arranca como al ocultarla. */
 class NetBgDescansaTest {
+    @BeforeTest fun mediodia() = Hecho.mediodia()
+    @AfterTest fun horaReal() = Hecho.horaReal()
     private val helper = File("netbg_helper.mjs").takeIf { it.exists() } ?: File("tests/kotlin/netbg_helper.mjs")
     private val yo = "nxbbbbbbbb"
     private fun kraw(i: Int) = ByteArray(32) { (it * 7 + i).toByte() }

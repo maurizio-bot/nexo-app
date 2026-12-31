@@ -169,7 +169,11 @@ class LanHubLatidoTest {
                 while (cae < 0) {
                     t += 1_000
                     if (malo < 0 && a.quality().single().third > 12_000L) malo = t - seFue
-                    if ((t - seFue) % 4_000L == 0L) { vuelta(a, c, o, contesta = false); if (r.down.isNotEmpty()) cae = t - seFue }
+                    if ((t - seFue) % 4_000L == 0L) {
+                        vuelta(a, c, o, contesta = false)
+                        if (a.quality().isEmpty()) espera("aviso del cierre") { r.down.isNotEmpty() } // al cerrar, el hilo que lee puede quitarla antes que tick y avisar un instante después (rojo de rev/f2fff36)
+                        if (r.down.isNotEmpty()) cae = t - seFue
+                    }
                     if (t - seFue > 11 * 60_000L) fail("no se cierra")
                 }
                 o.s.close(); a.stop(); malo to cae

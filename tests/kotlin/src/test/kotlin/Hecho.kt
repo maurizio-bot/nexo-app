@@ -6,6 +6,10 @@ import com.nexo.ble.NetBgRele
  * El tope es largo y solo corta un fallo de verdad: en verde no se espera ni un instante de más.
  */
 internal object Hecho {
+    // F-234: en los últimos 15 min del día UTC se escucha también la etiqueta de mañana y la cuenta de firmas sube (rojo de rev/62d59d3 a las 23:5x UTC).
+    // Lo de la víspera lo mira NetBgVisperaTest; quien cuenta firmas parte siempre de mediodía. HORA_UTC=23.9 lo repite.
+    fun mediodia() { val h = ((System.getenv("HORA_UTC")?.toDoubleOrNull() ?: 12.0) * 3_600_000L).toLong(); com.nexo.ble.NetBgVispera.ahora = { System.currentTimeMillis() / 86_400_000L * 86_400_000L + h } }
+    fun horaReal() { com.nexo.ble.NetBgVispera.ahora = { System.currentTimeMillis() } }
     const val TOPE_MS = 60_000L
 
     fun espera(ms: Long = TOPE_MS, hecho: () -> Boolean): Boolean {

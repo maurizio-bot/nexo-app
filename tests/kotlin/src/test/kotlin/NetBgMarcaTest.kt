@@ -20,6 +20,8 @@ import kotlin.test.*
  * F-33: un «too many auth attempts» a una IDENTIFICACIÓN no es un límite de publicar, y ese relé vuelve a oírse cuando pasa.
  */
 class NetBgMarcaTest {
+    @BeforeTest fun mediodia() = Hecho.mediodia()
+    @AfterTest fun horaReal() = Hecho.horaReal()
     private val helper = File("netbg_helper.mjs").absoluteFile
 
     private class Proc(val p: Process) {

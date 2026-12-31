@@ -9,6 +9,10 @@
 // Uso: node oidafirma.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nostr_relay'); const WS = require('ws');
+// Empieza siempre a mediodía UTC: en los últimos 15 min del día la app escucha también la etiqueta de mañana y la cuenta de firmas sube (rojo de
+// rev/62d59d3 a las 23:58 UTC). Lo de la víspera tiene su prueba; HORA_UTC=23.9 lo repite. El reloj sigue andando; solo cambia de dónde parte.
+const _D = Date, _ahora = _D.now.bind(_D), MUEVE = Math.round((Number(process.env.HORA_UTC) || 12) * 3600000) - _ahora() % 86400000;
+global.Date = class R extends _D { constructor(...a) { if (a.length) super(...a); else super(R.now()); } static now() { return _ahora() + MUEVE; } };
 (async () => {
   const r = { prueba: 'oidafirma' }, st = new Map(), sleep = (ms) => new Promise((s) => setTimeout(s, ms)), espera = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(10); } return false; };
   global.localStorage = { getItem: (k) => (st.has(k) ? st.get(k) : null), setItem: (k, v) => st.set(k, String(v)), removeItem: (k) => st.delete(k) };
