@@ -5,9 +5,11 @@
 const FLUJO = require('./sello_ci').FLUJO;
 // Dueño 22-12 (textual): «después de una revisión en rojo, se puede repetir si se corrigieron los archivos de todas las pruebas que fallaron.
 // Sin cambios, se sigue negando.» previo = rojoPrevio de ESTE árbol; cambiados = archivos desde su sha. Rojas sin identificar → se niega.
+// Dueño 30-12 («Si»): también las pruebas Kotlin (del registro de gradle); su «guion» es su archivo, y también hay que haberlo corregido.
+const KT = 'tests/kotlin/src/test/kotlin/', esKt = (p) => String(p).startsWith(KT);
 function faltanPorCorregir(ultima, previo, cambiados) { // → null si no se sabe qué salió rojo
   if (!previo || previo.desconocidas || !(previo.rojas || []).length || previo.run !== ultima.run_number) return null;
-  return previo.rojas.filter((p) => !(cambiados || []).includes('tests/sim/' + p));
+  return previo.rojas.filter((p) => !(cambiados || []).includes(esKt(p) ? p : 'tests/sim/' + p));
 }
 function decidir(runs, previo, cambiados) {
   const rev = (runs || []).filter((r) => /^rev\//.test(r.head_branch || '') && (!r.path || r.path === FLUJO));
@@ -32,6 +34,7 @@ async function runsMismoArbol(root, n, runsDe) {
 // con una roja fuera del mapa: no se niega (mejor dejar pasar que trabar sin datos).
 function tocaRojo(rojas, cambiados, mapa, srcDe) { // srcDe(prueba) → su código: lo que lee por fs (NOVEDADES.md…) no sale en la cobertura JS
   if (!mapa || !mapa.pruebas || !(rojas || []).length) return { ok: true };
+  rojas = rojas.filter((p) => !esKt(p)); if (!rojas.length) return { ok: true }; // las de Kotlin no están en el mapa
   const ch = new Set((cambiados || []).map((f) => String(f).replace(/^\.\//, '')));
   for (const p of rojas) {
     const e = mapa.pruebas[p];
@@ -52,6 +55,9 @@ function leerRojas(log, ciSrc) { // sinId: hay una roja que no está en ci.js, o
   let m; while ((m = re.exec(ciSrc || ''))) porNombre.set(m[1].replace(/\\(.)/g, '$1'), m[2]);
   const out = []; let sinId = false; const rl = /^(?:.*?Z )?--- (.+) \(final de la salida\) ---\s*$/gm;
   while ((m = rl.exec(log || ''))) { const g = porNombre.get(m[1]); if (!g) sinId = true; else if (!out.includes(g)) out.push(g); }
+  const kt = [...String(log || '').matchAll(/^(?:\S+Z )?([A-Z]\w*) > \S.* FAILED\s*$/gm)].map((x) => x[1]), res = /^(?:\S+Z )?\d+ tests completed, (\d+) failed/m.exec(log || '');
+  if ((kt.length || res) && !(res && Number(res[1]) === kt.length)) sinId = true; // no cuadra con el resumen de gradle: no se sabe
+  for (const c of kt) if (!out.includes(KT + c + '.kt')) out.push(KT + c + '.kt');
   return { rojas: out, sinId: sinId || !out.length };
 }
 // El último rev/* ROJO (por fecha) entre los commits de la rama (shas, sin HEAD) y sus rojas. io = { runsDe(sha), jobsDe(runId),

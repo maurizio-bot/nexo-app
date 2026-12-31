@@ -74,6 +74,16 @@ assert.deepStrictEqual(R.decidir([run({ conclusion: 'cancelled' }), run({ head_b
       assert.strictEqual(RL.decidir([rojo, run({ conclusion: 'timed_out', run_number: 6 })], dos, [t1, t2]).ok, false, 'las rojas son de una revisión anterior a la última roja: niega');
       assert.ok(/CI verde/.test(RL.decidir([rojo, run({ run_number: 8 })], dos, [t1, t2]).motivo), 'con verde: publicar, como siempre');
       assert.ok(/en curso/.test(RL.decidir([rojo, run({ status: 'in_progress', conclusion: null })], dos, [t1, t2]).motivo), 'en curso: esperar, como siempre'); }
+    // Dueño 30-12 («Si» a que el candado reconozca las pruebas Kotlin corregidas): sus rojas salen de «Clase > prueba FAILED» y del resumen de gradle
+    { const K = (c) => 'tests/kotlin/src/test/kotlin/' + c + '.kt', kt = (n) => 'Z UnoTest > a FAILED\n'.replace('Z', '2026-12-30T23:58:01.1Z') + 'UnoTest > b FAILED\nDosTest > c() FAILED\n> Task :test FAILED\n900 tests completed, ' + n + ' failed\n';
+      const lee = (l) => RL.rojoPrevio(['s1'], Object.assign({}, io, { jobsDe: async () => [{ id: 99, conclusion: 'failure' }, { id: 95, conclusion: 'failure' }], logDe: async (j) => (j === 99 ? '--- otra (final de la salida) ---' : l) }));
+      const x = await lee(kt(3)), rojo = run({ conclusion: 'failure', run_number: 5 }), js = 'tests/sim/lpvida.js';
+      assert.deepStrictEqual(x, { sha: 's1', run: 5, rojas: ['lpvida.js', K('UnoTest'), K('DosTest')] }, 'rojas de Kotlin, sin repetir');
+      assert.strictEqual(RL.decidir([rojo], x, [js, K('UnoTest'), K('DosTest')]).ok, true, 'todas corregidas, también las de Kotlin: deja');
+      const f = RL.decidir([rojo], x, [js, K('UnoTest')]); assert.ok(!f.ok && /DosTest/.test(f.motivo), 'falta una de Kotlin: niega y dice cuál');
+      assert.strictEqual(RL.decidir([rojo], x, [K('UnoTest'), K('DosTest')]).ok, false, 'falta la otra: niega');
+      for (const l of [kt(4), 'UnoTest > a FAILED\n', 'e: no compila\n> Task :compileKotlin FAILED\n']) assert.strictEqual((await lee(l)).desconocidas, true, 'no cuadra con el resumen, sin resumen o no compila: sin identificar');
+      assert.strictEqual(RL.tocaRojo([K('UnoTest')], ['docs/x.md'], { pruebas: {} }).ok, true, 'fuera del mapa: como antes'); }
     // rojoPrevio avisa si no pudo identificar todas las rojas: nombre que no está en ci.js, trabajo rojo sin nombres (o sin registro) o cortado
     for (const [jobs, log2] of [[[{ id: 99, conclusion: 'failure' }], '--- otra (final de la salida) ---\n--- desconocida (final de la salida) ---'],
       [[{ id: 99, conclusion: 'failure' }, { id: 97, conclusion: 'failure' }], '--- otra (final de la salida) ---'], [[{ id: 99, conclusion: 'failure' }, { id: 96, conclusion: 'timed_out' }], '--- otra (final de la salida) ---']]) {
