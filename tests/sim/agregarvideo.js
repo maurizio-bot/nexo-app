@@ -267,7 +267,7 @@ const dblTap = (page, nx) => page.evaluate(async (nx) => {
     pos(r.e_doble_otra_vez, id.C) === 'gcs-down' && pos(r.e_doble_otra_vez, id.B) === 'gcs-up' && !r.e_doble_otra_vez.botones_ocultos &&
     r.e_un_toque.al_instante === false && r.e_un_toque.tras_300ms === true && r.e_un_toque.mitades === 'gcs-up,gcs-down' && r.e_un_toque.otra_vez === false);
   v.f = chk(() => Object.values(r.f).every((b) => b.n >= 7 && b.filas === 1 && b.caben && b.colgar_entero_y_tocable && b.circulo_min >= 40 && b.letra_min >= 8 && !b.cortados.length &&
-    /^Girar · Pantalla · Cámara no · Silenciar · Altavoz · Agregar · Colgar$/.test(b.nombres) && b.mitades === 'gcs-up,gcs-down') && num(r.f_A_cuelga_B_y_C_siguen_s));
+    /^Girar · Pantalla · Cámara no · Silenciar · Auricular · Agregar · Colgar$/.test(b.nombres) && b.mitades === 'gcs-up,gcs-down') && num(r.f_A_cuelga_B_y_C_siguen_s));
   v.g = chk(() => r.g_pip_activo && r.g_pip.botones === 0 && r.g_pip.textos === 0 && r.g_pip.mi_imagen === 0 && r.g_pip.su_imagen.length === 2 &&
     r.g_pip_vuelve.botones >= 7 && r.g_pip_vuelve.su_imagen.length === 2 && r.g_atras === true && r.g_barra.barra && r.g_barra.arriba && /^B · C · \d+:\d\d$/.test(r.g_barra.texto) &&
     !r.g_barra.pantalla_llamada && r.g_barra.app_debajo && r.g_barra.app_baja && !r.g_barra_vuelve.barra && r.g_barra_vuelve.pantalla_llamada);

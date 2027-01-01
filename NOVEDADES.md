@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Las llamadas y videollamadas empiezan con el audio normal. Si quieres más volumen, toca «Auricular» para pasar al altavoz.
+- Las notas de voz que se quedaban atoradas ahora llegan aunque no estén los dos en línea a la vez.
 </es-419>
 <it-IT>
 - Le chiamate e le videochiamate iniziano con l’audio normale. Per più volume, attiva il vivavoce.
+- Le note vocali rimaste bloccate ora arrivano anche se non siete online insieme.
 </it-IT>
 <en-US>
 - Voice and video calls now start with normal audio. For more volume, turn on the speaker.
+- Voice messages that used to get stuck now arrive even if you aren’t both online at once.
 </en-US>
 <pt-BR>
 - Chamadas de voz e de vídeo começam com o áudio normal. Para mais volume, ative o viva-voz.
+- Os áudios que ficavam presos agora chegam mesmo sem os dois estarem online juntos.
 </pt-BR>
 <fr-FR>
 - Les appels audio et vidéo commencent avec le son normal. Pour plus de volume, active le haut-parleur.
+- Les messages vocaux qui restaient bloqués arrivent désormais même sans être en ligne en même temps.
 </fr-FR>
 <!-- /APK -->
 
