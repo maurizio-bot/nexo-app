@@ -285,4 +285,5 @@ export default {
   ap_pe_d: "Google Play le terminera quand il recevra votre paiement. Vous n'avez rien d'autre à faire dans Nexbeat.",
   ap_carga: "Vérification auprès de Google Play…",
   ap_vacio: "Pas encore disponible. Réessayez plus tard.",
+  saluda_video: "Vous avez ajouté {n}. Si vous voulez, dites bonjour en vidéo.",
 };

@@ -285,4 +285,5 @@ export default {
   ap_pe_d: "Google Play sẽ hoàn tất khi nhận được thanh toán của bạn. Bạn không cần làm gì thêm trong Nexbeat.",
   ap_carga: "Đang hỏi Google Play…",
   ap_vacio: "Chưa có sẵn. Hãy thử lại sau.",
+  saluda_video: "Đã thêm {n}. Nếu muốn, hãy chào qua video.",
 };

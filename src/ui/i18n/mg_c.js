@@ -275,4 +275,5 @@ export default {
   ap_pe_d: "Hamita azy ny Google Play rehefa voarainy ny vola. Tsy misy zavatra hafa ilaina atao ao amin'ny Nexbeat.",
   ap_carga: "Manontany ny Google Play…",
   ap_vacio: "Mbola tsy misy. Andramo indray rehefa avy eo.",
+  saluda_video: "Tafiditra i {n}. Raha tianao, miarahabà amin’ny video.",
 };

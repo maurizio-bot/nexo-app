@@ -285,4 +285,5 @@ export default {
   ap_pe_d: "Kukumpletuhin ito ng Google Play kapag natanggap ang bayad mo. Wala ka nang kailangang gawin sa Nexbeat.",
   ap_carga: "Nagtatanong sa Google Play…",
   ap_vacio: "Hindi pa available. Subukan ulit mamaya.",
+  saluda_video: "Naidagdag si {n}. Kung gusto mo, bumati sa video.",
 };

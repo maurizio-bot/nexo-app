@@ -275,4 +275,5 @@ export default {
   ap_pe_d: "Google Play ክፍያዎን ሲቀበል ያጠናቅቀዋል። በNexbeat ሌላ ምንም ማድረግ አያስፈልግዎትም።",
   ap_carga: "Google Playን በመጠየቅ ላይ…",
   ap_vacio: "ገና አይገኝም። በኋላ እንደገና ይሞክሩ።",
+  saluda_video: "{n} ታክሏል። ከፈለጉ በቪዲዮ ሰላም ይበሉ።",
 };

@@ -275,4 +275,5 @@ export default {
   ap_pe_d: "Google Play itayakamilisha itakapopokea malipo yako. Huhitaji kufanya kitu kingine kwenye Nexbeat.",
   ap_carga: "Inauliza Google Play…",
   ap_vacio: "Bado haipatikani. Jaribu tena baadaye.",
+  saluda_video: "Umemwongeza {n}. Ukipenda, msalimie kwa video.",
 };
