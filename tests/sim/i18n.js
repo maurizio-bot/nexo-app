@@ -70,11 +70,15 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
 
   // 9) Zona 1 (pantalla principal): las claves nuevas traducen en los tres idiomas y el 2.º arg (español) es el respaldo.
   store = {}; navLang = 'en-US'; m._resetForTest();
-  r.zona1_en = m.t('nav_contactos') === 'Contacts' && m.t('add_contacts') === 'Add contacts' && m.t('st_online', 'En línea') === 'Online';
+  r.zona1_en = m.t('nav_contactos') === 'Chats' && m.t('add_contacts') === 'Add contacts' && m.t('st_online', 'En línea') === 'Online';
   store = {}; navLang = 'it-IT'; m._resetForTest();
-  r.zona1_it = m.t('nav_contactos') === 'Contatti' && m.t('your_contacts') === 'I tuoi contatti';
+  r.zona1_it = m.t('nav_contactos') === 'Chat' && m.t('your_contacts') === 'I tuoi contatti';
   store = {}; navLang = 'es-ES'; m._resetForTest();
   r.zona1_es = m.t('nav_contactos') === 'Chats' && m.t('cam_foto') === 'FOTO';
+
+  // F-276: el título de la lista es el de los chats en los 29 idiomas (en 17 decía «Contactos»)
+  const TIT = {"am": "ውይይቶች", "ar": "الدردشات", "bn": "চ্যাট", "de": "Chats", "en": "Chats", "es": "Chats", "fa": "گفتگوها", "fr": "Discussions", "ha": "Hira", "hi": "चैट", "ht": "Konvèsasyon", "id": "Chat", "it": "Chat", "ja": "トーク", "ko": "채팅", "mg": "Resaka", "my": "ချတ်များ", "ne": "च्याट", "ps": "چټونه", "pt": "Conversas", "ru": "Чаты", "sw": "Gumzo", "th": "แชท", "tl": "Mga chat", "tr": "Sohbetler", "uk": "Чати", "ur": "چیٹس", "vi": "Đoạn chat", "zh": "聊天"}, dirI = require('path').join(__dirname, '../../src/ui/i18n');
+  r.titulo_mal = require('fs').readdirSync(dirI).filter((f) => /^[a-z]{2}\.js$/.test(f)).filter((f) => (/nav_contactos: "([^"]*)"/.exec(require('fs').readFileSync(dirI + '/' + f, 'utf8')) || [])[1] !== TIT[f.slice(0, 2)]).join(' '); r.titulo = r.titulo_mal === '';
 
   // 10) Fase 2 completa (chat, llamadas, multimedia, perfil/ajustes, grupos, varios): una clave de cada zona
   //     traduce en inglés e italiano y el español es idéntico al original (respaldo con 2.º arg).
@@ -94,7 +98,7 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
   const ok = r.default_it && r.default_en && r.desconocido_cae_a_en && r.segundo_de_la_lista && r.pickLang && r.guardado_manda &&
     r.setlang_cambia && r.setlang_guarda && r.setlang_avisa && r.invalido_ignorado &&
     r.fallback_clave && r.it_tiene_privacy &&
-    r.zona1_en && r.zona1_it && r.zona1_es &&
+    r.zona1_en && r.zona1_it && r.zona1_es && r.titulo &&
     r.zona2_en && r.zona2_it && r.zona2_es;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('I18N ' + JSON.stringify(r));

@@ -290,11 +290,11 @@ if (mode === 'app') {
   // El WebSocket de Node 22.23.5 (el del CI) se queda «conectando» para siempre con un servidor que estuvo caído y vuelve; en el teléfono es el de Chromium
   globalThis.WebSocket = createRequire(path.join(here, '../sim/nostr_relay.js'))('ws');
   const { pk } = await realNet(), { NetLink } = await realNet(); say('PK ' + pk);
-  let vis = 'visible', nP = 0, nl = null; const oyen = [], esperan = new Map(), got = [];
+  let vis = 'visible', nP = 0, nl = null; const oyen = [], esperan = new Map(), got = [], dicen = [];
   const st = new Map(); globalThis.localStorage = { getItem: (k) => (st.has(k) ? st.get(k) : null), setItem: (k, v) => st.set(k, String(v)), removeItem: (k) => st.delete(k) };
   globalThis.document = { get visibilityState() { return vis; }, addEventListener: (t, f) => { if (t === 'visibilitychange') oyen.push(f); }, removeEventListener() {}, getElementById: () => null, querySelectorAll: () => [], dispatchEvent() {} };
   const pide = (m) => (x) => new Promise((ok) => { const n = ++nP; esperan.set(n, ok); say('PIDE ' + JSON.stringify({ n, m, x: x || {} })); });
-  const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: () => {}, netBgConfig: pide('config'), netBgDrain: pide('drain'), netBgSuelta: pide('suelta') };
+  const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: (n, f) => { if (n === 'onNetBgEscucha') dicen.push(f); }, netBgEscucha: pide('escucha'), netBgConfig: pide('config'), netBgDrain: pide('drain'), netBgSuelta: pide('suelta') };
   globalThis.window.Capacitor = globalThis.Capacitor = { Plugins: { NexoBLE: pl } };
   const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
   let tick = null, oculta = false;
@@ -309,6 +309,8 @@ if (mode === 'app') {
         nl.state.lastSeen = a.lastSeen; if (a.lagS) { nl.state.lagS = a.lagS; nl.state.lagAt = Date.now(); } nl.state.seenBy = Object.fromEntries(a.relays.map((u) => [u, a.lastSeen]));
         tick = nl.tick; await nl.init(); await nl.tick(); say('ABIERTA');
       } else if (o.oculta) { oculta = true; pon('hidden'); await nl._bgConfig(); nl.tick = async () => {}; nl.relays.forEach((r) => { if (r.ws) { const w = r.ws; r.retryAt = Date.now() + 9e6; w.close(); } }); say('OCULTA'); }
+      else if (o.detras) { pon('hidden'); await nl._bgConfig(); say('DETRAS'); } // F-266: a segundo plano, pero viva y con sus conexiones
+      else if (o.dice) { dicen.forEach((f) => f(o.dice)); say('DICHO'); }
       else if (o.vuelve) { oculta = false; delete nl.tick; nl.relays.forEach((r) => { r.retryAt = 0; }); pon('visible'); say('VUELVE'); }
       else if (o.est) { // la prueba espera el relé, no su castigo de 5 min
         nl.relays.forEach((r) => { if (!oculta && !r.open && !r.ws) { r.retryAt = 0; r.fails = 0; r._sidelined = false; } }); say('EST ' + JSON.stringify({ rs: Array.from(nl.relays.values()).map((r) => [r.open ? 1 : 0, r.ws ? 1 : 0, r.sub || '', r.liveSub === r.sub ? 1 : 0, r.fails || 0, r._sidelined ? 1 : 0, Math.round((r.retryAt || 0) - Date.now())]), oye: !!nl._oidoP, vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) })); }

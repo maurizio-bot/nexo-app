@@ -1,8 +1,10 @@
 // net_relevo.js — F-215: el relevo entre la app y la escucha del teléfono sin volver a bajar lo mismo. Al ocultarse, la app le da hasta dónde oyó
 // CADA relé (netBgConfig: sb); al volver, él dice hasta dónde lo oyó (netBgDrain: oido, NetBgOido.kt) y sube la marca: solo se pide lo que falta.
 // Métodos de NetLink (con los de F-25 de net_relays.js: _seenFrom, _seenUp).
-import { _plugin } from './net_link_shared.js';
-var OIDO_MS = 1500;
+import { _plugin, _rnd, RELAY_PROBE_ID } from './net_link_shared.js';
+import { medOida } from './net_medida.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+var OIDO_MS = 1500, CORTO_MS = 10000, VALE_MS = 4000;
 var GRUPOS_TOPE = 300; // GRP_BG_MAX de net_grp.js: con más, el teléfono no oye todas las etiquetas de grupo
 
 export const netRelevo = {
@@ -30,8 +32,42 @@ export const netRelevo = {
   // Lo que acompaña a las marcas: el margen (el mismo para él al reconectar), la hora y si falta algún contacto o grupo (entonces no da marcas)
   _relevoCfg(cfg, falta) {
     cfg.mg = this._sinceMarginS() * 1000; cfg.at = Date.now(); cfg.atr = this._atrCfg(cfg.contacts);
+    cfg.co = this._cortos(cfg.sb);
     if (falta || (cfg.gt && cfg.gt.length >= GRUPOS_TOPE)) cfg.inc = 1;
     return cfg;
+  },
+  // F-266 (30-12: 5,2 MB en 2.943 sobres que la app ya tenía): el margen es por lo que pudo entrar con nadie escuchando, pero al ocultarse la app sigue
+  // viva y oyendo. Al relé que va en vivo, él le pide solo desde lo último que oí yo (co); los 2 min enteros (sb), si no le demuestro enseguida que
+  // mi conexión seguía viva cuando él ya oía (_valeMira → netBgEscucha: vale). Muerta, congelada o cerrada la app, no hay quien lo diga y los pide.
+  _cortos(sb) {
+    var self = this, out = {}, m = (this.state && this.state.seenBy) || {}, falta = this._unread; this._corto = null;
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden' || (this._bgSin && this._bgSin.size)) return out; // los que no se pudieron guardar tienen que volver
+    var ws = new Map();
+    Object.keys(sb || {}).forEach(function(u) {
+      var r = self.relays.get(u), at = (Number(m[u]) || 0) - CORTO_MS;
+      if (!self._valeVivo(r) || (falta && falta.has(u)) || !(at > sb[u])) return;
+      out[u] = at; ws.set(u, r.ws);
+    });
+    if (ws.size) this._corto = { ws: ws, co: out, ya: new Set((this._okAt || new Map()).keys()) };
+    return out;
+  },
+  _valeVivo(r) { return !!r && r.open && !!r.ws && !r.ws.presta && !r.gw && !r.lado && !!r.sub && r.liveSub === r.sub && !!r.markOk && !r.repFrom && !this._enEspera(r); },
+  // Él ya oye estos relés (x.urls): a cada uno, una pregunta mínima por MI conexión; si contesta, todo lo de antes me llegó a mí
+  _valeMira(x) {
+    var self = this, c = this._corto; if (!c || !x || x.corre !== true || !Array.isArray(x.urls)) return;
+    x.urls.forEach(function(u) {
+      var ws = c.ws.get(u), r = self.relays.get(u); if (!ws) return;
+      c.ws.delete(u); if (!self._valeVivo(r) || r.ws !== ws) return;
+      var sub = 'pb' + bytesToHex(_rnd(4)), t0 = Date.now(); if (!self._send(r, ['REQ', sub, { ids: [RELAY_PROBE_ID], limit: 1 }])) return;
+      (function mira() {
+        if (self._corto !== c || r.ws !== ws || !r.open) return;
+        if (r._salioT && r._salioT.has(sub)) { if (Date.now() - t0 < VALE_MS) setTimeout(mira, 50); return; }
+        self._send(r, ['CLOSE', sub]);
+        // Uno con fecha de antes de lo que él pidió, llegado entretanto: lo tengo yo, pero el aviso lo da él, así que lo tiene que pedir
+        var tarde = false; if (self._okAt) self._okAt.forEach(function(at, id) { if (at < c.co[u] && !c.ya.has(id)) tarde = true; });
+        var pl = _plugin(); if (!tarde && pl && typeof pl.netBgEscucha === 'function') { medOida('vale'); Promise.resolve(pl.netBgEscucha({ vale: [u] })).catch(function() {}); }
+      })();
+    });
   },
   // Al volver (y al arrancar), lo que se pide a un relé espera a que el teléfono diga hasta dónde lo oyó: es una lectura del propio teléfono y
   // la conexión se abre entretanto. Él sigue escuchando; si no contesta, OIDO_MS como mucho.

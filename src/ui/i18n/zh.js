@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "状态",
-  nav_contactos: "联系人",
+  nav_contactos: "聊天",
   nav_compartir: "分享",
   cam_video: "视频",
   cam_foto: "照片",

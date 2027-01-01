@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "Durumlar",
-  nav_contactos: "Kişiler",
+  nav_contactos: "Sohbetler",
   nav_compartir: "Paylaş",
   cam_video: "VİDEO",
   cam_foto: "FOTOĞRAF",

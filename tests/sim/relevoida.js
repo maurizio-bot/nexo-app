@@ -22,12 +22,12 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   const r = { prueba: 'relevoida' }, st = new Map(), sleep = (ms) => new Promise((s) => setTimeout(s, ms)), espera = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(10); } return false; };
   global.localStorage = { getItem: (k) => (st.has(k) ? st.get(k) : null), setItem: (k, v) => st.set(k, String(v)), removeItem: (k) => st.delete(k) };
   const olog = console.log; console.log = console.warn = () => {};
-  let oyen = [], vis = 'visible'; global.document = { get visibilityState() { return vis; }, addEventListener: (t, f) => { if (t === 'visibilitychange') oyen.push(f); }, removeEventListener() {}, getElementById: () => null, querySelectorAll: () => [] };
+  const medida = []; let oyen = [], vis = 'visible'; /* medida: la escucha de net_medida.js es una para todos los casos */ global.document = { get visibilityState() { return vis; }, addEventListener: (t, f) => { if (t === 'visibilitychange') (/visAt/.test(String(f)) ? medida : oyen).push(f); }, removeEventListener() {}, getElementById: () => null, querySelectorAll: () => [] };
   // el plazo de 30 s de la app: se guarda y lo dispara la prueba
   const real = global.setTimeout; let plazo = null; global.setTimeout = function (f, ms, ...a) { if (ms !== 30000 || !/_oidaSuelta/.test(String(f))) return real(f, ms, ...a); const t = real(() => {}, 0); plazo = f; return t; };
   const vence = async () => { const f = plazo; plazo = null; if (f) { f(); await sleep(50); } return !!f; }; // la respuesta del teléfono de mentira es inmediata
   global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }; const { NetLink } = await importSrc('net/net_link.js');
-  const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
+  const pon = (v) => { vis = v; medida.concat(oyen).forEach((f) => f()); };
   const caso = async (n, prueba) => {
     vis = 'visible'; plazo = null; const rel = [new NostrRelay(), new NostrRelay(), new NostrRelay()], urls = []; for (const x of rel) urls.push(await x.start()); window.NEXO_NET_RELAYS = urls; oyen = [];
     const nat = { corre: true, listos: 0, llamada: false, mudo: false, dice: () => {}, nuevo: () => {}, evs: [], urls: null };
@@ -178,9 +178,9 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   });
   await caso('S21', async (c) => { await parte(c); const uno = c.enRele() === 1; pon('visible'); r.S21_pasos = [uno, await espera(c.suscrita, 10000), c.enRele() === 3, await espera(() => c.net.online(), 3000)]; return r.S21_pasos.every(Boolean); });
   await caso('S22', async (c) => {
-    window.NEXO_BUILD = '4001'; const m = await importSrc('net/net_medida.js'); await parte(c); pon('visible'); await espera(c.suscrita, 10000); const t = r.S22_dice = m.medidaTexto().split('\n').filter((x) => /la oye el teléfono|escuchó solo el teléfono|4001/.test(x)).join(' / ').slice(0, 700);
+    window.NEXO_BUILD = '4001'; const m = await importSrc('net/net_medida.js'); await parte(c); await sleep(5200); pon('visible'); await espera(c.suscrita, 10000); const t = r.S22_dice = m.medidaTexto().split('\n').filter((x) => /la oye el teléfono|escuchó solo el teléfono|4001/.test(x)).join(' / ').slice(0, 700);
     window.NEXO_BUILD = '4002'; const t2 = m.medidaTexto(); delete window.NEXO_BUILD;
-    r.S22_pasos = [/cortes:[^/]*la oye el teléfono 1/.test(t), /versión 4001[^/]*parte 1/.test(t), /127\.0\.0\.1:\d+ \(firma por partes\)/.test(t), !/4001/.test(t2)]; return r.S22_pasos.every(Boolean);
+    r.S22_pasos = [/cortes:[^/]*la oye el teléfono 1/.test(t), /versión 4001[^/]*parte 1/.test(t), /127\.0\.0\.1:\d+ \(firma por partes\)/.test(t), !/4001/.test(t2), /siguió despierta 5 s de 5 s/.test(t)]; return r.S22_pasos.every(Boolean);
   });
   const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
   console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);

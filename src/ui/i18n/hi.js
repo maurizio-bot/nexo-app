@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "स्टेटस",
-  nav_contactos: "संपर्क",
+  nav_contactos: "चैट",
   nav_compartir: "शेयर करें",
   cam_video: "वीडियो",
   cam_foto: "फ़ोटो",

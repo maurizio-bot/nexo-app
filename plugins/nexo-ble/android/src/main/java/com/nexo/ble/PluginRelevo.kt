@@ -24,6 +24,7 @@ private fun NexoBlePlugin.escuchaDice(): JSObject {
 internal fun escuchaCambio() { relevoHilo.post { NexoBlePlugin.live?.let { it.notifyListeners("onNetBgEscucha", it.escuchaDice()) } } }
 internal fun escuchaGuardo() { relevoHilo.post { NexoBlePlugin.live?.let { if (it.appInBackground) it.avisaApp() } } }
 internal fun NexoBlePlugin.netBgEscuchaImpl(call: PluginCall) {
+    call.getArray("vale")?.let { a -> NexoBlePlugin.netBgShared?.vale((0 until a.length()).map { a.optString(it) }); return call.resolve(escuchaDice()) } // F-266: los que la app sigue oyendo
     NexoBlePlugin.netBgShared?.let { it.escucha.suelta = call.getBoolean("suelta", false) == true && it.running && appInBackground }
     val f = JSObject(); NexoBlePlugin.netBgShared?.faltan()?.forEach { (u, por) -> f.put(u, por) } // F-226: solo para el diagnóstico
     call.resolve(escuchaDice().put("faltan", f))

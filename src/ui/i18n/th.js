@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "สถานะ",
-  nav_contactos: "รายชื่อติดต่อ",
+  nav_contactos: "แชท",
   nav_compartir: "แชร์",
   cam_video: "วิดีโอ",
   cam_foto: "รูปภาพ",

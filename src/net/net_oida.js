@@ -43,6 +43,7 @@ export const netOida = {
   },
   /** Lo que dice el teléfono de su escucha. */
   _oidaDice(x) {
+    this._valeMira(x);
     var bien = !!x && x.corre === true && !x.llamada, n = bien ? Number(x.listos) || 0 : 0;
     if (this._oida) { if (n < OIDA_SIGUE || !_oculta()) this._oidaReabre('el teléfono oye en ' + n + ' relé(s)'); else this._oidaAjusta(x); return; } // i18n-ok: registro
     if (n < OIDA_SIGUE || !_oculta()) { this._oidaFin(); this._oidaLarga(); return; }

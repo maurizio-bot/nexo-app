@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "Trạng thái",
-  nav_contactos: "Danh bạ",
+  nav_contactos: "Đoạn chat",
   nav_compartir: "Chia sẻ",
   cam_video: "VIDEO",
   cam_foto: "ẢNH",

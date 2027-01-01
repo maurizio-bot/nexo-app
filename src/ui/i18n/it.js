@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "Stati",
-  nav_contactos: "Contatti",
+  nav_contactos: "Chat",
   nav_compartir: "Condividi",
   cam_video: "VIDEO",
   cam_foto: "FOTO",

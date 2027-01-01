@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "Статусы",
-  nav_contactos: "Контакты",
+  nav_contactos: "Чаты",
   nav_compartir: "Поделиться",
   cam_video: "ВИДЕО",
   cam_foto: "ФОТО",

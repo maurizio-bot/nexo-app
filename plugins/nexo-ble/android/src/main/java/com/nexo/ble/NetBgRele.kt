@@ -120,7 +120,24 @@ internal class NetBgRele(val url: String) {
     @Volatile var soloVivo: Set<String> = emptySet(); @Volatile var desdeMin = -1L // lo más atrás que se le pidió en esta escucha (NetBgAtraso)
     /** Ya dio lo guardado: lo que llegue ahora es en vivo. */
     @Synchronized fun enVivo() = porEose == 0 && gapSince < 0
-    @Synchronized fun empieza() { desdeMin = -1L; base = -1L; tocado = false; quiere = null }
+    // F-266: al ocultarse, la app seguía viva y oyendo, y aun así se bajaban otra vez los 2 min de margen de cada relé. Ahora se pide desde lo último
+    // que ella oyó ([corto]); el trozo de antes ([largo] a [corto]), aparte y una vez, si en [largoMs] desde que esta ya va en vivo no demuestra que su
+    // conexión seguía viva ([vale]). Hasta tenerlo, lo oído aquí no pasa de [largo] ([hasta]).
+    private var largo = -1L; private var corto = -1L; private var largoAt = 0L; private var largoPed = false
+    @Synchronized fun desdeLaApp(entero: Long, co: Long?) { val c = co ?: 0L; base = entero; largoAt = 0L; largoPed = false; corto = c; largo = if (c > entero) entero else -1L; debe(maxOf(c, entero)) }
+    @Synchronized fun vale() { if (enVivo() && ws?.open == true) largo = -1L }
+    @Synchronized fun debeLargo() = largo >= 0 && ws?.open == true
+    @Synchronized fun largoFin() { if (largoPed) largo = -1L }
+    /** La petición de ese trozo, cuando toca (una por conexión). */
+    @Synchronized fun pideLargo(kind: Int, now: Long): String? {
+        if (largo < 0) return null
+        if (ws?.open != true || !enVivo() || cerrada || porLotes || repide || pend.isNotEmpty() || pedidas.isEmpty()) { largoAt = 0L; largoPed = false; return null }
+        if (largoAt == 0L || now < largoAt) largoAt = now
+        if (largoPed || now - largoAt < largoMs) return null
+        largoPed = true
+        return JSONArray(listOf("REQ", LARGO_SUB, JSONObject().put("kinds", JSONArray(listOf(kind))).put("#p", JSONArray(pedidas.toList())).put("since", largo / 1000).put("until", corto / 1000 + 1))).toString()
+    }
+    @Synchronized fun empieza() { largo = -1L; desdeMin = -1L; base = -1L; tocado = false; quiere = null }
     @Synchronized fun toca() { if (quiere != null) tocado = true }
     /** Las etiquetas que le tocan. Una que gana a medias (cambió el reparto, un contacto nuevo) solo se le pide desde hace poco: no se da por oída.
      *  Las del día nuevo, sí: nada suyo es anterior a la medianoche, y desde ahí se le pide. */
@@ -130,7 +147,8 @@ internal class NetBgRele(val url: String) {
         quiere = if (q == null) s else q + s; quiereDia = dia
     }
     /** Hasta cuándo se oyó (ms), o -1 si aún no se sabe. */
-    @Synchronized fun hasta(since: Long, now: Long): Long = when {
+    @Synchronized fun hasta(since: Long, now: Long): Long = oidoHasta(since, now).let { if (largo in 1 until it) largo else it }
+    private fun oidoHasta(since: Long, now: Long): Long = when {
         base <= 0 -> -1L
         tocado -> base
         gapConn >= 0 && reto.isNotEmpty() && !leeSinFirma() -> if (gapSince >= 0) minOf(gapConn, gapSince) else gapConn
@@ -170,7 +188,7 @@ internal class NetBgRele(val url: String) {
         repide -> "toca pedirle otra vez"
         else -> "sin identificar del todo"
     }
-    @Synchronized fun olvida() { gapSince = -1L; gapConn = -1L; gapAsked = false }
+    @Synchronized fun olvida() { largo = -1L; gapSince = -1L; gapConn = -1L; gapAsked = false }
 
     /** Toca firmarle lo que falte y volver a pedirle (cambiaron las etiquetas, hubo un límite o contestó tarde); con un límite en marcha, espera. */
     @Volatile var repide = false
@@ -287,6 +305,7 @@ internal class NetBgRele(val url: String) {
         const val AYER_CAMBIO_MS = 600_000L
         fun vence(at: Long, now: Long): Boolean = at <= 0 || at > now || now - at >= AYER_CADA_MS || at < now / 86_400_000L * 86_400_000L + AYER_CAMBIO_MS
         const val MARGEN_MS = 60_000L
+        @Volatile internal var largoMs = 8_000L /* las pruebas */; const val LARGO_SUB = NetBgAtraso.SUB + "L"
         internal var reloj: () -> Long = { System.currentTimeMillis() } // las pruebas
         const val FALTA_MS = 30_000L // F-102: pasado esto, los manda la bandeja
         const val VIEJA_MS = 12_000L // menos que NetDatos.SOLAPA_MS

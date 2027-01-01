@@ -21,7 +21,7 @@ function carga() {
     // Las que seguían abiertas al guardar por última vez: el proceso murió con ellas (hasta donde se sabe, su última señal)
     if (o && Array.isArray(o.k)) o.k.forEach(function(x) { d.c.push([x[0], x[1], x[2], x[2], x[3], 'proceso']); });
   } catch (e) {}
-  try { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') visAt = _s(); else guarda(); }); } catch (e) {}
+  try { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') visAt = _s(); else guarda(); oculta(document.visibilityState !== 'visible'); }); } catch (e) {}
   return d;
 }
 function rele(url) { var h = _relayHost(url).split(/[/?#]/)[0].replace(/^.*@/, ''), i = carga().h.indexOf(h); return i >= 0 ? i : d.h.push(h) - 1; }
@@ -74,10 +74,19 @@ export function medOida(que, porque, ms) {
     (porque || []).forEach(function(p) { if (o.por[p] || Object.keys(o.por).length < 30) o.por[p] = (o.por[p] || 0) + 1; }); sucio = true;
   } catch (e) {}
 }
+// F-274: cuánto sigue despierta la app al ocultarse. Dormida no suelta sus conexiones y todo se baja dos veces, y no constaba cuándo se duerme. Una
+// señal cada 5 s los primeros 3 min; al volver se apunta [hasta cuándo las dio, lo que estuvo oculta]
+var OC_PASO = 5000, OC_MAX = 180000, oc = null;
+function oculta(si) {
+  if (si) { if (!oc) { oc = { t: Date.now(), v: 0, i: null }; oc.i = setInterval(function() { oc.v = Date.now() - oc.t; if (oc.v >= OC_MAX) clearInterval(oc.i); }, OC_PASO); } return; }
+  if (!oc) return;
+  clearInterval(oc.i); var x = [Math.round(oc.v / 1000), Math.round((Date.now() - oc.t) / 1000)]; oc = null; if (x[1] * 1000 < OC_PASO) return;
+  var o = oidaDia(); (o.vi || (o.vi = [])).push(x); if (o.vi.length > 10) o.vi.shift(); sucio = true;
+}
 function oidaTexto() {
   var o = oidaDia(), n = o.n, por = Object.keys(o.por).sort(function(a, b) { return o.por[b] - o.por[a]; }).slice(0, 8);
-  return 'Con la app detrás, versión ' + o.v + ' desde las ' + hora(o.de) + ': escuchó solo el teléfono ' + dur(o.s) + ' (soltó todo ' + (n.todo || 0) + ', parte ' + (n.parte || 0) + ', no pudo ' + (n.no || 0) + ', retomó ' + (n.retoma || 0) + '; usó la conexión del teléfono ' + (n.presta || 0) + ')' + // i18n-ok: diagnóstico
-    (por.length ? '; lo impidió o no lo oía el teléfono: ' + por.map(function(p) { return p + ' ×' + o.por[p]; }).join(', ') : '') + '\n'; // i18n-ok: diagnóstico
+  return 'Con la app detrás, versión ' + o.v + ' desde las ' + hora(o.de) + ': escuchó solo el teléfono ' + dur(o.s) + ' (soltó todo ' + (n.todo || 0) + ', parte ' + (n.parte || 0) + ', no pudo ' + (n.no || 0) + ', retomó ' + (n.retoma || 0) + '; usó la conexión del teléfono ' + (n.presta || 0) + '; no volvió a bajar lo reciente ' + (n.vale || 0) + ')' + // i18n-ok: diagnóstico
+    (por.length ? '; lo impidió o no lo oía el teléfono: ' + por.map(function(p) { return p + ' ×' + o.por[p]; }).join(', ') : '') + ((o.vi || []).length ? '; al ocultarse siguió despierta ' + o.vi.map(function(x) { return dur(x[0]) + (x[0] * 1000 >= OC_MAX ? ' o más' : '') + ' de ' + dur(x[1]); }).join(', ') : '') + '\n'; // i18n-ok: diagnóstico
 }
 
 var _nativa = null;

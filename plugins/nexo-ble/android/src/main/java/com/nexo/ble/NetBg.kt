@@ -376,7 +376,7 @@ class NetBg(
     fun conocido(nx: String): Boolean = nx == me || known.containsKey(nx) || contacts.any { !it.gm && it.nx == nx } // ¿ya lo tengo, o soy yo? (en minúsculas) F-165
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
                   lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
-                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: List<String> = emptyList(), mg: Long = 0L, entera: Boolean = true, at: Long = System.currentTimeMillis()) {
+                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: List<String> = emptyList(), mg: Long = 0L, entera: Boolean = true, at: Long = System.currentTimeMillis(), co: Map<String, Long> = emptyMap()) {
         synchronized(lock) {
             this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
@@ -395,7 +395,7 @@ class NetBg(
             lo.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = true } }
             old.values.forEach { val ws = it.ws; it.ws = null; it.sinVieja(); it.descansa.tira(); MedidaRed.cierra(it.url, "fuera"); ws?.close() }
             // F-25: hasta dónde los oyó la app. F-215: con la escucha en marcha, solo los relés nuevos (a los demás ya los lleva ella)
-            relays.values.forEach { it.margen = oido.margen }; sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && (nueva || u !in ya)) { it.debe(t); it.base = t } } }
+            relays.values.forEach { it.margen = oido.margen }; sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && (nueva || u !in ya)) it.desdeLaApp(t, co[u]) } }
             una.forEach { relays[it]?.esUna() } // F-170: lo que la app sabe de cada relé
             // fase 1: las pausas de la app y las mías, juntas (la más larga manda)
             val now = System.currentTimeMillis()
@@ -422,7 +422,7 @@ class NetBg(
         cell = now
         if (running) synchronized(lock) { lock.notifyAll() }
     }
-    fun cellMode() = cell
+    fun cellMode() = cell; /** F-266 */ fun vale(urls: List<String>) = synchronized(lock) { urls.forEach { relays[it]?.vale() } }
     /** 3321: relés abiertos ahora (para prestar internet sin la app: GwServe). Vacío si la escucha está parada. */
     fun openUrls(): List<String> = if (!running) emptyList() else try { relays.values.toList().filter { it.ws?.open == true }.map { it.url } } catch (e: Exception) { emptyList() }
     fun onWifi() = netType == "wifi"
@@ -591,7 +591,7 @@ class NetBg(
             val lk = myReads().joinToString(",") + "|" + synchronized(lock) { relays.values.filter { it.cuenta() }.joinToString(",") { it.url } }
             if (lk != leoKey) { val had = leoKey.isNotEmpty(); leoKey = lk; if (had && contacts.any { it.rf }) changed = true }
             val now = System.currentTimeMillis()
-            val list = synchronized(lock) { relays.values.toList() }
+            val list = synchronized(lock) { relays.values.toList() }; list.forEach { r -> r.pideLargo(KIND, now)?.let { r.ws?.send(it) } }
             // 3204: con datos móviles solo los 2 primeros sanos de la lista (listenPlan); con Wi-Fi, todos (como siempre)
             val c = cell; val c0 = cambios
             val fresh = HashSet<Int>()
@@ -758,7 +758,7 @@ class NetBg(
                 if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; if (!r.yaPidio()) subscribe(r) }
             }
             "EVENT" -> if (m.optString(1).let { it == SUB || it.startsWith(NetBgAtraso.SUB) }) { val ev = m.optJSONObject(2) ?: return; if (m.optString(1) == SUB && atraso.sobra(r, ev)) return; try { RxTurno.corre { onEvent(ev, r.takeIf { m.optString(1) == SUB }) } } catch (e: Throwable) { oido.pierde(ev.optLong("created_at") * 1000, ev.optString("id")); throw e } }
-            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); mira(); r.viejaEose(System.currentTimeMillis(), SUB) } else if (m.optString(1).startsWith(NetBgAtraso.SUB)) { atraso.acaba(m.optString(1)); r.ws?.send("[\"CLOSE\",\"${m.optString(1)}\"]") } // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
+            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); mira(); r.viejaEose(System.currentTimeMillis(), SUB) } else if (m.optString(1).startsWith(NetBgAtraso.SUB)) { if (m.optString(1) == NetBgRele.LARGO_SUB) r.largoFin() else atraso.acaba(m.optString(1)); r.ws?.send("[\"CLOSE\",\"${m.optString(1)}\"]") } // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
         }
     }
 

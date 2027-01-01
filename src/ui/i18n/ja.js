@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "ステータス",
-  nav_contactos: "連絡先",
+  nav_contactos: "トーク",
   nav_compartir: "共有",
   cam_video: "動画",
   cam_foto: "写真",

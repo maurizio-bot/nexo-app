@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "상태",
-  nav_contactos: "연락처",
+  nav_contactos: "채팅",
   nav_compartir: "공유",
   cam_video: "동영상",
   cam_foto: "사진",

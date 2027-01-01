@@ -133,7 +133,8 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
       out.anuncia = await X.H.P.A.evaluate(async () => { const c = window.bleInterface.calls; return c._btVideoOk ? c._btVideoOk(Array.from(window.bleInterface.getBLEContacts())[0].nexoId) : false; });
       await clickRowNamed(X.H.P.A, '#main-contacts-list .ble-contact-row', 'B'); await sleep(500); await click(X.H.P.A, '#nexo-video-btn'); await sleep(2500); out.uno = [(await calls(X.H.P.A)).uno, (await calls(X.H.P.B)).uno];
     }),
-    caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const cod = () => Promise.all(['A', 'B'].map((x) => X.H.P[x].evaluate(() => window.bleInterface.calls.call.media.stats().video.sent))); const c0 = await cod(), t0 = Date.now(); await sleep(10000); out.cod = (await cod()).map((x, i) => x - c0[i]); out.v = await X.ve(t0, Date.now()); await foto(X, 'con_imagen'); }),
+    caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const cod = () => Promise.all(['A', 'B'].map((x) => X.H.P[x].evaluate(() => window.bleInterface.calls.call.media.stats().video.sent))); const c0 = await cod(), t0 = Date.now(); await sleep(10000); out.cod = (await cod()).map((x, i) => x - c0[i]); out.v = await X.ve(t0, Date.now()); await foto(X, 'con_imagen');
+      for (const x of ['A', 'B']) await X.H.P[x].evaluate(() => { window.__vbt = window.bleInterface.calls.call.vbt; }); await X.H.P.A.evaluate(() => window.bleInterface.calls.hangup()); await sleep(1500); out.tras_colgar = await Promise.all(['A', 'B'].map((x) => X.H.P[x].evaluate(() => [!!window.bleInterface.calls.call, window.__vbt.activo()]))); }), // F-279: el reloj del video seguía horas después de colgar
     caso('D', { ms: 60 }, async (X, out) => { await llama(X, out); await sleep(15000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); }),
   ]);
   const [e, w, m] = await Promise.all([
@@ -181,7 +182,7 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   });
   const nada = (x) => !x.error && !(x.uno || ['x']).some(Boolean);
   r.A = nada(a) && a.anuncia === false; r.M = nada(m);
-  r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0 && b.cod.every((x) => x === 0);
+  r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0 && b.cod.every((x) => x === 0) && String(b.tras_colgar) === 'false,false,false,false';
   r.D = dos(d.v, (x) => x.p95 < 600 && x.perdidas <= 2) && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => d.v[k].img_s >= 5 || d.v[q].ha);
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)

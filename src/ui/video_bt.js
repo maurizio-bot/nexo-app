@@ -18,7 +18,7 @@ export function crearVideoBt(o) {
   var n = NMIN, pend = [], ini = 0, fin = -1, fmt = 0, salioAt = 0, noAntes = 0, cola = [], vN = 0, me;
   var malAt = 0, bajoAt = 0, calma = CALMA_MS, subioAt = 0, cupo = CUPO_INI, prueba = true, cupoAt = 0, calmaC = CRECE_MS;               // cuántas tramas por escritura y qué parte de ella puede llenar la imagen
   var libre = 0, kb = 0, miraAt = 0, salidas = [], nivel = INI, cabeDe = 0, noCabeDe = 0, apagado = false, sitioDe = 0, espera = VUELVE_MS, volvioAt = 0, habia = false, salieron = 0; // tamaño de la imagen
-  var enc = null, cv = null, cx = null, tic = 0, cuadroAt = 0, pideK = true, cfg = '', t0 = 0, vivo = false;
+  var enc = null, cv = null, cx = null, tic = 0, cuadroAt = 0, pideK = true, cfg = '', t0 = 0, vivo = false, colgo = false;
 
   function _suelta(now) { // la cola está larga: se espera, y fuera la voz vieja que pase de NMAX tramas (sin espera no se tira ninguna)
     if (now >= noAntes) return false;
@@ -110,9 +110,10 @@ export function crearVideoBt(o) {
     kbps: function() { return Math.max(8, Math.min(KBPS_MAX, Math.round(kb * USO) || NIVELES[nivel].kbps)); },
     activo: function() { return vivo; },
     /** Empieza (o sigue) por Bluetooth: cámara, codificador y reloj. */
-    anda: function() { if (vivo) return; vivo = true; cupo = CUPO_INI; prueba = true; miraAt = 0; t0 = 0; habia = false; salidas = []; pideK = true; tic = setInterval(_reloj, 20); },
+    anda: function() { if (vivo || colgo) return; vivo = true; cupo = CUPO_INI; prueba = true; miraAt = 0; t0 = 0; habia = false; salidas = []; pideK = true; tic = setInterval(_reloj, 20); },
     /** La llamada ya va por otro camino, o terminó. Devuelve la voz que esperaba, para que salga por el nuevo. */
     para: function(fin) { // fin: se colgó
+      if (fin) colgo = true; // F-279: al parar el micrófono sale la última trama y volvía a echarlo a andar, horas después de colgar
       if (!vivo && !pend.length) return null;
       if (apagado && !fin) { apagado = false; sitioDe = 0; nivel = NIVELES.length - 1; kb = 0; if (o.cambia) o.cambia(false); } // por el otro camino, la imagen de siempre
       vivo = false; clearInterval(tic); cola = []; cfg = '';

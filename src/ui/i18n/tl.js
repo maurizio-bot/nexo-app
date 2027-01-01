@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "Status",
-  nav_contactos: "Mga contact",
+  nav_contactos: "Mga chat",
   nav_compartir: "Ibahagi",
   cam_video: "VIDEO",
   cam_foto: "PHOTO",

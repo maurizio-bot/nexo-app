@@ -1,5 +1,6 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgOido
+import com.nexo.ble.NetBgRele
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.NetForApp
 import org.json.JSONArray
@@ -34,6 +35,9 @@ class NetBgRelevoTest {
         val dir: File = java.nio.file.Files.createTempDirectory("f215").toFile()
         val avisos = CopyOnWriteArrayList<String>(); val dadas = CopyOnWriteArrayList<Map<String, Long>>() // las marcas que el teléfono dio a la app
         var guardada: NetBgSaved.Config? = null; @Volatile var disco: String? = null // lo que está en el disco del teléfono (NetBgHome)
+        val vales = CopyOnWriteArrayList<String>() // los relés que la app dio por oídos
+        private fun vale(a: JSONArray) = bg.vale((0 until a.length()).map { a.getString(it) })
+        fun dice(): JSONObject = bg.escucha.listos().let { JSONObject().put("corre", bg.running).put("listos", it.size).put("urls", JSONArray(it)).put("llamada", false) }
         private fun nueva() = NetBg({ _, _, id, _, _, _ -> avisos.add(id) }, { }).also { it.keep = NetForApp(File(dir, "red")); it.oido.discoMs = 0; it.oido.guarda = { t -> disco = t }; it.oido.retoma(NetBgOido.deDisco(disco)) }
         var bg = nueva()
         /** Android mata el proceso (o se instala una versión): otra escucha, con lo que haya en disco. [sola]: el servicio la arranca sin la app. */
@@ -44,6 +48,7 @@ class NetBgRelevoTest {
         private fun plugin(m: String, x: JSONObject): JSONObject = when (m) {
             "config" -> { val c = NetBgSaved.fromApp(x); guardada = c; NetBgSaved.apply(bg, NetBgSaved.Saved(c, HashMap())); JSONObject() }
             "drain" -> NetBgOido.paraApp(bg).let { e -> dadas.add(e.oido); JSONObject().put("events", JSONArray(e.tanda.evs)).put("gaps", JSONObject(e.gaps)).put("oido", JSONObject(e.oido)) }
+            "escucha" -> { x.optJSONArray("vale")?.let { a -> vales.addAll((0 until a.length()).map { a.getString(it) }); vale(a) }; dice() }
             else -> { bg.stop(); JSONObject().put("seguia", true) }
         }
         fun abre(haceMin: Int, lagS: Int = 0) { app.ask(JSONObject().put("abre", JSONObject().put("me", B).put("relays", JSONArray(urls)).put("lastSeen", t0 - haceMin * 60_000L).put("oye", true).put("lagS", lagS)
@@ -67,6 +72,9 @@ class NetBgRelevoTest {
 
     // R1: 5 pasos con 3 relés; el 3.º, caído hace 3 h. Cada sobre baja una vez por relé (el que lo oye en vivo); al cambiar de manos, solo el margen
     @Test fun r1_noSeVuelveABajarLoMismo() = Mesa(3).use { m ->
+        NetBgRele.largoMs = 0L; try { r1(m) } finally { NetBgRele.largoMs = 8_000L }
+    }
+    private fun r1(m: Mesa) {
         val dos = listOf(0, 1); val todos = ArrayList<String>()
         m.manda("solo2", 9500, listOf(2)); m.relay.ask("{\"down\":2}", "DOWN ")
         for (i in 0 until 14) m.manda("viejo$i".also { todos.add(it) }, 10_600 - i * 100, dos)
@@ -77,6 +85,7 @@ class NetBgRelevoTest {
             m.oculta(2)
             val nuevos = (0 until 10).map { "p${p}n$it" }; nuevos.forEachIndexed { i, id -> m.manda(id, 7800 - p * 1200 - i * 100, dos) }
             assertTrue(Hecho.espera { m.avisos.containsAll(nuevos) }, "el teléfono avisa: ${m.avisos}")
+            assertTrue(Hecho.espera(20_000) { Hecho.reles(m.bg).none { it.debeLargo() } }, "pidió lo del margen") // F-266: entre paso y paso van 20 min; aquí, segundos
             m.vuelve(2); assertTrue(Hecho.espera { m.got().containsAll(nuevos) }, "lo del teléfono entra"); todos.addAll(nuevos); m.quieto()
             val (e1, b1) = m.sirvio(); val utiles = nuevos.size * 2
             rep.add(Pair(e1 - e0 - utiles, (b1 - b0) * (e1 - e0 - utiles) / maxOf(1, e1 - e0))); atr.add(m.delAtraso() - a0)
@@ -196,5 +205,30 @@ class NetBgRelevoTest {
         m.manda("b", 5, dos); m.avisa("b"); fun oks() = JSONArray(m.relay.ask("PUBS", "PUBS ")).let { a -> (0 until a.length()).all { a.getJSONObject(it).getInt("ok") >= 3 } }
         assertTrue(Hecho.espera { oks() }, "la ✓✓ en los dos relés (a, b y ella)"); assertTrue(Hecho.espera { cop() - c0 >= 600 }, "la copia del otro relé, contada: ${cop() - c0}")
         assertTrue(Hecho.espera { Hecho.reles(m.bg).all { it.authed } }, "el OK llegó"); m.quieto(); assertEquals(q0, reqs(), "ninguna petición más")
+    }
+
+    // F-266 (30-12: 5,2 MB en 2.943 sobres que la app ya tenía): cada vez que la app se ocultaba, el teléfono pedía a cada relé los 2 min anteriores,
+    // aunque ella siguiera viva y oyéndolos. Ahora pide desde lo último y, lo de antes, solo si la app no demuestra que su conexión seguía viva
+    private fun Mesa.reciente(k: Int = 20): List<String> { val l = (0 until k).map { "r$it" }; l.forEachIndexed { i, id -> manda(id, 105 - i * 5, dos) }; l.forEach { entra(it, "en vivo, a la app") }; quieto(); return l }
+    private fun Mesa.detras() { app.ask("{\"detras\":1}", "DETRAS"); bg.escucha.alCambiar = { Thread { app.send(JSONObject().put("dice", dice()).toString()) }.start() }; bg.setNet("wifi"); bg.start(); assertTrue(Hecho.escucha(bg, 2), "el teléfono oye") }
+    @Test fun r18_conLaAppVivaNoSeBajaOtraVez() = mesa { m ->
+        m.reciente(); val e0 = m.sirvio().first + m.delAtraso(); m.detras()
+        Thread.sleep(12_000); m.quieto()
+        val rep = m.sirvio().first + m.delAtraso() - e0; println("F266 repetidos al ocultarse: $rep"); assertTrue(rep <= 8, "sobres servidos otra vez: $rep (antes, los 40)")
+        assertEquals(m.urls.toSet(), m.vales.toSet(), "la app dice que los oyó")
+        m.manda("nuevo", 0, dos); m.avisa("nuevo"); assertTrue(m.avisos.none { it.startsWith("r") }, "sin avisos de lo ya visto: ${m.avisos}")
+    }
+    // R19: la conexión de la app con un relé estaba muerta: no lo demuestra, y lo que solo tenía ese relé, de un reloj 1 min atrás, se pide igual
+    @Test fun r19_conLaConexionDeLaAppMuertaSePideTodo() = mesa { m ->
+        m.manda("b", 2, dos); m.entra("b", "en vivo"); m.quieto(); m.relay.ask("{\"muda\":0}", "MUDA "); m.manda("solo0", 60, listOf(0)); m.detras()
+        m.avisa("solo0"); assertFalse(m.urls[0] in m.vales, "no lo da por oído: ${m.vales}")
+    }
+    // R20: Android congela la app en cuanto se oculta: nadie demuestra nada, y se pide igual
+    @Test fun r20_conLaAppCongeladaSePideTodo() = mesa { m ->
+        m.manda("b", 2, dos); m.entra("b", "en vivo"); m.app.ask("{\"oculta\":1}", "OCULTA"); m.manda("hueco", 60, listOf(1)); m.bg.setNet("wifi"); m.bg.start(); m.avisa("hueco"); m.vuelve(2); m.entra("hueco", "y entra en la app")
+    }
+    // R21: y si Android mata el proceso antes de saberlo, la escucha nueva lo pide desde el margen entero
+    @Test fun r21_enElDiscoQuedaElMargenEntero() = mesa { m ->
+        m.manda("b", 2, dos); m.entra("b", "en vivo"); m.app.ask("{\"oculta\":1}", "OCULTA"); m.manda("hueco", 60, listOf(1)); m.muere(true); m.avisa("hueco")
     }
 }

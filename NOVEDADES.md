@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Gasta menos datos: al salir y volver a la app ya no baja otra vez lo que ya tenías.
+- Gasta menos batería después de una videollamada por Bluetooth.
+- El título de la lista dice «Chats» en todos los idiomas.
+</es-419>
+<it-IT>
+- Consuma meno dati: uscendo e rientrando nell’app non scarica di nuovo ciò che avevi già.
+- Consuma meno batteria dopo una videochiamata via Bluetooth.
+- Il titolo della lista ora è «Chat», non «Contatti».
+</it-IT>
+<en-US>
+- Uses less data: leaving and returning to the app no longer downloads what you already had.
+- Uses less battery after a Bluetooth video call.
+- The list title now says “Chats” instead of “Contacts”.
+</en-US>
+<pt-BR>
+- Gasta menos dados: ao sair e voltar ao app, ele não baixa de novo o que você já tinha.
+- Gasta menos bateria depois de uma videochamada por Bluetooth.
+- O título da lista agora é «Conversas», não «Contatos».
+</pt-BR>
+<fr-FR>
+- Moins de données : quitter puis rouvrir l’app ne retélécharge plus ce que vous aviez déjà.
+- Moins de batterie après un appel vidéo par Bluetooth.
+- Le titre de la liste est maintenant « Discussions » et non « Contacts ».
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4027 (audio perdido, textos que esperaban y palomitas de llamada; 1-01-2027)
+
+<es-419>
 - Un audio o una foto ya no se pierde si se lee el aviso antes de bajarlo.
 - Los mensajes y las sacudidas ya no se quedan «cargando» cuando una parte de internet no responde.
 - Las palomitas de una llamada dicen la verdad: una si salió, dos si le llegó, azules solo si contestó.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Messages et secousses ne restent plus « en chargement » quand une partie d’internet ne répond pas.
 - Les coches d’un appel disent la vérité : une s’il est parti, deux s’il est arrivé, bleues seulement s’il a répondu.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4025 (medidor de red por horas y el tentáculo; 30-12-2026)
 

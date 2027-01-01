@@ -21,7 +21,7 @@ export default {
 
   // Pantalla principal: navegación y lista de contactos (Fase 2a)
   est_btn: "الحالات",
-  nav_contactos: "جهات الاتصال",
+  nav_contactos: "الدردشات",
   nav_compartir: "مشاركة",
   cam_video: "فيديو",
   cam_foto: "صورة",
