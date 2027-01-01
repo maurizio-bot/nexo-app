@@ -72,7 +72,7 @@ function _row(nx) {
 function _isNx(nx) { return /^(nx|gr)[0-9a-z]{8}$/.test(String(nx || '')); }
 
 /** Salió un mensaje propio (primera vez que se ve su estado). via = camino al mandarlo. */
-export function cuadreSent(nx, id, via) {
+export function cuadreSent(nx, id, via, t0) {
   if (!_isNx(nx) || !id) return;
   var fr = _fx(id, false); if (fr && !fr.nx) { fr.nx = nx; if (fr.v0 === '?') fr.v0 = via || '?'; } // el progreso del archivo llegó antes (también si ya estaba contado)
   var s = _today(); if (s.open[id] || _sentIds.has(id)) return;
@@ -80,7 +80,7 @@ export function cuadreSent(nx, id, via) {
   var f = _fileIds.has(id) ? 1 : 0, r = _row(nx);
   if (f) r.tf++; else r.tt++;
   var v = via || '?'; r.vo[v] = (r.vo[v] || 0) + 1;
-  s.open[id] = [nx, Date.now(), f, 0, String(via || '?').slice(0, 12)];
+  s.open[id] = [nx, t0 || Date.now(), f, 0, String(via || '?').slice(0, 12)];
   var ks = Object.keys(s.open); if (ks.length > OPEN_MAX) delete s.open[ks[0]];
   _save();
 }

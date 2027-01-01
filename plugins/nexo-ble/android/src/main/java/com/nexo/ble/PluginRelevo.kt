@@ -22,6 +22,7 @@ private fun NexoBlePlugin.escuchaDice(): JSObject {
     return JSObject().put("corre", n?.running == true).put("listos", l.size).put("urls", JSArray(l)).put("llamada", BleService.inCall)
 }
 internal fun escuchaCambio() { relevoHilo.post { NexoBlePlugin.live?.let { it.notifyListeners("onNetBgEscucha", it.escuchaDice()) } } }
+internal fun escuchaToca() { relevoHilo.post { NexoBlePlugin.live?.let { if (it.appInBackground) it.notifyListeners("onNetBgEscucha", it.escuchaDice().put("toca", true)) } } } // F-274
 internal fun escuchaGuardo() { relevoHilo.post { NexoBlePlugin.live?.let { if (it.appInBackground) it.avisaApp() } } }
 internal fun NexoBlePlugin.netBgEscuchaImpl(call: PluginCall) {
     call.getArray("vale")?.let { a -> NexoBlePlugin.netBgShared?.vale((0 until a.length()).map { a.optString(it) }); return call.resolve(escuchaDice()) } // F-266: los que la app sigue oyendo

@@ -18,6 +18,13 @@ import kotlin.test.*
  *  E1 qué relés oye ya de verdad (con lo guardado entregado), que uno cayó, que volvió y que paró; E2 con la app suelta, avisa de lo que guarda.
  */
 class NetBgEscuchaTest {
+    // E9 (F-274): a los 30 s de oír en 2 o más, se le dice a la app que suelte, y otra vez cada 30 s; si ya soltó u oye en menos, no
+    @Test fun e9_elPlazoDeSoltarLoLlevaElTelefono() {
+        val e = NetBgEscucha(); var n = 0; e.alTocar = { n++ }; val t = 1_000_000L
+        e.mira { listOf("a") }; e.toca(t); e.toca(t + 60_000); assertEquals(0, n); e.mira { listOf("a", "b") }
+        e.toca(t + 60_000); e.toca(t + 89_999); assertEquals(0, n); e.toca(t + 90_000); assertEquals(1, n); e.toca(t + 100_000); assertEquals(1, n); e.toca(t + 120_000); assertEquals(2, n)
+        e.suelta = true; e.toca(t + 300_000); e.suelta = false; e.toca(t + 300_000); e.toca(t + 329_000); assertEquals(2, n); e.toca(t + 330_000); assertEquals(3, n)
+    }
     private val helper = File("netbg_helper.mjs").absoluteFile
     private val A = "nxaaaaaaaa"; private val B = "nxbbbbbbbb"
 

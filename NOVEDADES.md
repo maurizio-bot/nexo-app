@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Los mensajes a alguien que está cerca con la app en segundo plano llegan más rápido y gastan menos batería.
+- Con la app en segundo plano, Nexbeat baja menos cosas repetidas.
+- Si tu Wi-Fi se queda sin internet, la app pasa a tus datos en segundos.
+</es-419>
+<it-IT>
+- I messaggi a chi è vicino e ha l’app in secondo piano arrivano prima e consumano meno batteria.
+- Con l’app in secondo piano, Nexbeat scarica meno cose ripetute.
+- Se il Wi-Fi resta senza internet, l’app passa ai dati in pochi secondi.
+</it-IT>
+<en-US>
+- Messages to someone nearby with the app in the background arrive faster and use less battery.
+- With the app in the background, Nexbeat downloads fewer repeated things.
+- If your Wi-Fi loses internet, the app switches to mobile data within seconds.
+</en-US>
+<pt-BR>
+- As mensagens para quem está perto com o app em segundo plano chegam mais rápido e gastam menos bateria.
+- Com o app em segundo plano, o Nexbeat baixa menos coisas repetidas.
+- Se o Wi-Fi ficar sem internet, o app passa para os dados em segundos.
+</pt-BR>
+<fr-FR>
+- Les messages à une personne proche dont l’app est en arrière-plan arrivent plus vite et consomment moins de batterie.
+- En arrière-plan, Nexbeat télécharge moins de choses en double.
+- Si le Wi-Fi n’a plus internet, l’app passe aux données en quelques secondes.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4032 (el chat y la lista dicen el mismo camino, avisos que no tapan el nombre; 1-01-2027)
+
+<es-419>
 - El icono de conexión del chat y el aro de la lista ahora dicen siempre lo mismo.
 - Los avisos ya no tapan el nombre de tu contacto.
 - Al volver de un chat, la lista ya no da un salto.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Les avis ne cachent plus le nom de votre contact.
 - Au retour d’une discussion, la liste ne saute plus.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4029 (menos datos al salir y volver, «Chats» en todos los idiomas; 1-01-2027)
 

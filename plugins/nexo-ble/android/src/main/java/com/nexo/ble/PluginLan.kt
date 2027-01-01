@@ -203,6 +203,7 @@ internal fun NexoBlePlugin.lanSendImpl(call: PluginCall) {
     val nx = call.getString("nx") ?: run { call.reject("nx requerido"); return }
     val content = call.getString("content") ?: run { call.reject("content requerido"); return }
     val hub = lanHub ?: run { call.reject("Wi-Fi no iniciado", "LAN_DOWN"); return }
+    if (appInBackground) ConfirmaDormida.salio(content) // F-273
     lanSendExec.execute {
         if (hub.send(nx, content)) call.resolve(JSObject().put("sent", true))
         else call.reject("Sin conexión Wi-Fi con $nx", "LAN_DOWN")

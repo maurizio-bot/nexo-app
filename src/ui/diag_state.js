@@ -114,6 +114,8 @@ function _nxOfDev(bi, dev) {
   if (m) return m[1];
   try { return _normId(bi && bi._macToNexoId && bi._macToNexoId.get(_normMac(d))); } catch (e) { return ''; }
 }
+// F-277: desde que la persona tocó enviar (el número del mensaje lleva esa hora), no desde que salió por un camino: un texto de 43 s contaba 2,6
+function _tocoAt(id, now) { var h = /^msg(\d{13})/.exec(id), t = h ? Number(h[1]) : 0; return t > now - 86400000 && t < now ? t : now; }
 function _onStatus(e) {
   var d = e && e.detail; if (!d || !d.msgId || !d.status) return;
   var id = String(d.msgId); if (/^(kx_|ack_|ping|gm)/.test(id)) return;
@@ -140,11 +142,11 @@ function _onStatus(e) {
     }
     var nx = (dev ? _nxOfDev(bi, dev) : '') || _nxOfMsg(bi, id);
     var via0 = 'none'; try { if (nx && bi && typeof bi.linkOf === 'function') via0 = bi.linkOf(nx); } catch (e2) {}
-    tr = { nx: nx, t0: now, via0: via0, ev: [] };
+    tr = { nx: nx, t0: _tocoAt(id, now), via0: via0, ev: [] };
     _trace.set(id, tr);
     try { if (typeof window.NEXO_noteSent === 'function') window.NEXO_noteSent(via0, nx, id); } catch (eS) {} // 3259: salió por este camino
-    _dlpPut(id, via0, now);
-    try { cuadreSent(nx, id, via0); } catch (eQ) {} // 01-12: cuadre por contacto
+    _dlpPut(id, via0, tr.t0);
+    try { cuadreSent(nx, id, via0, tr.t0); } catch (eQ) {} // 01-12: cuadre por contacto
     if (_trace.size > TRACE_MAX) _trace.delete(_trace.keys().next().value);
   }
   if (!tr.nx) tr.nx = (dev ? _nxOfDev(bi, dev) : '') || _nxOfMsg(bi, id);

@@ -14,6 +14,10 @@ object ConfirmaDormida {
     private val m = object : LinkedHashMap<String, IntArray>(16, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, IntArray>?) = size > MAX }
     @Synchronized fun nota(nx: String, q: Que) { if (nx.isNotEmpty()) m.getOrPut(nx.lowercase()) { IntArray(Que.values().size) }[q.ordinal]++ }
     @Synchronized fun resumen(): Map<String, String> = m.mapValues { (_, n) -> Que.values().filter { n[it.ordinal] > 0 }.joinToString(", ") { "${it.txt} ${n[it.ordinal]}" } }
+    // F-273: las últimas ✓✓ que mandó la app estando detrás (lo que escribe al Bluetooth o al Wi-Fi local), para saber si confirmó ese mensaje
+    private val salidas = ArrayDeque<String>()
+    @Synchronized fun salio(texto: String) { if (texto.length > 8000 || !texto.contains("\"type\":\"ack")) return; salidas.addLast(texto); while (salidas.size > 60) salidas.removeFirst() }
+    @Synchronized fun salioDe(id: String): Boolean = id.isNotEmpty() && salidas.any { it.contains(id) }
     // de quién y qué mensaje se dejó a la app, y desde cuándo (solo en memoria)
     private val dejados = object : LinkedHashMap<String, Long>() { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Long>?) = size > 200 }
     @Synchronized fun deja(nx: String, id: String, now: Long) { val k = nx.lowercase() + "|" + id; if (k !in dejados) dejados[k] = now }

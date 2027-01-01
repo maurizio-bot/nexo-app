@@ -85,6 +85,7 @@ internal fun NexoBlePlugin.withMacFor(rawDeviceId: String, then: (String?) -> Un
 internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
     val rawDeviceId = call.getString("deviceId") ?: ""
     val message = call.getString("message") ?: call.getString("content") ?: ""
+    if (appInBackground) ConfirmaDormida.salio(message) // F-273
 
     if (rawDeviceId.isEmpty()) {
         call.reject("deviceId requerido")

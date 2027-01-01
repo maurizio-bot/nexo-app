@@ -44,6 +44,7 @@ export const netOida = {
   /** Lo que dice el teléfono de su escucha. */
   _oidaDice(x) {
     this._valeMira(x);
+    if (x && x.toca && !this._oida && _oculta()) { clearTimeout(this._oidaT); this._oidaT = null; this._oidaSuelta(); return; } // F-274: el plazo lo lleva él, mis relojes pueden estar parados
     var bien = !!x && x.corre === true && !x.llamada, n = bien ? Number(x.listos) || 0 : 0;
     if (this._oida) { if (n < OIDA_SIGUE || !_oculta()) this._oidaReabre('el teléfono oye en ' + n + ' relé(s)'); else this._oidaAjusta(x); return; } // i18n-ok: registro
     if (n < OIDA_SIGUE || !_oculta()) { this._oidaFin(); this._oidaLarga(); return; }

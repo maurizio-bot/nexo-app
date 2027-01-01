@@ -53,7 +53,8 @@ private fun NexoBlePlugin.laDormida(): Dormida = dormida.de(this) {
         log = { msg -> remLog("INFO", "BG", msg) },
         now = { android.os.SystemClock.elapsedRealtime() },
         deLaApp = { t -> if (t.entero) ConfirmaDormida.deja(t.info.from, t.info.msgId, android.os.SystemClock.elapsedRealtime()) },
-        vuelve = { t -> ConfirmaDormida.copia(t.info.from, t.info.msgId, android.os.SystemClock.elapsedRealtime()) }
+        vuelve = { t -> ConfirmaDormida.copia(t.info.from, t.info.msgId, android.os.SystemClock.elapsedRealtime()) },
+        confirmado = { t -> ConfirmaDormida.salioDe(t.info.msgId) }
     ))
 }
 internal fun porLan(link: String): String? = if (link.startsWith("lan:")) link.substring(4) else null

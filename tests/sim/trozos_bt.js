@@ -56,13 +56,15 @@ class TrozosBt {
 }
 
 class TrozosDormida {
-  constructor(pregunta, atiende, vuelve) { this.vuelve = vuelve; this.dejados = new Map(); this.pregunta = pregunta; this.atiende = atiende; this.cola = []; this.vivaAt = 0; }
+  constructor(pregunta, atiende, vuelve, confirmado) { this.confirmado = confirmado; this.vuelve = vuelve; this.dejados = new Map(); this.pregunta = pregunta; this.atiende = atiende; this.cola = []; this.vivaAt = 0; }
   llega(t) {
     // Kotlin F-217 (vuelve): dejado a la app hace ≥ 3 s y vuelve a llegar
     if (this.vuelve && t.entero && !t.repaso && Date.now() - (this.dejados.get(t.info.from + '|' + t.info.msgId) || Infinity) >= 3000) { this.atiende(t); return; }
     if (this.congelada) { this.atiende(t); return; }
     if (!t.entero && !this.preguntando && Date.now() - this.vivaAt <= VALE_MS) return;
-    this.cola.push(t);
+    // Kotlin F-273 (respalda): a los 500 ms, si la app no mandó su ✓✓, el nativo
+    if (this.confirmado && t.entero) { const r = () => { const k = t.info.from + '|' + t.info.msgId; if (!this.confirmado(t)) this.atiende(t); else if (!this.dejados.has(k)) this.dejados.set(k, Date.now()); }; if (t.repaso) r(); else setTimeout(r, 500); }
+    else this.cola.push(t);
     if (this.preguntando) return;
     const v = this.preguntando = {};
     this.pregunta(() => { this.congelada = false; this.preguntando = null; this.vivaAt = Date.now(); this.cola.forEach((x) => { const k = x.entero && x.info.from + '|' + x.info.msgId; if (k && !this.dejados.has(k)) this.dejados.set(k, Date.now()); }); this.cola = []; });

@@ -160,7 +160,7 @@ export const netRelays = {
       // 01-12 (dueño 28-11 «el diagnóstico debe salir completo»; diag. S24 3190 30-11 21:44: 6 de 9 relés cerrados con buen Wi-Fi y ninguna
       // línea que dijera por qué): cuándo se cerró o no llegó a abrir y cuándo se reintenta (una línea por relé cada minuto como mucho)
       if (!r.gw) {
-        self._salidaTick(); // F-BTSINRED-b
+        self._salidaTick(); if (!was) self._noAbreNinguno(); // F-BTSINRED-b, F-277
         r.closedAt = Date.now();
         if (!r._sidelined && r.closedAt - (r._closeSaid || 0) > 60000) {
           r._closeSaid = r.closedAt;

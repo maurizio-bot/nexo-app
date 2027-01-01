@@ -14,6 +14,7 @@
 //  S19 con todos sueltos, él deja de oír uno → la app retoma ese y solo ese, pidiendo lo suyo; si él lo recupera en segundos, no;
 //  S20 con uno propio, lo chico sale por el teléfono y lo grande reabre todos; si el propio se cae, vuelve solo él y nadie queda «sin internet»;
 //  S21 al volver a la vista, los tres;  S23 el que se quedó se cae y él ya lo oye: no se reabre;  S22 el diagnóstico dice que la soltó porque la oye el teléfono, cuántas veces, qué relé faltaba y con qué versión.
+//  S24 con los relojes de la app parados, la suelta cuando se lo dice el teléfono;
 //  S5 el teléfono baja de 2 relés, para o no contesta → reabre;  S6 vuelve a los 2 s de soltar → conexiones y suscripción otra vez.
 // (S3, un texto en pleno cambio, necesita dos teléfonos: aparte.) Los 30 s se adelantan a mano: la prueba no espera al reloj. Uso: node relevoida.js
 'use strict';
@@ -31,7 +32,7 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   const caso = async (n, prueba) => {
     vis = 'visible'; plazo = null; const rel = [new NostrRelay(), new NostrRelay(), new NostrRelay()], urls = []; for (const x of rel) urls.push(await x.start()); window.NEXO_NET_RELAYS = urls; oyen = [];
     const nat = { corre: true, listos: 0, llamada: false, mudo: false, dice: () => {}, nuevo: () => {}, evs: [], urls: null };
-    const estado = () => ({ corre: nat.corre, listos: nat.listos, llamada: nat.llamada, urls: nat.urls || urls.slice(0, nat.listos), faltan: nat.faltan });
+    const estado = () => ({ corre: nat.corre, listos: nat.listos, llamada: nat.llamada, urls: nat.urls || urls.slice(0, nat.listos), faltan: nat.faltan, toca: nat.toca });
     const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: (e, f) => { if (e === 'onNetBgEscucha') nat.dice = () => f(estado()); if (e === 'onNetBgNuevo') nat.nuevo = f; }, netBgConfig: async () => ({}), netBgDrain: async () => ({ events: nat.evs.splice(0) }), netBgSuelta: async () => ({ seguia: true }), netBgEscucha: async () => { if (nat.mudo) throw new Error('mudo'); return estado(); } };
     window.Capacitor = { Plugins: { NexoBLE: pl } }; global.Capacitor = window.Capacitor;
     const ble = { localNexoId: 'nxa0000001', getBLEContacts: () => [], _blobIn: new Map(), ackSystem: { _blobOutRunning: new Map() } }, net = new NetLink(ble); net._helloAll = () => {};
@@ -180,8 +181,14 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   await caso('S22', async (c) => {
     window.NEXO_BUILD = '4001'; const m = await importSrc('net/net_medida.js'); await parte(c); await sleep(5200); pon('visible'); await espera(c.suscrita, 10000); const t = r.S22_dice = m.medidaTexto().split('\n').filter((x) => /la oye el teléfono|escuchó solo el teléfono|4001/.test(x)).join(' / ').slice(0, 700);
     window.NEXO_BUILD = '4002'; const t2 = m.medidaTexto(); delete window.NEXO_BUILD;
-    r.S22_pasos = [/cortes:[^/]*la oye el teléfono 1/.test(t), /versión 4001[^/]*parte 1/.test(t), /127\.0\.0\.1:\d+ \(firma por partes\)/.test(t), !/4001/.test(t2), /siguió despierta 5 s de 5 s/.test(t)]; return r.S22_pasos.every(Boolean);
+    r.S22_pasos = [/cortes:[^/]*la oye el teléfono 1/.test(t), /versión 4001[^/]*parte 1/.test(t), /127\.0\.0\.1:\d+ \(firma por partes\)/.test(t), !/versión 4001/.test(t2), /siguió despierta 5 s de 5 s/.test(t)]; return r.S22_pasos.every(Boolean);
   });
-  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
+  // S24 (F-274, S24 30 y 31-12: sus conexiones abiertas 4,4 h y 1,7 h con la app detrás): los relojes de la app, parados; a los 30 s se lo dice el teléfono
+  await caso('S24', async (c) => {
+    await espera(() => !c.net._oidaOcupada(), 5000); c.nat.listos = 3; c.nat.dice(); await sleep(300); const antes = c.abiertas(); // nadie dispara el plazo
+    c.nat.toca = true; c.nat.dice(); await espera(() => c.enRele() === 0, 5000); const suelta = c.abiertas(); c.nat.dice(); await sleep(200);
+    pon('visible'); const vuelve = await espera(c.suscrita, 10000); r.S24_pasos = [antes === 3, suelta === 0, vuelve, c.abiertas() === 3]; return r.S24_pasos.every(Boolean);
+  });
+  const ok = ['S24', 'S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
   console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { process.stdout.write('RELEVOIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });

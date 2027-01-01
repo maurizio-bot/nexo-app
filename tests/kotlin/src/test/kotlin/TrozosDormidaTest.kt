@@ -61,6 +61,13 @@ class TrozosDormidaTest {
         en.llega(entero("x")); en.llega(entero("y")); en.llega(entero("x", de = "nx87654321"))
         assertEquals(listOf("disco x", "ok x", "disco y", "ok y", "disco x", "ok x"), e2)
     }
+    // F-273: la web contesta que corre y no confirma: a los ENTERO_MS lo hace el nativo, sin esperar a la copia siguiente. Si la app confirmó, nada
+    @Test fun entero_laAppContestaYNoConfirma_loConfirmaElNativo_ySiConfirmoNo() {
+        val dejo = mutableListOf<String>(); val ya = mutableSetOf<String>()
+        val x = TrozosDormida(pregunta = { v -> v() }, luego = { ms, f -> plazos.add(t + ms to f) }, atiende = { hechos.add(it.json) }, log = {}, now = { t }, deLaApp = { dejo.add(it.json) }, confirmado = { it.json in ya })
+        x.llega(entero("mudo")); x.llega(entero("dicho")); ya.add("dicho"); pasa(TrozosDormida.ENTERO_MS - 1); assertEquals(emptyList<String>(), hechos)
+        pasa(1); assertEquals(listOf("mudo"), hechos); assertEquals(listOf("dicho"), dejo); pasa(2000); assertEquals(listOf("mudo"), hechos)
+    }
     @Test fun loQueEspera_tieneTope() {
         val g = "x".repeat(1_500_000); repeat(4) { llega(g) }; pasa(1500)
         assertEquals(2, hechos.size)

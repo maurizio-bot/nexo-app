@@ -1,4 +1,4 @@
-import { _plugin, _nid, _relayHost } from './net_link_shared.js';
+import { _plugin, _nid, _relayHost, NO_NET_EVERY_MS } from './net_link_shared.js';
 import { medOida } from './net_medida.js';
 
 // ---------- Decisión 13A del dueño (23-11, T-X1): «Usar Tor siempre» = TODO lo de internet por Tor ----------
@@ -7,7 +7,7 @@ import { medOida } from './net_medida.js';
 // relé se abre por la parte nativa (PluginTor: torConnect{url, ws} / torSend{ws} / torDrop{ws}, avisos onTorWs). Si Tor aún no está
 // listo, se ESPERA (el relé queda sin abrir y se reintenta a los pocos segundos): nunca se sale directo. Si un relé no acepta
 // conexiones desde Tor, se cae como cualquier relé caído y se usan los demás (y los de reserva).
-var _torWsSeq = 0, TEL_MIN = 4; // TEL_MIN: como NetBgDescansa.MINIMO
+var NO_ABREN = 3, _torWsSeq = 0, TEL_MIN = 4; // TEL_MIN: como NetBgDescansa.MINIMO
 var CARO_KEY = 'nexo_rele_caro', CARO_MS = 7 * 86400000; // relés que piden varias firmas: se recuerdan 7 días para saberlo al abrir la app desde cerrada
 // F-86: datos = true → por la red de datos móviles (Wi-Fi sin internet), no por Tor
 function TorWs(net, url, datos) {
@@ -139,6 +139,15 @@ export const netTor = {
     if (this.torAlways()) return; // Tor va por la red que use el teléfono: nada que reabrir
     console.log('[NET] ' + (on ? 'Wi-Fi sin internet: los relés van por datos móviles' : 'Los relés dejan los datos móviles de reserva')); // i18n-ok: registro
     if (on || type) this._onNetChange({ prev: on ? 'wifi' : 'cell', type: on ? 'cell' : type }); // sin tipo: lo dirá el aviso de cambio de red
+  },
+  // F-277: el repaso va cada 15 s y con el Wi-Fi sin salida los relés fallan en el acto: se esperaba al segundo repaso. Si ya fallaron NO_ABREN y no hay
+  // ninguno abierto, se dice ya (como mucho cada NO_NET_EVERY_MS). No decide nada: el teléfono prueba los relés por ese Wi-Fi antes de pasar a datos
+  _noAbreNinguno() {
+    if (this.wifi !== true || this._datos === true || this.online() || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    var n = 0, now = Date.now(), st = this._noNetSt || (this._noNetSt = {});
+    this.relays.forEach(function(r) { if (!r.gw && !r.ws && r.fails > 0) n++; });
+    if (n < NO_ABREN || (st.saidAt && now - st.saidAt < NO_NET_EVERY_MS)) return;
+    st.saidAt = now; this._sospechaWifi('reles');
   },
   // F-86: con Wi-Fi, ningún relé abre o un envío se quedó sin respuesta → Android lo comprueba y el nativo hace su comprobación corta
   _sospechaWifi(why) {

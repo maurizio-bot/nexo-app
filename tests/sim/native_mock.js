@@ -1357,6 +1357,9 @@ class NativePhone {
   }
   // Kotlin F-217: lo dejado a una app que contesta y no confirma, el nativo lo guarda y lo confirma (se lee de él). jsContesta: esa app
   static respaldo() { return /vuelve = \{ t -> /.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTrozos.kt'), 'utf8')); }
+  // Kotlin F-273 (ConfirmaDormida.salio): las ✓✓ que mandó la app estando detrás. Se lee de él
+  static sinEsperar() { return /confirmado = \{ t -> ConfirmaDormida\.salioDe/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTrozos.kt'), 'utf8')); }
+  _ackApp(c) { if (this.appActive === false && String(c).indexOf('"type":"ack') >= 0) { const l = this._acksApp || (this._acksApp = []); l.push(String(c)); if (l.length > 60) l.shift(); } }
   _enteroDormida(link, json, info, repaso) {
     if (this.appActive !== false || this.closedMode) return;
     const d = this._laDormida(), k = String(info.from).toLowerCase() + '|' + info.msgId + '|' + NativePhone.claveEntera(json);
@@ -1408,7 +1411,7 @@ class NativePhone {
       if (!x.entero) { tr.llega(x.link, x.json, x.info, x.sello); return; }
       if (!enteros.has(x.entero)) { this._frozenKeep(x.link, x.json); enteros.add(x.entero); }
       if (/^lan:/.test(x.link)) this._sendDeliveredAckLan(x.link.slice(4), x.info); else this._sendDeliveredAck(x.link, x.info);
-    }, NativePhone.respaldo());
+    }, NativePhone.respaldo(), NativePhone.sinEsperar() ? (x) => (this._acksApp || []).some((c) => c.indexOf(x.info.msgId) >= 0) : null);
     this._dormida.enteros = enteros;
     return this._dormida;
   }
@@ -2284,6 +2287,7 @@ class NativePhone {
         let message = c.getString('message');
         if (message == null && self.opts.readsContentFallback) message = c.getString('content');
         if (message == null) message = '';
+        self._ackApp(message);
         if (!raw) return c.reject('deviceId requerido');
         if (classify(raw) === 'invalid') return c.reject('ID invalido: no es NXID ni MAC', 'INVALID_DEVICE_ID');
         setTimeout(() => { // mainHandler.post
@@ -2876,7 +2880,7 @@ class NativePhone {
       }),
       lanSend: wrap('lanSend', (c, a) => {
         const peer = self.lanConns && self.lanConns.get(String(a.nx || '').toLowerCase());
-        const content = String(a.content || '');
+        const content = String(a.content || ''); self._ackApp(content);
         const porAw = !!(peer && self.awRed && self.awRed.has(peer.lan && peer.lan.nx)); // F-38
         if (!peer || (!self.wifiNet && !porAw)) return c.reject('Sin conexión Wi-Fi con ' + a.nx, 'LAN_DOWN');
         self.stats.lanOut = (self.stats.lanOut || 0) + 1; self.stats.lanOutBytes = (self.stats.lanOutBytes || 0) + content.length;

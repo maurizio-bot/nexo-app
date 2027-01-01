@@ -6,6 +6,7 @@
 //  R3 la 1.ª ✓✓ de un texto se pierde por el aire: la copia siguiente se confirma, sin esperar a que B vuelva;
 //  R4 B vuelve: los textos están una vez cada uno;
 //  R6 el buzón de B guarda cada texto una vez, aunque cada reenvío lleve otra hora y otro número;
+//  R7 (F-273) B parada pero que contesta «corro» (así estaban el S23 y el S24): una copia de cada texto y ✓✓ en menos de 1,5 s;
 //  R5 B en segundo plano SIN congelar: lo confirma la app y su buzón queda vacío.
 // Uso: node repetidosbt.js <dir_build>
 'use strict';
@@ -97,7 +98,11 @@ const check = (id, ok, msg) => { res.push(!!ok); console.log((ok ? 'OK  ' : 'FAI
   nB.setFrozen(false); nB.setAppActive(true); await sleep(6000);
   const veces = []; for (const t of T.concat('viva', 'cinco')) veces.push(await deB(t));
   check('R4', veces.every((x) => x === 1), 'en el chat de B, veces cada uno: ' + veces.join(', '));
-  const ok = res.length === 6 && res.every(Boolean);
+  // R7 (F-273, 29-12: cada texto salía 4 veces y su ✓✓ a los 3,8 s): B detrás y PARADA, pero a «¿corres?» contesta que sí
+  nB.setAppActive(false); nB.jsContesta = true; nB.setFrozen(true); const P = ['seis', 'siete', 'ocho'], t7 = [], n7 = [];
+  for (const t of P) { sendText(A, t); t7.push(await espera(visto(t), 20000)); await sleep(300); } await sleep(1500); for (const t of P) n7.push(await cuantas(t));
+  check('R7', n7.every((x) => x === 1) && t7.every((x) => x !== null && x < 1500), 'parada que contesta: copias ' + n7.join(', ') + '; ms hasta ✓✓ ' + t7.join(', '));
+  const ok = res.length === 7 && res.every(Boolean);
   if (!ok || process.env.VER) console.log(logs.slice(-40).join('\n'));
   console.log('REPETIDOSBT ' + JSON.stringify({ prueba: 'repetidosbt', build: path.basename(buildDir), resultado: ok ? 'OK' : 'FALLO' }));
   process.exit(ok ? 0 : 1);

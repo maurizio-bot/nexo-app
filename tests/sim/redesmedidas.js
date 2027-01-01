@@ -69,6 +69,10 @@ const { importSrc } = require('./srcmod');
     r.R7_desalojada_cuenta = /sin camino al salir: salieron \d+, con ✓✓ 2 .*con la app dormida 1/.test(lines());
     st.forEach((fn) => fn({ detail: { msgId: 'msg7perdidatraz01', status: 'read' } }));
     r.R7_no_cuenta_dos_veces = /sin camino al salir: salieron \d+, con ✓✓ 2 /.test(lines());
+    // R11 (F-277: un texto que llegó a los 43 s salía como «máx. 2,6 s»): el reloj empieza cuando la persona toca enviar (la hora del número del mensaje)
+    window.bleInterface.linkOf = () => 'jump'; const id11 = 'msg' + (Date.now() - 43000) + 'abcdefghi'; window.bleInterface.ackSystem.pendingAcks.set(id11, { deviceId: 'AA:BB:CC:DD:EE:01' });
+    ['sent', 'delivered'].forEach((status) => st.forEach((fn) => fn({ detail: { msgId: id11, status } })));
+    r.R11_desde_que_toca_enviar = /puente de otro NEXO: salieron \d+, con ✓✓ \d+.*más 1 .*máx\. 43/.test(lines());
     // R10 (diag_resumen_10-12 #4: «4 sin ✓✓ sin camino al salir» sin decir a quién): el que sigue sin ✓✓ sale con su destinatario y su edad;
     // los que ya llegaron (msg6, msg7) no
     window.bleInterface.linkOf = () => 'none'; window.bleInterface.ackSystem.pendingAcks.set('msg8sinpalomas01', { deviceId: 'AA:BB:CC:DD:EE:01' });
