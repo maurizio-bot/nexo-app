@@ -376,6 +376,9 @@ export const netPublish = {
     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
     return { p: p, keys: keys };
   },
+  // F-290: está con internet prestado: oye UN relé, el que le abre quien se lo presta, y no el que anunció: se le publica en todos los míos. Antes, solo en
+  // dos de los que anunció: si no era uno de esos, el texto quedaba «guardado donde lee» y no le llegaba hasta tener internet propio (o > 3 min)
+  _porPrestado(nx) { var p = this.peers && this.peers.get(_nidLc(nx)); return !!(p && p.gw); },
   // Dónde lee este contacto (su último anuncio, si sigue vigente y cruza con lo mío) o null (= no lo sé: a todos los míos, como hasta la 3167)
   peerReads(nx) {
     var a = this.state && this.state.peerLee && this.state.peerLee[nx];
@@ -811,7 +814,7 @@ export const netPublish = {
 
   // 02-12: candidatos de un envío (los abiertos que publican; con nx y su anuncio, los que él lee) → ms hasta que alguno tenga sitio
   _slotWait(only, prio, nx) {
-    var self = this, now = Date.now(), lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null, list = [];
+    var self = this, now = Date.now(), lee = (nx && !only && !self.gwOnly() && !self._porPrestado(nx)) ? self.peerReads(nx) : null, list = [];
     self.relays.forEach(function(r, u) { if (r.open && r.ws && !r.gw && (lee ? lee.indexOf(u) >= 0 : !r.lo) && (!only || only.indexOf(u) >= 0) && !self.relayCooling(r, now)) list.push({ r: r, u: u }); });
     if (!list.length) return 0;
     var w = self._relaySlotIn(list, now, prio);
@@ -844,7 +847,7 @@ export const netPublish = {
     if (noGw && this.gwOnly()) return Promise.reject(Object.assign(new Error('Rechazado por los relés: en espera (internet prestado recortado)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev), senal = prio === 'llamada', pausadosS = []; // F-76: relés en pausa por los que una señal de llamada puede salir
-      var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
+      var lee = (nx && !only && !self.gwOnly() && !self._porPrestado(nx)) ? self.peerReads(nx) : null;
       var lee0 = lee;
       if (lee && self._repToV(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); if (self._nlTodos(nx, lee)) lee = lee0; } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
       if (lee0 && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.delete(ev.id); if (lee && lee.length < lee0.length) { re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } } // ¿quedó solo en el par? (net_cal.calGuardado)
