@@ -74,7 +74,10 @@ const { importSrc } = require('./srcmod');
   ok('L3_se_olvida', huecos(x).length === 6 && leidos.filter((f) => f.includes(x)).length === l0 && huecos(nxs[1]).length === 8, huecos(x).length + ' ' + huecos(nxs[1]).length);
   arriba.delete(x); bi._rutaElegir(x, 'text'); const t1 = now; await pasa(19000); const n19 = huecos(x).length; await pasa(3000); const h3 = huecos(x);
   ok('L3_otra_vez_a_los_20_s', n19 === 6 && h3.length === 7 && h3[6] - t1 > 20000, n19 + ' ' + h3.length);
-  // L4
+  // L4. F-275: los 24 chats ya caben en memoria y la app casi no lee; para que la línea salga (desde 1 por minuto) se leen otros que no estaban
+  const leo0 = leidos.length;
+  for (let i = 0; i < 80; i++) { const cx = 'nxdddd' + (1000 + i); disco.set('nexo_vault_msgs_v2_' + cx + '.json', '[]'); await V.vaultLoadMessages(cx); }
+  r.L4_lecturas = leidos.length - leo0;
   await window.__nexoPower.sample(); const l = P.powerLines().find((y) => /^tiempo con la app a la vista/.test(y)) || '', sale = sinUso('  ' + l); r.linea = l; r.sale = sale;
   ok('L4_en_el_diagnostico', /min · lecturas de chats: [\d,]+ por min$/.test(l), l);
   ok('L4_en_lo_que_se_manda', /lecturas de chats/.test(sale) && !/tiempo con la app/.test(sale), sale);
