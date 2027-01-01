@@ -65,6 +65,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     
     <!-- Almacenamiento para grabar video persistente -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- 04-12 (Play: «permisos de fotos y videos» solo si es la función central): QUITADOS READ_MEDIA_IMAGES/VIDEO. No los usa nada:

@@ -23,7 +23,7 @@ class AtRestPlainTest {
     private fun store(d: File, k: SecretKey) = AtRestStore(d) { k }.apply { skip = AtRestStore.NATIVE_PLAIN; migrateOnly = { it.startsWith("nexo_") } }
 
     @Test fun laListaCubreLosArchivosNativos() {
-        for (f in listOf(NetForApp.FILE, BgInbox.FILE, ExitReasons.FILE, "nexo_native_log.txt")) assertTrue(f in AtRestStore.NATIVE_PLAIN, f)
+        for (f in listOf(NetForApp.FILE, BgInbox.FILE, ExitReasons.FILE, "nexo_native_log.txt", "nexo_medida_red.json", "nexo_diag_cuenta.json", "nexo_diag_libro.json")) assertTrue(f in AtRestStore.NATIVE_PLAIN, f)
     }
 
     @Test fun recibidoConLaAppCerradaSobreviveALaMigracion() {

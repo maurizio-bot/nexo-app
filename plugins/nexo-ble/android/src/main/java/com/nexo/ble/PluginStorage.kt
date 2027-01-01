@@ -172,6 +172,13 @@ internal fun NexoBlePlugin.biometricAuthImpl(call: PluginCall) {
 }
 
 // Bloquear capturas y grabación de pantalla (y ocultar NEXO en "recientes")
+// Mientras se escribe un PIN o una contraseña, ninguna otra app dibuja encima (Android 12 y después); al salir del campo, todo como antes
+internal fun NexoBlePlugin.hideOverlaysImpl(call: PluginCall) {
+    val on = call.getBoolean("on", false) ?: false
+    val act = activity
+    if (act == null || android.os.Build.VERSION.SDK_INT < 31) { call.resolve(JSObject().put("on", false)); return }
+    act.runOnUiThread { val r = try { act.window.setHideOverlayWindows(on); on } catch (e: Throwable) { false }; call.resolve(JSObject().put("on", r)) }
+}
 internal fun NexoBlePlugin.setSecureScreenImpl(call: PluginCall) {
     val on = call.getBoolean("on") ?: false
     val act = activity ?: run { call.reject("sin actividad"); return }

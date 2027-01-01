@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En las videollamadas la imagen se mantiene nítida aunque la conexión falle un instante.
+- Mientras escribes tu PIN o contraseña, ninguna otra app puede ponerse encima (Android 12 o posterior).
+</es-419>
+<it-IT>
+- Nelle videochiamate l’immagine resta nitida anche se la connessione cede per un istante.
+- Mentre scrivi PIN o password, nessun’altra app può sovrapporsi (Android 12 o successivo).
+</it-IT>
+<en-US>
+- In video calls the picture stays sharp even if the connection drops for a moment.
+- While you type your PIN or password, no other app can draw on top (Android 12 or later).
+</en-US>
+<pt-BR>
+- Nas videochamadas a imagem continua nítida mesmo se a conexão falhar por um instante.
+- Enquanto você digita o PIN ou a senha, nenhum outro app pode ficar por cima (Android 12 ou mais recente).
+</pt-BR>
+<fr-FR>
+- En appel vidéo, l’image reste nette même si la connexion flanche un instant.
+- Pendant la saisie du PIN ou du mot de passe, aucune autre app ne peut s’afficher dessus (Android 12 ou plus).
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4043 (un solo permiso al empezar y saludo por video al agregar; 1-01-2027)
+
+<es-419>
 - Al instalar Nexbeat solo sale un permiso; los demás se piden cuando hacen falta.
 - Cuando agregas a alguien, puedes saludarle por video desde un aviso en el chat.
 - La primera pantalla es más simple.
@@ -38,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Quand vous ajoutez quelqu’un, vous pouvez le saluer en vidéo depuis un message dans le chat.
 - Le premier écran est plus simple.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4041 (diagnósticos sin falsas alarmas y bandeja que gasta menos; 1-01-2027)
 
