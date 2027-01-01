@@ -264,7 +264,7 @@ export class NetLink {
       var r = self.relays.get(u);
       if (!r || (!r.ws && now >= (r.retryAt || 0))) { self._connect(u); r = self.relays.get(u); if (r) r.lo = true; }
       else { r.lo = true; if ((changed || self._ayerToca(r)) && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r, 0, true); } }
-    });
+    }); if (changed) self.relays.forEach(function(r) { if (r.gw && r.open && r.ws && r.sub) self._subscribe(r, 0, true); }); // y los prestados: con internet de otro teléfono, lo de un contacto recién agregado (o el día nuevo) no se oía hasta cambiar de puente
     // En línea / desconectado
     self.peers.forEach(function(p, nx) {
       // 3050: sin relés no está «en línea por internet». 06-12 (net_pres.js): su aviso «a la vista» cuenta como oírlo (sale cada 100 s: la

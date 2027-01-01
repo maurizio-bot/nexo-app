@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Recién instalada, Nexbeat se conecta a internet mucho antes, y agregar a alguien por su enlace tarda la mitad.
+- Con internet prestado de otro teléfono: te llega lo de un contacto recién agregado y, si quien presta se va, encuentra a otro más rápido.
 </es-419>
 <it-IT>
 - Appena installata, Nexbeat si collega a internet molto prima e aggiungere qualcuno dal suo link richiede la metà del tempo.
+- Con internet prestato da un altro telefono: arrivano i messaggi di un contatto appena aggiunto e, se chi lo presta se ne va, ne trova un altro più in fretta.
 </it-IT>
 <en-US>
 - Right after installing, Nexbeat connects to the internet much sooner, and adding someone from their link takes half the time.
+- On internet shared by another phone: messages from a just-added contact arrive and, if the sharer leaves, it finds another one faster.
 </en-US>
 <pt-BR>
 - Logo após instalar, o Nexbeat se conecta à internet bem mais rápido, e adicionar alguém pelo link leva metade do tempo.
+- Com internet emprestada de outro celular: chegam as mensagens de um contato recém-adicionado e, se quem empresta sai, encontra outro mais rápido.
 </pt-BR>
 <fr-FR>
 - Juste après l’installation, Nexbeat se connecte à internet bien plus vite, et ajouter quelqu’un par son lien prend deux fois moins de temps.
+- Avec internet partagé par un autre téléphone : les messages d’un contact tout juste ajouté arrivent et, si ce téléphone s’éloigne, un autre est trouvé plus vite.
 </fr-FR>
 <!-- /APK -->
 

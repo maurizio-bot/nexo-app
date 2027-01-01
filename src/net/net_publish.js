@@ -325,6 +325,7 @@ export const netPublish = {
     if (!o.ps) {
       var te = st.peerTe || (st.peerTe = {}), v = o.te === 1;
       if (v !== !!te[nx]) { console.log('[RUTA] ' + nx + (v ? ' escucha lo mío en todos sus relés (a alguno no llego): le publico en todos los suyos' : ' vuelve a escuchar lo mío solo en el par de cada etiqueta')); ch = true; } // i18n-ok: registro
+      if (v && !te[nx]) setTimeout(function() { var b = self.ble; if (!b || typeof b._avisar !== 'function') return; if (b._resendBackoff) b._resendBackoff.delete(nx); b._avisar(nx, 'ya_en_todos'); }, 300); // F-285: lo que esperaba por ese par sale ya; los textos de antes se quedaban «cargando» otros 10 s
       if (v) te[nx] = Date.now(); else delete te[nx];
     }
     var ahora = this._nlToca(nx), di = st.teDi || (st.teDi = {});

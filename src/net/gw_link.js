@@ -536,8 +536,8 @@ export class GwLink {
   _chainNext() {
     if (_disabled() || this._realOpen() || this.bridges.size) { this._chainSince = 0; return; }
     var now = Date.now(), self = this;
-    var offer = false;
-    this.offers.forEach(function(o) { if (now - o.at <= GW_OFFER_TTL_MS && o.urls.length) offer = true; });
+    var offer = false, cerca = this._neighbors(); // solo de quien sigue cerca: la oferta del puente que se fue paraba la cadena hasta caducar (puente5.js: 88 s)
+    this.offers.forEach(function(o, nx) { if (cerca.has(nx) && now - o.at <= GW_OFFER_TTL_MS && o.urls.length) offer = true; });
     if (offer) { this.tick(); return; }
     if (!this._chainSince) this._chainSince = now;
     else if (now - this._chainSince > GW_CHAIN_MS) return; // sin suerte en 3 min: sigue el ritmo de siempre
