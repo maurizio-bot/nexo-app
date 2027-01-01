@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El diagnóstico de las llamadas cuenta bien la voz cuando empiezan por Bluetooth.
+</es-419>
+<it-IT>
+- La diagnostica delle chiamate conta bene la voce quando iniziano via Bluetooth.
+</it-IT>
+<en-US>
+- Call diagnostics now count voice correctly when a call starts over Bluetooth.
+</en-US>
+<pt-BR>
+- O diagnóstico das chamadas conta bem a voz quando elas começam por Bluetooth.
+</pt-BR>
+<fr-FR>
+- Le diagnostic des appels compte bien la voix quand ils commencent en Bluetooth.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4054 (detalle de la videollamada y grupos con internet prestado; 1-01-2027)
+
+<es-419>
 - Los mensajes de grupo llegan también a quien está usando internet prestado de otro teléfono.
 - En las videollamadas, si la imagen pierde detalle un momento, vuelve a verse bien en vez de quedarse así.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Les messages de groupe arrivent aussi à ceux qui utilisent internet partagé par un autre téléphone.
 - En appel vidéo, si l’image perd en détail un instant, elle redevient nette au lieu de rester ainsi.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4051 (primera conexión más rápida e internet prestado; 1-01-2027)
 
