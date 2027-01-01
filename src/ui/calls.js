@@ -753,7 +753,7 @@ export class Calls {
         var cam = gastoCamino(link);
         c.txBytes = c.txBytes || {}; c.txBytes[cam] = (c.txBytes[cam] || 0) + x.length;
         c.gasto = gastoSuma(c.gasto, cam, kind, x.length, false);
-        if (!kind && bytes.length > 2) st.tx = sumaTramas(st.tx, bytes); // F-126: solo lo que sale de verdad
+        var voz = kind === 'm' ? (mezclaLee(bytes) || {}).voz : kind ? null : bytes; if (voz && voz.length > 2) st.tx = sumaTramas(st.tx, voz); // F-126: solo lo que sale de verdad; también la que va junto a la imagen
       };
       if (kind === 'm') { // en binario y en una sola escritura (BinFrame.kt); mismo cifrado y mismo sello que la voz
         cuenta(out); return self.ble._sendBinaryNative(link, JSON.stringify({ v: 2, type: 'vf', c: c.id, s: seq, k: 'm' }), _b64(out), true);
