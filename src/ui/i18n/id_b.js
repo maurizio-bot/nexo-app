@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "Nanti saja",
   pri_saludo: "Halo! Sekarang aku pakai Nexbeat 👋",
   pri_espera_t: "{name} menunggu Anda",
+  pri_avisado_t: "Selesai, kami sudah memberi tahu {name}",
   pri_espera_s: "Dia mengundang Anda ke Nexbeat. Ketuk dan kalian langsung terhubung.",
   pri_hablar: "Chat dengan {name}",
   pri_luego: "Nanti",

@@ -1,6 +1,6 @@
 /**
  * F-281 parte 1 (idea del dueño 30-12; visto bueno 1-01): al quedar agregado alguien, un letrero en medio de su chat que propone saludar por video. Discreto:
- * sale una vez por contacto, dura lo que los demás letreros (toast.js, LETRERO_MS), se quita al escribir, y no toca los botones del chat ni tapa la barra
+ * sale una vez por contacto, tras el primer mensaje que le escribo (F-269, Mau 1-01: al abrirse el chat salían tres avisos juntos), dura lo que los demás letreros (toast.js, LETRERO_MS), se quita al escribir, y no toca los botones del chat ni tapa la barra
  * de texto. Tocarlo llama por video, como el botón de arriba.
  */
 import { t } from './i18n.js';
@@ -32,7 +32,9 @@ function _mira(n) {
   clearTimeout(_t); _t = null;
   var nx = _normId(_getCurrentContactId()), o = _lee(), at = o[nx]; if (!nx || !at) return;
   var c = _contacto(nx), b = window.bleInterface;
-  if (!c || Date.now() - at > CADUCA_MS || document.querySelector('#messages-container .message.own')) { _hecho(nx); return; } // ya se escribieron: no hace falta
+  var mios = document.querySelectorAll('#messages-container .message.own').length;
+  if (!c || Date.now() - at > CADUCA_MS || mios > 3) { _hecho(nx); return; } // ya platican: no hace falta
+  if (!mios) return; // tras el primer mensaje (nexo:msg:sent)
   // con la tarjeta «está cerca: prueben sin internet» puesta, no: una propuesta a la vez
   if (document.visibilityState !== 'hidden' && !document.getElementById('nx-prueba') && b && b.calls && !b.calls.call && b.calls.canCall(nx)) { _hecho(nx); _pon(nx, c); return; }
   if (n > 0) _t = setTimeout(function() { _mira(n - 1); }, MIRA_MS);
@@ -48,5 +50,6 @@ export function saludaVideoInstall() {
   });
   window.addEventListener('nexo:ble:openChat', function() { _quita(); clearTimeout(_t); _t = setTimeout(function() { _mira(VECES); }, MIRA_MS); });
   window.addEventListener('nexo:ble:closeChat', function() { _quita(); clearTimeout(_t); });
+  window.addEventListener('nexo:msg:sent', function(e) { if (_el || _normId(e && e.detail && e.detail.cid) !== _normId(_getCurrentContactId())) return; clearTimeout(_t); _t = setTimeout(function() { _mira(VECES); }, MIRA_MS); });
   document.addEventListener('input', function(e) { if (_el && e.target && e.target.id === 'message-input') _quita(); });
 }

@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "Hindi muna",
   pri_saludo: "Hi! Nasa Nexbeat na ako 👋",
   pri_espera_t: "Hinihintay ka ni {name}",
+  pri_avisado_t: "Tapos na, nasabihan na namin si {name}",
   pri_espera_s: "Inimbitahan ka niya sa Nexbeat. I-tap at konektado na kayo.",
   pri_hablar: "Kausapin si {name}",
   pri_luego: "Mamaya",

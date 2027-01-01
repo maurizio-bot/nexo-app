@@ -348,6 +348,7 @@ export default {
   pri_ahora_no: "अहिले होइन",
   pri_saludo: "नमस्ते! म पनि Nexbeat मा आएँ 👋",
   pri_espera_t: "{name} तपाईंलाई पर्खँदै हुनुहुन्छ",
+  pri_avisado_t: "भयो, हामीले {name}लाई खबर गर्‍यौं",
   pri_espera_s: "उहाँले तपाईंलाई Nexbeat मा बोलाउनुभयो। थिच्नेबित्तिकै जोडिनुहुन्छ।",
   pri_hablar: "{name}सँग कुरा गर्ने",
   pri_luego: "पछि",

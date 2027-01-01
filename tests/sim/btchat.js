@@ -169,7 +169,8 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   await A.context().setOffline(true); await sleep(8500); // al abrir sin red lo dice navigator.onLine; y que se vaya el corto
   await entra(A);
   r.C9_sale = await hasta(() => hay(A), 3000);
-  // el consejo de los gestos (pistas.js, una vez) flota arriba del chat: tampoco tapa el letrero
+  // el consejo de los gestos (pistas.js, una vez; con 10 mensajes o más) va entre los mensajes y la caja de escribir: tampoco tapa el letrero
+  await sleep(1500); await A.evaluate(() => { const mc = document.getElementById('messages-container'); for (let i = mc.querySelectorAll('.message').length; i < 10; i++) { const b = document.createElement('div'); b.className = 'message own'; b.textContent = 'hola ' + i; mc.appendChild(b); } mc.scrollTop = mc.scrollHeight; window.__nexbeatPistas.chat(); });
   r.C9_sale_consejo = await hasta(() => A.evaluate(() => !!document.getElementById('nx-pista')), 6000);
   await sleep(700);
   r.C9_consejo_debajo = await A.evaluate(() => { const p = document.getElementById('nx-pista'), l = document.getElementById('nx-btchat'); return !!p && !!l && p.getBoundingClientRect().top >= l.getBoundingClientRect().bottom; });

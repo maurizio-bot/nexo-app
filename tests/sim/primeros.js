@@ -112,7 +112,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   const idL = L.bi.localNexoId.toLowerCase();
   // C2: sale la solicitud (con el código del enlace) y NADIE se agrega solo (contraprueba: lo de antes agregaba al momento)
   r.P3_solicitud = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idL && x.inv), 40000);
-  r.P3_dice_enviada = await waitFor(() => /Solicitud enviada a Ana/.test(txt(L, 'nx-espera')), 5000);
+  r.P3_dice_enviada = await waitFor(() => /Solicitud enviada a Ana/.test(txt(L, 'nx-espera')), 5000) && /Listo, ya le avisamos a Ana/.test(txt(L, 'nx-espera')) && !/te está esperando/.test(txt(L, 'nx-espera'));
   await sleep(1500);
   r.P3_nadie_solo = !hasContact(A, idL) && !hasContact(L, idA);
   // P4: Ana la ve en su bandeja como «te mandó su solicitud con tu enlace», sin el aviso viejo «se agregó con tu enlace · Deshacer»
@@ -124,7 +124,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P3_espera_txt = txt(L, 'nx-espera').slice(0, 160); r.P3_bandejaA = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
   r.P3_sin_bandeja = !A.bi.pendingRequests().length && !L.bi.pendingRequests().length;
   r.P3_chat_abierto = await waitFor(() => { const c = L.win.NEXO.app && L.win.NEXO.app.activeContact; return !!c && String(c.nexoId || c.id || '').toLowerCase() === idA && !$(L, 'nx-espera'); }, 10000);
-  r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no';
+  r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no'; // F-269: recién agregado, no: taparía el primer mensaje
   r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
   r.P3_toques = toques.length;
   r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_solicitud && r.P3_dice_enviada && r.P3_nadie_solo && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
@@ -185,7 +185,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   // P10 (dueño 01-12, pistas de primer uso, opción A; pistas.js): L ya tuvo la del chat (responder/reenviar/❤️/seleccionar) al abrir el de Ana.
   // En M: una pista NO sale (ni se da por vista) con una pantalla completa encima y sale al quitarla; una segunda dentro del hueco de 2 min
   // espera a su próxima ocasión sin marcarse; sobre su propia pantalla (el visor) sí sale y queda al frente; cada una sale una sola vez.
-  r.P10_chat = logs.some((l) => /^\[L\] log: \[PISTA\] chat/.test(l)) && L.win.localStorage.getItem('nexbeat_pista_chat') === '1';
+  r.P10_chat = !logs.some((l) => /^\[L\] log: \[PISTA\] chat/.test(l)) && L.win.localStorage.getItem('nexbeat_pista_chat') !== '1';
   const ps = M.win.__nexbeatPistas, dM = M.win.document;
   await waitFor(() => !$(M, 'nx-pri-toast'), 9000);
   const tapa = dM.createElement('div'); tapa.style.cssText = 'position:fixed;inset:0;z-index:5000;'; dM.body.appendChild(tapa);
@@ -205,18 +205,20 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P10_una_vez = ps.visor(visor, true) === false && ps.pista('prueba1', 'x') === false;
   r.P10_quitar = ps.quitar(2) === false && ps.quitar(3) === true;
   visor.remove();
-  r.P10_ok = r.P10_chat && r.P10_chat_txt === 'sale' && r.P10_tapada_espera && r.P10_sale_al_quitar && r.P10_hueco && r.P10_visor_pide && r.P10_visor && r.P10_visor_al_frente && r.P10_una_vez && r.P10_quitar;
+  r.P10_ok = r.P10_chat && r.P10_chat_txt === 'no' && r.P10_tapada_espera && r.P10_sale_al_quitar && r.P10_hueco && r.P10_visor_pide && r.P10_visor && r.P10_visor_al_frente && r.P10_una_vez && r.P10_quitar;
 
-  // P13 (F-127): con el aviso de cifrado a la vista, el consejo del chat va DEBAJO (no lo tapa) y, al salir del chat, se va con él
+  // P13 (F-127, F-269): el consejo del chat sale con 10 mensajes o más, entre los mensajes y la caja de escribir (no flota: no tapa nada) y, al salir del chat, se va con él
   await waitFor(() => !$(M, 'nx-pista'), 12000); M.win.localStorage.removeItem('nexbeat_pista_chat');
   const av0 = $(M, 'e2e-banner'); if (av0) av0.remove();
   const av = dM.createElement('div'); av.id = 'e2e-banner'; av.getBoundingClientRect = () => ({ top: 70, bottom: 150, height: 80, left: 20, right: 320, width: 300 }); dM.body.appendChild(av);
   const enChat = dM.body.classList.contains('chat-view-active'); dM.body.classList.add('chat-view-active');
+  const mcM = $(M, 'messages-container'), burb = (n) => { for (let i = 0; i < n; i++) { const b = dM.createElement('div'); b.className = 'message own zz-p13'; mcM.appendChild(b); } };
+  const habia = mcM.querySelectorAll('.message').length; burb(Math.max(0, 9 - habia)); ps.chat(); await sleep(2500); r.P13_con_9_no = habia <= 9 && !$(M, 'nx-pista') && !ps.vista('chat'); burb(1);
   ps.chat(); r.P13_sale = (await waitFor(() => /responder/.test(txt(M, 'nx-pista')), 6000)) === true;
-  r.P13_top = $(M, 'nx-pista') ? $(M, 'nx-pista').style.top : null;
+  { const p13 = $(M, 'nx-pista'); r.P13_en_fila = !!p13 && p13.nextElementSibling === $(M, 'input-area') && M.win.getComputedStyle(p13).position === 'static'; }
   dM.body.classList.remove('chat-view-active'); await sleep(1000); const pq = $(M, 'nx-pista'); r.P13_queda = pq ? pq.getAttribute('data-pista') : ''; r.P13_se_va = r.P13_queda !== 'chat'; // en la lista puede salir ya la suya («quitar», pedida en P10)
   if (enChat) dM.body.classList.add('chat-view-active'); av.remove();
-  r.P13_ok = r.P13_sale && r.P13_top === '158px' && r.P13_se_va;
+  r.P13_ok = r.P13_con_9_no && r.P13_sale && r.P13_en_fila && r.P13_se_va; dM.querySelectorAll('.zz-p13').forEach((b) => b.remove());
 
   const ok = r.P13_ok && r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok && r.P12_ok;
   r.resultado = ok ? 'OK' : 'FALLO';

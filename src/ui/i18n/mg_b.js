@@ -348,6 +348,7 @@ export default {
   pri_ahora_no: "Tsy izao",
   pri_saludo: "Salama! Efa ato amin'i Nexbeat aho 👋",
   pri_espera_t: "Miandry anao i {name}",
+  pri_avisado_t: "Vita, efa nampandrenesinay i {name}",
   pri_espera_s: "Nanasa anao ho ato amin'i Nexbeat izy. Tsindrio dia mifandray ianareo.",
   pri_hablar: "Hiresaka amin'i {name}",
   pri_luego: "Avy eo",

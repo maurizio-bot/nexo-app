@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al agregar a alguien, la app te dice que ya le avisó.
+- El primer chat empieza limpio, con el saludo ya escrito.
+- Los consejos ya no tapan los mensajes: salen abajo y cuando ya tienen conversación.
+</es-419>
+<it-IT>
+- Quando aggiungi qualcuno, l’app ti dice che lo ha già avvisato.
+- La prima chat inizia pulita, con il saluto già scritto.
+- I consigli non coprono più i messaggi: appaiono in basso, a conversazione avviata.
+</it-IT>
+<en-US>
+- When you add someone, the app tells you they’ve been notified.
+- Your first chat starts clean, with a greeting already typed.
+- Tips no longer cover messages: they show at the bottom, once you’ve been chatting.
+</en-US>
+<pt-BR>
+- Ao adicionar alguém, o app diz que já avisou a pessoa.
+- A primeira conversa começa limpa, com a saudação já escrita.
+- As dicas não cobrem mais as mensagens: aparecem embaixo, quando vocês já conversaram.
+</pt-BR>
+<fr-FR>
+- Quand tu ajoutes quelqu’un, l’app te dit qu’il a été prévenu.
+- La première discussion s’ouvre sans encombrement, avec un bonjour déjà écrit.
+- Les conseils ne cachent plus les messages : ils s’affichent en bas, une fois la conversation lancée.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4059 (audio normal en llamadas y notas de voz atoradas; 1-01-2027)
+
+<es-419>
 - Las llamadas y videollamadas empiezan con el audio normal. Si quieres más volumen, toca «Auricular» para pasar al altavoz.
 - Las notas de voz que se quedaban atoradas ahora llegan aunque no estén los dos en línea a la vez.
 </es-419>
@@ -33,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Les appels audio et vidéo commencent avec le son normal. Pour plus de volume, active le haut-parleur.
 - Les messages vocaux qui restaient bloqués arrivent désormais même sans être en ligne en même temps.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4056 (diagnóstico de llamadas; 1-01-2027)
 

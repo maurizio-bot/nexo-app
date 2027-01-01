@@ -32,7 +32,7 @@ export function pistaTapada() { return !!_cur || _blocked(null); }
 
 function _blocked(host) {
   if (typeof document === 'undefined' || !document.body || document.visibilityState === 'hidden') return true;
-  if (document.querySelector('#nx-portada, #nx-pide-bt, #nx-espera, #nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #nx-pri-ask, #nx-pri-toast, #nexo-est-hint, #nexo-settings-sheet, #nexo-profile-sheet')) return true;
+  if (document.querySelector('#nx-portada, #nx-pide-bt, #nx-espera, #nx-prueba, #nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #nx-pri-ask, #nx-pri-toast, #nexo-est-hint, #nexo-settings-sheet, #nexo-profile-sheet')) return true;
   var modal = document.querySelector('[aria-modal="true"]');
   if (modal && !(host && (modal === host || host.contains(modal)))) return true;
   // algo fijo de pantalla completa por encima que no es su pantalla (recortar foto, fondo, juego, bloqueo, otra llamada…)
@@ -58,6 +58,7 @@ function _styles() {
     '#nx-pista{position:fixed;left:14px;right:14px;top:calc(68px + env(safe-area-inset-top,0px));z-index:2147483646;max-width:440px;margin:0 auto;',
     'pointer-events:none;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(0,200,255,.96),rgba(168,85,247,.96));',
     'color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:nxPistaIn .35s ease both;}',
+    '#nx-pista.en{position:static;flex-shrink:0;box-sizing:border-box;margin:8px 12px 6px;max-width:none}',
     '#nx-pista .pi{font-size:20px;line-height:1.1;flex-shrink:0;}',
     '#nx-pista .pc{font-size:12px;opacity:.8;display:block;margin-top:4px;}',
     '#nx-pista.out{opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s;}',
@@ -72,17 +73,32 @@ function _hide() {
   var h = _cur; _cur = null; clearTimeout(_curT); clearInterval(_curV);
   try { document.removeEventListener('pointerdown', _hide, true); document.removeEventListener('touchstart', _hide, true); } catch (e) {}
   h.classList.add('out');
-  setTimeout(function() { try { h.remove(); } catch (e) {} }, 280);
+  setTimeout(function() { try { _fuera(h); } catch (e) {} }, 280);
 }
 
-// F-127: el consejo no tapa el aviso de cifrado del chat ni (F-207) el letrero de Bluetooth apagado: si están a la vista, va debajo (sin pasar de media pantalla)
-function _bajo(d) {
-  var alto = window.innerHeight || 0, top = 0;
-  if (_enChat()) ['nx-btchat', 'e2e-banner'].forEach(function(id) {
-    var b = document.getElementById(id), r = b && b.isConnected && b.getBoundingClientRect(), y = r && r.height > 0 && r.bottom > 60 && r.top < alto / 2 ? Math.round(r.bottom) + 8 : 0;
-    if (y <= alto / 2) top = Math.max(top, y);
-  });
-  d.style.top = top ? top + 'px' : '';
+// F-269 (Mau 1-01: el consejo tapaba el primer mensaje): los del chat no flotan: van entre los mensajes y la caja de escribir, y los mensajes suben para
+// hacerle sitio. Así tampoco tapan el aviso de cifrado (F-127) ni el letrero de Bluetooth apagado (F-207).
+var _ojo = null;
+function _alFinal(mc) { return !!mc && mc.scrollHeight - mc.scrollTop - mc.clientHeight < 80; }
+function _fuera(h) { // al irse, si se estaba al final del chat, el último mensaje sigue a la vista (no queda detrás de la caja de escribir)
+  var mc = document.getElementById('messages-container'), abajo = _alFinal(mc), en = h.classList.contains('en');
+  h.remove(); if (!mc || !en) return;
+  mc.style.transition = 'none'; // su margen crece en 0,25 s (critical.css): se bajaría al final de antes, no al de ahora
+  if (!document.getElementById('nx-prueba')) mc.style.paddingBottom = '';
+  if (abajo) mc.scrollTop = mc.scrollHeight;
+  void mc.offsetHeight; mc.style.transition = '';
+}
+function _acomoda() {
+  var d = _cur, caja = document.getElementById('input-area'); if (!d || !caja || !d.classList.contains('en') || !d.parentNode) return;
+  d.style.marginBottom = Math.max(0, Math.round(d.parentNode.getBoundingClientRect().bottom - caja.getBoundingClientRect().top)) + 6 + 'px'; // la caja de escribir flota abajo y crece
+}
+function _enFila(d) {
+  var caja = document.getElementById('input-area'), mc = document.getElementById('messages-container'); if (!caja || !caja.parentNode) return false;
+  var abajo = _alFinal(mc);
+  d.classList.add('en'); caja.parentNode.insertBefore(d, caja); if (mc) mc.style.paddingBottom = '14px';
+  _cur = d; _acomoda(); if (!_ojo && typeof ResizeObserver === 'function') { _ojo = new ResizeObserver(_acomoda); _ojo.observe(caja); }
+  if (abajo) mc.scrollTop = mc.scrollHeight; // el último mensaje sigue a la vista
+  return true;
 }
 
 function _show(id, icono, texto, cuando) {
@@ -92,19 +108,18 @@ function _show(id, icono, texto, cuando) {
   var b = document.createElement('span'); b.textContent = texto;
   var c = document.createElement('span'); c.className = 'pc'; c.textContent = t('pista_cerrar', 'Toca para cerrar');
   b.appendChild(c); d.appendChild(i); d.appendChild(b);
-  document.body.appendChild(d);
-  if (id === 'chat' || id === 'actualizar') _bajo(d);
+  if (!((id === 'chat' || id === 'actualizar') && _enFila(d))) document.body.appendChild(d);
   _cur = d; _last = _now();
   _set(PRE + id, '1');
   // el toque que la cierra no se come: el gesto que se está enseñando sigue funcionando (CI 3203: la burbuja tapaba la cabecera y
   // se tragaba el toque de la ✕ de la búsqueda o del nombre → pointer-events:none, el toque pasa a lo de abajo y la cierra igual)
   setTimeout(function() { if (_cur === d) { document.addEventListener('pointerdown', _hide, true); document.addEventListener('touchstart', _hide, true); } }, 400);
   _curT = setTimeout(_hide, SHOW_MS);
-  // F-127: si su momento pasó (se salió del chat), se va; y si el aviso de cifrado aparece o crece después, se aparta
+  // F-127: si su momento pasó (se salió del chat), se va
   clearInterval(_curV);
   _curV = setInterval(function() {
     var ok = true; try { ok = typeof cuando !== 'function' || !!cuando(); } catch (e) {}
-    if (!ok) _hide(); else if (id === 'chat' || id === 'actualizar') _bajo(d);
+    if (!ok) _hide();
   }, 250);
   console.log('[PISTA] ' + id);
 }
@@ -139,13 +154,16 @@ export function pista(id, texto, opts) {
 function _enChat() { return !!document.body && document.body.classList.contains('chat-view-active'); }
 function _enLista() { return !!document.body && !document.body.classList.contains('chat-view-active') && !!document.getElementById('contacts-view'); }
 
-/** Al abrir un chat 1 a 1: primero los gestos del mensaje; en otra ocasión, deslizar abajo para actualizar. */
+// F-269 (Mau 1-01): los trucos, cuando ya se escribieron; al empezar estorban (NN/g, 70 personas: leerlos antes no ayudó y todo pareció más difícil)
+var CHAT_MIN = 10;
+function _yaHablan() { return _enChat() && document.querySelectorAll('#messages-container .message').length >= CHAT_MIN; }
+/** Al abrir un chat 1 a 1 con 10 mensajes o más: primero los gestos del mensaje; en otra ocasión, deslizar abajo para actualizar. */
 export function pistasChat() {
   if (!pistaVista('chat')) {
-    pista('chat', t('pista_chat', 'Desliza un mensaje a la derecha para responder y a la izquierda para reenviarlo. Dos toques le ponen ❤️; mantenlo para seleccionarlo.'), { icono: '👆', cuando: _enChat });
+    pista('chat', t('pista_chat', 'Desliza un mensaje a la derecha para responder y a la izquierda para reenviarlo. Dos toques le ponen ❤️; mantenlo para seleccionarlo.'), { icono: '👆', cuando: _yaHablan });
     return;
   }
-  pista('actualizar', t('pista_actualizar', 'Al final del chat, desliza hacia arriba para actualizarlo: si a ti o al otro le falta un mensaje, vuelve.'), { icono: '🔄', cuando: _enChat });
+  pista('actualizar', t('pista_actualizar', 'Al final del chat, desliza hacia arriba para actualizarlo: si a ti o al otro le falta un mensaje, vuelve.'), { icono: '🔄', cuando: _yaHablan });
 }
 
 /** Lista de chats con al menos 3 filas: deslizar una a la derecha la quita de la lista. */

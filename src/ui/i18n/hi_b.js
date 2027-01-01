@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "अभी नहीं",
   pri_saludo: "हाय! मैं अब Nexbeat पर हूँ 👋",
   pri_espera_t: "{name} आपका इंतज़ार कर रहे हैं",
+  pri_avisado_t: "हो गया, हमने {name} को बता दिया",
   pri_espera_s: "उन्होंने आपको Nexbeat पर बुलाया है। टैप करें और आप कनेक्ट हो जाएँगे।",
   pri_hablar: "{name} से बात करें",
   pri_luego: "बाद में",

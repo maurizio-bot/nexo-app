@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "ไว้ทีหลัง",
   pri_saludo: "สวัสดี! ตอนนี้ฉันใช้ Nexbeat แล้ว 👋",
   pri_espera_t: "{name} กำลังรอคุณ",
+  pri_avisado_t: "เรียบร้อย เราแจ้ง {name} แล้ว",
   pri_espera_s: "เขาเชิญคุณเข้า Nexbeat แตะแล้วคุณจะเชื่อมต่อกัน",
   pri_hablar: "คุยกับ {name}",
   pri_luego: "ทีหลัง",

@@ -348,6 +348,7 @@ export default {
   pri_ahora_no: "አሁን አይደለም",
   pri_saludo: "ሰላም! እኔም Nexbeat ላይ ገብቻለሁ 👋",
   pri_espera_t: "{name} እየጠበቁዎት ነው",
+  pri_avisado_t: "ተጠናቋል፣ ለ{name} አሳውቀናል",
   pri_espera_s: "ወደ Nexbeat ጋብዘውዎታል። ሲነኩ ትገናኛላችሁ።",
   pri_hablar: "ከ {name} ጋር ተነጋገር",
   pri_luego: "ቆይቶ",

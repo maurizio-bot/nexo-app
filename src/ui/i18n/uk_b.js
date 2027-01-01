@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "Не зараз",
   pri_saludo: "Привіт! Я тепер у Nexbeat 👋",
   pri_espera_t: "{name} чекає на вас",
+  pri_avisado_t: "Готово, ми повідомили: {name}",
   pri_espera_s: "Вас запросили в Nexbeat. Торкніться — і ви на зв'язку.",
   pri_hablar: "Написати {name}",
   pri_luego: "Пізніше",

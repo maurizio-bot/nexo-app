@@ -348,6 +348,7 @@ export default {
   pri_ahora_no: "Si sasa",
   pri_saludo: "Habari! Sasa niko kwenye Nexbeat 👋",
   pri_espera_t: "{name} anakusubiri",
+  pri_avisado_t: "Tayari, tumemjulisha {name}",
   pri_espera_s: "Amekualika kwenye Nexbeat. Gusa tu na mtaunganishwa.",
   pri_hablar: "Ongea na {name}",
   pri_luego: "Baadaye",

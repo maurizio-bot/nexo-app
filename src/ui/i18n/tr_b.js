@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "Şimdi değil",
   pri_saludo: "Merhaba! Artık Nexbeat'teyim 👋",
   pri_espera_t: "{name} sizi bekliyor",
+  pri_avisado_t: "Tamam, {name} kişisine haber verdik",
   pri_espera_s: "Sizi Nexbeat'e davet etti. Dokunun, bağlanın.",
   pri_hablar: "{name} ile konuş",
   pri_luego: "Sonra",

@@ -348,6 +348,7 @@ export default {
   pri_ahora_no: "الان نه",
   pri_saludo: "سلام! من هم در Nexbeat هستم 👋",
   pri_espera_t: "{name} منتظر شماست",
+  pri_avisado_t: "انجام شد، به {name} خبر دادیم",
   pri_espera_s: "شما را به Nexbeat دعوت کرد. بزنید تا به هم وصل شوید.",
   pri_hablar: "حرف زدن با {name}",
   pri_luego: "بعداً",

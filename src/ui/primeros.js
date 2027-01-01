@@ -215,7 +215,7 @@ function _showEspera() {
   var ov = _el('div'); ov.id = 'nx-espera'; ov.setAttribute('role', 'dialog');
   var box = _el('div', 'ei'); ov.appendChild(box);
   box.appendChild(_el('div', 'ea', (inv.name || 'N').charAt(0).toUpperCase()));
-  box.appendChild(_el('div', 'et', t('pri_espera_t', '{name} te está esperando').replace(/\{name\}/g, put)));
+  var tit = _el('div', 'et', t('pri_espera_t', '{name} te está esperando').replace(/\{name\}/g, put)); box.appendChild(tit);
   // C2 (dueño 08-12): tocar el enlace MANDA UNA SOLICITUD; ya no «Toca y ya están conectados» (era falso: {name} la acepta a mano)
   var sub = _el('div', 'es', ''); box.appendChild(sub);
   var go = _el('button', 'nx-pri-btn', t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, put)); go.id = 'nx-espera-ok';
@@ -251,6 +251,7 @@ function _showEspera() {
       // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
       if (done) return;
       sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
+      if (!(res && res.cerca === 'falta')) tit.textContent = t('pri_avisado_t', 'Listo, ya le avisamos a {name}').replace(/\{name\}/g, put); // F-269: ya es uno quien espera
       go.disabled = false; go.textContent = t('pri_ir_chats', 'Ir a mis chats');
       go.onclick = function() { close(); };
     }).catch(function(err) {

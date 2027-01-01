@@ -363,6 +363,7 @@ export default {
   pri_ahora_no: "Để sau",
   pri_saludo: "Chào! Mình đã có Nexbeat rồi 👋",
   pri_espera_t: "{name} đang chờ bạn",
+  pri_avisado_t: "Xong, chúng tôi đã báo cho {name}",
   pri_espera_s: "Họ đã mời bạn dùng Nexbeat. Chạm là kết nối ngay.",
   pri_hablar: "Trò chuyện với {name}",
   pri_luego: "Để sau",
