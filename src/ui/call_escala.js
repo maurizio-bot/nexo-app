@@ -17,7 +17,7 @@ export var ESCALA = [
 export var ESC_EMPIEZA = 2;                      // gasta más o menos lo que la de antes (480 a 15): sube si sobra, baja si falta
 var ULT = ESCALA.length - 1;
 var LLENO = 0.7, SOBRA = 0.45;                   // parte del tiempo entre imágenes que se va en trabajarlas: por encima baja; si al subir quedaría por debajo, sube
-var MAL_MS = 2000, PRIMERA_MS = 5000, OTRA_MS = 30000, OTRA_MAX_MS = 240000, FALLO_MS = 60000, RED_MS = 6000, JUSTA_MS = 12000, RED_VUELVE_MS = 10000, RED_FALLO_MS = 15000, VENTANA_MS = 3000, MIN_MEDIDAS = 10;
+var MAL_MS = 2000, PRIMERA_MS = 5000, OTRA_MS = 30000, OTRA_MAX_MS = 240000, FALLO_MS = 60000, RED_MS = 6000, JUSTA_MS = 12000, RED_VUELVE_MS = 10000, RED_FALLO_MS = 15000, VENTANA_MS = 3000, MIN_MEDIDAS = 10, PRUEBA_MS = 60000, HUECO_MS = 1000;
 export var BATERIA_BAJA = 20;
 
 var TIBIO = [37, 39, 42], ENFRIA = 1.5;         // °C de la batería: de cada uno para arriba, un escalón menos; vuelve cuando baja 1,5 más (sin ir y venir)
@@ -36,12 +36,17 @@ export function pisoEnergia(s) {
 }
 function _peso(e) { return e.cuesta * e.fps; }
 
-/** Lo que cuesta cada imagen: entra() al darla, sale() al tenerla (salen en orden). */
+/** Lo que cuesta cada imagen: entra() al darla, sale() al tenerla, con su marca de tiempo (id). F-279 (S24 y Vivo 1-01: 22 min en 180x240): sin ella, una
+ *  que el codificador o el decodificador se salta dejaba a todas las siguientes emparejadas con la anterior: una de cada 50 ya parecía «no da para más». */
 export function crearReloj() {
   var dentro = [], l = [];
   return {
-    entra: function(now) { dentro.push(now); if (dentro.length > 60) dentro.shift(); },
-    sale: function(now) { if (!dentro.length) return; l.push({ at: now, ms: now - dentro.shift() }); if (l.length > 120) l.shift(); },
+    entra: function(now, id) { dentro.push({ at: now, id: id }); if (dentro.length > 60) dentro.shift(); },
+    sale: function(now, id) {
+      var k = 0; if (id !== undefined) while (k < dentro.length && dentro[k].id !== id) k++;
+      if (k >= dentro.length) return; // de antes de limpiar
+      l.push({ at: now, ms: now - dentro[k].at }); dentro.splice(0, k + 1); if (l.length > 120) l.shift();
+    },
     limpia: function() { dentro = []; l = []; },
     esperan: function() { return dentro.length; },
     /** Parte del tiempo ocupada (0-1 o más); -1 si aún no hay bastantes medidas. fps: las que se piden, o 0 = las que de verdad pasan. */
@@ -58,7 +63,7 @@ export function crearReloj() {
 /** Sube y baja un escalón. o: { cambia(escalon|null, texto), avisa(tope) }: null = deja de mandar esto; avisa: lo que el otro no debe pasar. */
 export function crearEscala(o) {
   var n = ESC_EMPIEZA, viva = false, energia = 0, tibio = 0, datos = 0, otro = 0, mal = -1, bien = -1, espera = PRIMERA_MS, subidaAt = -Infinity, redAt = -Infinity, redMin = 0, lleno = -1, pedidas = -1, malaAt = -Infinity, muestra = null;
-  var mio = 0, rMal = -1, rBien = -1, rEspera = OTRA_MS, rSubidaAt = -Infinity;
+  var mio = 0, rMal = -1, rBien = -1, rEspera = OTRA_MS, rSubidaAt = -Infinity, rAt = -Infinity;
   var tx = crearReloj(), rx = crearReloj();
   function piso() { return Math.min(ULT, Math.max(energia, tibio, datos, otro)); }
   function pon(i, por) {
@@ -108,8 +113,10 @@ export function crearEscala(o) {
       if (bien < 0) bien = now;
       else if (now - bien >= espera) { subidaAt = now; espera = Math.max(OTRA_MS / 3, espera); pon(n - 1, 'sobra'); }
     },
-    /** Lo que me cuesta abrir y pintar lo suyo. lado: el largo de lo que llega; cola: lo que espera el decodificador. */
-    recibe: function(now, lado, cola) {
+    /** Lo que me cuesta abrir y pintar lo suyo. lado: el largo de lo que llega; cola: lo que espera el decodificador. oculta: la app está detrás. */
+    recibe: function(now, lado, cola, oculta) {
+      // F-279: detrás el sistema la frena y las imágenes se amontonan: eso no dice lo que este teléfono puede; tras un hueco, se mide de nuevo
+      var hueco = now - rAt > HUECO_MS; rAt = now; if (oculta || hueco) { rMal = rBien = -1; rx.limpia(); return; }
       var c = rx.carga(now, 0);
       if (c > LLENO || cola > 3) {
         rBien = -1; if (rMal < 0) { rMal = now; return; }
@@ -120,9 +127,11 @@ export function crearEscala(o) {
         return;
       }
       rMal = -1;
-      if (!mio || c < 0 || c * _peso(ESCALA[mio - 1]) / _peso(ESCALA[mio]) > SOBRA) { rBien = -1; return; }
+      if (!mio || c < 0 || cola > 1) { rBien = -1; return; }
+      // F-279: si no está claro que lo siguiente cabe, se prueba igual, más tarde (si no puede, baja en 2 s y la próxima prueba tarda el doble): lo que tarda
+      // una imagen es sobre todo espera, no tamaño, y con la cuenta sola se quedaba abajo toda la llamada
       if (rBien < 0) rBien = now;
-      else if (now - rBien >= rEspera) { rBien = -1; rSubidaAt = now; rx.limpia(); mio--; o.avisa(mio); }
+      else if (now - rBien >= (c * _peso(ESCALA[mio - 1]) / _peso(ESCALA[mio]) > SOBRA ? Math.max(PRUEBA_MS, rEspera) : rEspera)) { rBien = -1; rSubidaAt = now; rx.limpia(); mio--; o.avisa(mio); }
     }
   };
   return e;

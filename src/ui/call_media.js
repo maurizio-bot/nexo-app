@@ -523,7 +523,7 @@ export function createCallMedia(opts) {
     var me = venc = new window.VideoEncoder({
       output: function(chunk) {
         var b = new Uint8Array(1 + chunk.byteLength); b[0] = (chunk.type === 'key' ? 1 : 0) + cab; chunk.copyTo(b.subarray(1));
-        if (me === venc) esc.tx.sale(Date.now()); vstats.sent++; vstats.bytes += b.length; if (b[0] & 1) vstats.keys++; chip.saleTx(h264, b.length);
+        if (me === venc) esc.tx.sale(Date.now(), chunk.timestamp); vstats.sent++; vstats.bytes += b.length; if (b[0] & 1) vstats.keys++; chip.saleTx(h264, b.length);
         if (opts.onVideoPacket) opts.onVideoPacket(b);
       },
       error: function(e) { if (me === venc) { cuadro.falla(); if (h264) chip.fallaTx((e && e.message) || 'error'); vstats.encErr++; if (vstats.encErr <= 5) console.warn('[CALL] Vídeo (codificar): ' + (e && e.message) + ': se rehace'); } }
@@ -553,7 +553,7 @@ export function createCallMedia(opts) {
     var f = null;
     try {
       f = cuadro.toma(localV, vcanvas, vctx, Math.round(vN * 1e6 / vFps), vChip); if (cuadro.cambia()) { f.close(); makeEncoder(); return; } if (vChip) chip.entraTx(Date.now());
-      esc.tx.entra(Date.now()); venc.encode(f, { keyFrame: forceKey || vN % (vFps * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
+      esc.tx.entra(Date.now(), f.timestamp); venc.encode(f, { keyFrame: forceKey || vN % (vFps * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
       lastFrameAt = Date.now(); vstats.frames++;
     } catch (e) { cuadro.falla(); }
     try { if (f) f.close(); } catch (e) {}
@@ -776,14 +776,14 @@ export function createCallMedia(opts) {
               if (fw && fh && (c.width !== fw || c.height !== fh)) { c.width = fw; c.height = fh; }
               rctx.drawImage(frame, 0, 0, c.width, c.height);
             } catch (e) {}
-            frame.close(); vstats.decoded++; lastDecodedAt = Date.now(); if (d === vdec) { /* F-256 */ esc.rx.sale(lastDecodedAt); esc.recibe(lastDecodedAt, Math.max(fw || 0, fh || 0), d.decodeQueueSize || 0); } if (fmt) chip.saleRx();
+            var fT = frame.timestamp; frame.close(); vstats.decoded++; lastDecodedAt = Date.now(); if (d === vdec) { /* F-256 */ esc.rx.sale(lastDecodedAt, fT); esc.recibe(lastDecodedAt, Math.max(fw || 0, fh || 0), d.decodeQueueSize || 0, document.visibilityState === 'hidden'); } if (fmt) chip.saleRx();
           },
           error: function(e) { if (d !== vdec) return; vstats.decErr++; console.warn('[CALL] Vídeo (recibir): ' + (e && e.message) + ': se rehace'); if (fmt) chip.fallaRx((e && e.message) || 'error'); resetDecoder(); needKey('fallo al decodificar'); }
         });
         try { vdec.configure(fmt ? chipDec() : abreVp8(cab)); } catch (e) { if (!fmt) throw e; chip.fallaRx((e && e.message) || 'no arranca', true); resetDecoder(); return; } // i18n-ok: registro
       }
       if (key) vGotKey = true;
-      if (fmt) chip.entraRx(now); esc.rx.entra(now);
+      if (fmt) chip.entraRx(now); esc.rx.entra(now, Math.round(vIn * 1e6 / FPS));
       try { vdec.decode(new window.EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(vIn++ * 1e6 / FPS), data: bytes.subarray(1) })); }
       catch (e) { if (fmt) chip.fallaRx((e && e.message) || 'error'); resetDecoder(); needKey('fallo al decodificar'); }
     },

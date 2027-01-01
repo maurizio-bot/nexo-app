@@ -77,6 +77,9 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   }
   for (const [x, y] of [['A', 'B'], ['B', 'C'], ['A', 'C']]) if (!(await pair(x, y))) { console.log('JUMPDEAD ' + JSON.stringify({ prueba: 'jumpdead', resultado: 'FALLO', error: 'no empareja ' + x + y })); process.exit(1); }
   radio.block(nat.A, nat.C);
+  // C «no está en línea» (arriba): al emparejarse, A le presta su internet y, si da tiempo a que lo oiga por ahí (CI 53144030818), lo tiene por «en línea» hasta
+  // 150 s: la foto va directa a su buzón, que también vale, pero no es lo que se prueba aquí. Sin A cerca C ya no tiene internet: A lo sabe ya
+  { const nA = P.A.win.bleInterface.net, pC = nA.peers.get(id('C')); r.C_en_linea_antes = !!(pC && pC.up); if (pC) pC.lastRx = 0; await nA.tick(); await sleep(500); r.C_en_linea = !!(pC && pC.up); }
   // escalón 3 (DECISIONES_30-11 §3): ya no hay re-búsqueda automática que arme la ruta Jump sin mandar nada; se pide como al mandar
   // (relay.discover, lo que hace un envío sin camino) y se repite cada 10 s mientras no haya ruta
   let jAsk = 0;

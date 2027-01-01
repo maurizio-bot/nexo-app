@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Los mensajes de grupo llegan también a quien está usando internet prestado de otro teléfono.
+- En las videollamadas, si la imagen pierde detalle un momento, vuelve a verse bien en vez de quedarse así.
 </es-419>
 <it-IT>
 - I messaggi di gruppo arrivano anche a chi usa internet prestato da un altro telefono.
+- Nelle videochiamate, se l’immagine perde dettaglio per un momento, torna nitida invece di restare così.
 </it-IT>
 <en-US>
 - Group messages also reach anyone using internet shared by another phone.
+- In video calls, if the picture loses detail for a moment, it recovers instead of staying that way.
 </en-US>
 <pt-BR>
 - As mensagens de grupo chegam também a quem usa internet emprestada de outro celular.
+- Nas videochamadas, se a imagem perde detalhe por um momento, ela volta a ficar boa em vez de continuar assim.
 </pt-BR>
 <fr-FR>
 - Les messages de groupe arrivent aussi à ceux qui utilisent internet partagé par un autre téléphone.
+- En appel vidéo, si l’image perd en détail un instant, elle redevient nette au lieu de rester ainsi.
 </fr-FR>
 <!-- /APK -->
 

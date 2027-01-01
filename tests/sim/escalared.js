@@ -4,6 +4,10 @@
 //  E2  una conexión que de verdad se pone mal (dos medidas seguidas) sí baja, en menos de 20 s, hasta donde haga falta; y al arreglarse vuelve a 480 en menos de 45 s
 //  E3  la cola llena baja al momento;  E4  si 640 no cabe y 480 sí, no va y viene: 12 cambios o menos en 5 min, y nunca por debajo de 480 más del 10 %
 //  E5  trozos perdidos una vez, no; dos veces seguidas, sí
+// F-279, parte 2 (diag. S24 y Vivo 1-01, 4051: 22 min en 180x240 a 12 por segundo «el otro no puede con más», por el mismo Wi-Fi):
+//  E6  quien recibe contesta con la app detrás: lo que se amontona ahí no cuenta, y no pide bajar
+//  E7  pidió bajar de verdad y ya no le cuesta (25 ms por imagen, sin cola): en menos de 3 min vuelve a dejar 24 por segundo o más; no se queda abajo toda la llamada
+//  E8  imágenes que el decodificador o el codificador se saltan no inflan la medida de las demás;  E9  uno que de verdad no puede no va y viene: 6 pruebas o menos en 15 min
 // Uso: node escalared.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -29,5 +33,21 @@ const { importSrc } = require('./srcmod');
   const x4 = corre(300, (s, a) => (a.lado >= 640 && Math.round(s * 10) % 10 === 0 ? { lleno: 1 } : null)); ok('E4_sin_vaiven', x4.cambios.length <= 12 && x4.alto(20, 300) >= 90, [x4.cambios.length, x4.alto(20, 300)]);
   const p = (v) => { const x = corre(80, (s) => (v.some((z) => Math.abs(s - z) < 0.05) ? { pedidas: 8 } : null)); return x.cambios.filter((c) => c[0] > 39 && c[1] < 640).length; };
   ok('E5_perdidos', p([40]) === 0 && p([40, 43]) >= 1, [p([40]), p([40, 43])]);
+  // recibe: costo(s, tope) → { ms, cola, oculta, salta }; las imágenes llegan al ritmo que deja el tope
+  const llega = (seg, costo) => {
+    let t = 1e9, tope = 0, id = 0; const t0 = t, avisos = [], e = M.crearEscala({ cambia: () => {}, avisa: (i) => { tope = i; avisos.push([Math.round((t - t0) / 1000), i]); } });
+    while (t - t0 < seg * 1000) {
+      const a = M.ESCALA[Math.max(3, tope)], x = costo((t - t0) / 1000, tope, a); t += 1000 / a.fps; id++;
+      e.rx.entra(t, id); if (x.salta) continue;
+      e.rx.sale(t + x.ms, id); e.recibe(t + x.ms, a.lado, x.cola || 0, !!x.oculta);
+    }
+    return { avisos, tope };
+  };
+  const x6 = llega(60, (s) => (s < 9 ? { ms: 400, cola: 6, oculta: true } : { ms: 25 })); ok('E6_detras_no_cuenta', x6.avisos.length === 0, x6.avisos);
+  const x7 = llega(400, (s) => (s < 9 ? { ms: 400, cola: 6 } : { ms: 25 })), v7 = x7.avisos.find((a) => a[0] > 9 && a[1] < 4);
+  ok('E7_vuelve', x7.avisos[0] && x7.avisos[0][1] === 4 && !!v7 && v7[0] <= 180 && x7.tope < 4, x7.avisos);
+  let k8 = 0; const x8 = llega(120, () => (++k8 % 50 === 0 ? { salta: true } : { ms: 8 })); ok('E8_saltadas_al_recibir', x8.avisos.length === 0, x8.avisos);
+  const e8 = M.crearReloj(); let t8 = 1e9; for (let k = 0; k < 200; k++) { t8 += 42; e8.entra(t8, k); if (k % 40 !== 39) e8.sale(t8 + 8, k); } const c8 = e8.carga(t8 + 8, 24); ok('E8_saltadas_al_mandar', c8 > 0 && c8 < 0.3, Math.round(c8 * 100) / 100);
+  const x9 = llega(900, (s, tope) => (tope >= 4 ? { ms: 40 } : { ms: 60, cola: 5 })); ok('E9_sin_vaiven', x9.avisos.filter((a) => a[1] < 4).length <= 6, x9.avisos.length);
   r.mal = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; console.log('ESCALARED ' + JSON.stringify(r)); process.exit(mal.length ? 1 : 0);
 })();
