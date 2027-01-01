@@ -149,7 +149,7 @@ export function portada() {
 var _dado = null, CERCA_MIN_MS = 900, CERCA_MAX_MS = 15000;
 function _cerca(box, ov) {
   var viejo = /Android (?:[5-9]|1[01])(?!\d)/.test(navigator.userAgent || ''), t0 = Date.now(), perdio = false, reloj = null, fuera = function() { clearInterval(reloj); ov.remove(); }; // hasta Android 11, el Bluetooth pide la ubicación
-  ov.id = 'nx-cerca'; box.textContent = '';
+  ov.id = 'nx-pide-bt'; box.textContent = '';
   var ico = _el('div', 'pc'); ico.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5 17 16.5 12 21V3l5 4.5L7 16.5"/></svg>'; // dibujo fijo
   box.append(ico, _el('div', 'pn', viejo ? t('in_ubic_t', 'Ubicación') : t('in_cerca_t', 'Dispositivos cercanos')),
     _el('div', 'pf', viejo ? t('in_ubic_p', 'Tu versión de Android la exige para usar el Bluetooth y hablar sin internet.') : t('in_cerca_p', 'Para hablar por Bluetooth aunque no haya internet.')));

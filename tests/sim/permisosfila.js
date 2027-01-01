@@ -79,10 +79,10 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
     r.N_portada = /Términos de uso/.test(pt) && /Política de privacidad/.test(pt) && /recomendada: 16/.test(pt) && !/al menos 16|mayor de 16/.test(pt) && (($(N, 'nx-portada-ok') || {}).textContent === 'Empezar') && /con internet o sin internet/.test(pt);
     r.N_portada_sin_lista = !/Notificaciones|segundo plano|pantalla completa|sobre otras/.test(pt);
     r.N_nada_antes_de_la_portada = !$(N, 'nexo-permisos') && !nN.notifPermAsked && !nN.bleAsked;
-    click(N, 'nx-portada-ok'); r.N_dice_para_que = await wait(() => /Dispositivos cercanos/.test(txtDe(N, 'nx-cerca')) && /Bluetooth/.test(txtDe(N, 'nx-cerca')), 2); await ready(N);
+    click(N, 'nx-portada-ok'); r.N_dice_para_que = await wait(() => /Dispositivos cercanos/.test(txtDe(N, 'nx-pide-bt')) && /Bluetooth/.test(txtDe(N, 'nx-pide-bt')), 2); await ready(N);
     nN.emit('onInviteLink', { id: 'nx12345678', code: 'ABCDEFGH', name: 'Ana', x: '', play: true });
     r.N_aceptado = !!N.win.localStorage.getItem('nexbeat_terminos');
-    r.N_luego_la_invitacion = await wait(() => /Ana/.test(txtDe(N, 'nx-espera')), 12); r.N_sin_tapar = !$(N, 'nx-cerca');
+    r.N_luego_la_invitacion = await wait(() => /Ana/.test(txtDe(N, 'nx-espera')), 12); r.N_sin_tapar = !$(N, 'nx-pide-bt');
     // hasta aquí, un solo permiso
     const abrio = () => (nN.alertOpened || []).slice(), ev = (n, d) => N.win.dispatchEvent(new N.win.CustomEvent(n, { detail: d })), chat = (si) => N.win.document.body.classList.toggle('chat-view-active', si);
     r.N_uno_solo = nN.bleAsked === 1 && !nN.notifPermAsked && !abrio().length && !$(N, 'nexo-permisos');
