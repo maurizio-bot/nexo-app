@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El icono de conexión del chat y el aro de la lista ahora dicen siempre lo mismo.
+- Los avisos ya no tapan el nombre de tu contacto.
+- Al volver de un chat, la lista ya no da un salto.
+</es-419>
+<it-IT>
+- L’icona di connessione della chat e l’anello nella lista ora dicono sempre la stessa cosa.
+- Gli avvisi non coprono più il nome del contatto.
+- Tornando da una chat, la lista non fa più un salto.
+</it-IT>
+<en-US>
+- The connection icon in a chat and the ring in the list now always match.
+- Alerts no longer cover your contact’s name.
+- The list no longer jumps when you come back from a chat.
+</en-US>
+<pt-BR>
+- O ícone de conexão da conversa e o anel da lista agora dizem sempre o mesmo.
+- Os avisos não cobrem mais o nome do seu contato.
+- Ao voltar de uma conversa, a lista não dá mais um salto.
+</pt-BR>
+<fr-FR>
+- L’icône de connexion du chat et l’anneau de la liste indiquent désormais toujours la même chose.
+- Les avis ne cachent plus le nom de votre contact.
+- Au retour d’une discussion, la liste ne saute plus.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4029 (menos datos al salir y volver, «Chats» en todos los idiomas; 1-01-2027)
+
+<es-419>
 - Gasta menos datos: al salir y volver a la app ya no baja otra vez lo que ya tenías.
 - Gasta menos batería después de una videollamada por Bluetooth.
 - El título de la lista dice «Chats» en todos los idiomas.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Moins de batterie après un appel vidéo par Bluetooth.
 - Le titre de la liste est maintenant « Discussions » et non « Contacts ».
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4027 (audio perdido, textos que esperaban y palomitas de llamada; 1-01-2027)
 
