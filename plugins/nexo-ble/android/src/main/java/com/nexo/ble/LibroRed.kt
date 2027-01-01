@@ -11,6 +11,7 @@ import org.json.JSONObject
 class LibroRed {
     private class H { val tot = LongArray(2); val causas = LinkedHashMap<String, LongArray>(); var v = 0L; var n = 0L } // [bytes, paquetes]
     private val horas = LinkedHashMap<String, H>(); private val repes = LinkedHashMap<String, LongArray>(); private val salidas = LinkedHashMap<String, Long>()
+    private val enlaces = HashMap<String, LongArray>(); private val notas = HashMap<String, String>()
     private val entro = HashMap<String, Long>(); private var uid: LongArray? = null; private var foto: Map<String, LongArray> = emptyMap(); private var lat = LongArray(2); private val web = HashMap<String, LongArray>()
 
     /** Lo que contó la parte web desde la última vez (uso_red.js): causa → [paquetes, bytes]. Entra en la próxima vuelta. */
@@ -41,8 +42,16 @@ class LibroRed {
         val e = entro.remove(id) ?: return; salidas[id.takeLast(6) + " " + e] = t - e; while (salidas.size > SALIDAS) salidas.remove(salidas.keys.first())
     }
 
-    /** Se quitó de la bandeja sin salir por ella: lo entregó la app, o se borró. */
-    @Synchronized fun quita(id: String, t: Long) { val e = entro.remove(id) ?: return; salidas[id.takeLast(6) + " " + e] = -(t - e) - 1; while (salidas.size > SALIDAS) salidas.remove(salidas.keys.first()) }
+    /** F-278: la bandeja lo escribió por un enlace directo (Bluetooth o Wi-Fi local), aún sin su ✓✓. */
+    @Synchronized fun enlace(id: String, t: Long) { if (enlaces.size > 200) enlaces.clear(); val x = enlaces.getOrPut(id) { longArrayOf(t, 0L) }; x[1]++ }
+    private fun porEnlace(id: String, e: Long) = enlaces[id]?.let { ", escrito por enlace directo a los ${(it[0] - e) / 1000} s (${it[1]} ${if (it[1] == 1L) "vez" else "veces"})" } ?: ""
+    /** Se quitó de la bandeja sin guardarlo un relé: llegó su ✓✓ ([acuse]), lo entregó la app, o se borró. */
+    @Synchronized fun quita(id: String, t: Long, acuse: Boolean = false) {
+        val e = entro.remove(id); val k = if (e != null) id.takeLast(6) + " " + e else salidas.keys.lastOrNull { it.startsWith(id.takeLast(6) + " ") } ?: return
+        if (acuse) notas[k] = (if (e == null) ", " else "") + "✓✓ a los ${(t - k.substringAfter(' ').toLong()) / 1000} s" + porEnlace(id, k.substringAfter(' ').toLong()); enlaces.remove(id); notas.keys.retainAll(salidas.keys + k)
+        if (e == null) return
+        salidas[k] = -(t - e) - 1; while (salidas.size > SALIDAS) salidas.remove(salidas.keys.first())
+    }
 
     /** Lo escrito para el diagnóstico. [reloj]: una hora en letra; [t]: ahora. */
     @Synchronized fun texto(t: Long, reloj: (Long) -> String): String {
@@ -54,7 +63,7 @@ class LibroRed {
                 (if (h.v > 0) " · " + h.n * 10 / h.v / 10.0 + " en el Wi-Fi local" else "")
         }
         val b = repes.entries.sortedByDescending { it.value[1] }.map { "${it.key}: ${it.value[0]} (${kb(it.value[1])})" }
-        val c = salidas.entries.map { (k, ms) -> val p = k.split(" "); "…${p[0]} entró ${reloj(p[1].toLong())}, " + (if (ms < 0) "lo entregó la app o se quitó a los ${-(ms + 1) / 1000} s" else "salió a los ${ms / 1000} s") } + entro.entries.sortedBy { it.value }.take(10).map { "…${it.key.takeLast(6)} entró ${reloj(it.value)}, sin salir hace ${(t - it.value) / 1000} s" }
+        val c = salidas.entries.map { (k, ms) -> val p = k.split(" "); "…${p[0]} entró ${reloj(p[1].toLong())}, " + (if (ms < 0) notas[k] ?: "lo entregó la app o se quitó a los ${-(ms + 1) / 1000} s" else "salió a los ${ms / 1000} s" + (notas[k] ?: "")) } + entro.entries.sortedBy { it.value }.take(10).map { "…${it.key.takeLast(6)} entró ${reloj(it.value)}, sin salir hace ${(t - it.value) / 1000} s" + porEnlace(it.key, it.value) }
         return listOf("Libro de red por horas (lo cuenta el teléfono; bytes/paquetes):" to a, "Repetido desde que arrancó el proceso (por horas: rele_rep más rele_cop):" to b.map { "  $it" }, "Bandeja del teléfono (sus últimas salidas):" to c.map { "  $it" })
             .filter { it.second.isNotEmpty() }.joinToString("\n") { it.first + "\n" + it.second.joinToString("\n") }
     }

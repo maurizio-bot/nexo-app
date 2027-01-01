@@ -371,7 +371,7 @@ class NetOutbox {
     @Synchronized fun confirmed(nx: String, msgId: String): Boolean {
         val x = items[msgId] ?: return false
         if (x.nx != nx.lowercase()) return false
-        items.remove(msgId); LibroRed.shared.quita(msgId, System.currentTimeMillis()) // si salió por aquí ya no está
+        items.remove(msgId); LibroRed.shared.quita(msgId, System.currentTimeMillis(), acuse = true)
         return true
     }
 
@@ -389,7 +389,7 @@ class NetOutbox {
     /** Se escribió por Bluetooth (aún sin su ✓✓). */
     @Synchronized fun bleSent(id: String, t: Long) {
         val x = items[id] ?: return
-        x.bleTries++
+        x.bleTries++; LibroRed.shared.enlace(id, t)
         x.bleNextAt = t + RutaCalendario.esperaBle(x.bleTries, rnd())
     }
     // ---- F-70 (TrozosSalida) ----

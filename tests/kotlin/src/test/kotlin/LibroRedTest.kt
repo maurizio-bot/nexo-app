@@ -25,6 +25,13 @@ class LibroRedTest {
     @Test fun loApuntadoTardeSeDice_yLoQueEntregoLaAppNoQuedaSinSalir() {
         val l = LibroRed(); l.apunta("h1", longArrayOf(0, 0), emptyMap(), 0, 0); l.web(mapOf("rele_app" to longArrayOf(500, 447 * 1024L))); l.apunta("h1", longArrayOf(28 * 1024L, 351), emptyMap(), 0, 0)
         val t = l.texto(0, nada); assertTrue("sin nombre" !in t && "419 KB apuntados tarde, son de antes" in t, t)
+        // F-278 (un texto a cargo del teléfono 52 min y nada decía si salió): cuándo se escribió por un enlace directo, cuántas veces, y cuándo llegó su ✓✓
+        val q = LibroRed(); q.bandeja("msg1cccccc", false, 1000); q.enlace("msg1cccccc", 3000); q.enlace("msg1cccccc", 20_000); q.quita("msg1cccccc", 21_000, acuse = true)
+        assertTrue("…cccccc entró 1, ✓✓ a los 20 s, escrito por enlace directo a los 2 s (2 veces)" in q.texto(30_000) { "${it / 1000}" }, q.texto(30_000) { "${it / 1000}" })
+        q.bandeja("msg1dddddd", false, 1000); q.enlace("msg1dddddd", 5000)
+        assertTrue("…dddddd entró 1, sin salir hace 29 s, escrito por enlace directo a los 4 s (1 vez)" in q.texto(30_000) { "${it / 1000}" }, q.texto(30_000) { "${it / 1000}" })
+        q.bandeja("msg1eeeeee", false, 1000); q.bandeja("msg1eeeeee", true, 3000); q.quita("msg1eeeeee", 9000, acuse = true)
+        assertTrue("…eeeeee entró 1, salió a los 2 s, ✓✓ a los 8 s" in q.texto(30_000) { "${it / 1000}" }, q.texto(30_000) { "${it / 1000}" })
         val m = LibroRed(); m.bandeja("msg1bbbbbb", false, 1000); m.quita("msg1bbbbbb", 4000); m.quita("msg1nadie", 4000)
         assertEquals("Bandeja del teléfono (sus últimas salidas):\n  …bbbbbb entró t1000, lo entregó la app o se quitó a los 3 s", m.texto(100_000, nada))
     }
