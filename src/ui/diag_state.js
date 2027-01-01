@@ -332,7 +332,7 @@ export function diagStateText() {
   try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)
     var rl = typeof window.vaultRemovedLog === 'function' ? window.vaultRemovedLog() : null;
     if (rl && rl.load) out.push('Lista de contactos al arrancar: ' + rl.load); // i18n-ok: texto del diagnóstico
-    if (rl && rl.removed && rl.removed.length) out.push('Contactos quitados (últimos): ' + rl.removed.slice(-8).map(function(r) {
+    if (rl && rl.removed && rl.removed.some(function(r) { return Date.now() - r.at < 7 * 86400000; })) out.push('Contactos quitados (últimos): ' + rl.removed.filter(function(r) { return Date.now() - r.at < 7 * 86400000; }).slice(-8).map(function(r) {
       return '…' + String(r.nx).slice(-4) + ' ' + _dayTag(r.at) + _hhmmss(r.at) + ' (' + r.why + ', quedan ' + r.quedan + ')'; // i18n-ok: texto para el desarrollador
     }).join(' · '));
   } catch (e) {}
@@ -366,5 +366,22 @@ export function diagCompactLines(lines) {
   flush();
   return out;
 }
+
+/**
+ * F-287 (dueño 1-01: falsas alarmas): ¿un cambio de camino con [nx] costó algo? De mis mensajes desde un poco antes de [desde]: cuántos siguen sin llegar
+ * a los 10 s y cuántos tardaron más de 10 s (si salieron con algún camino).
+ */
+var COSTO_MS = 10000;
+export function diagCosto(nx, desde, now) {
+  nx = _normId(nx); now = now || Date.now(); var r = { sin: 0, lentos: 0 };
+  _trace.forEach(function(tr) {
+    if (tr.nx !== nx) return;
+    var ok = tr.ev.filter(function(e) { return e[1] === 'delivered' || e[1] === 'read'; })[0];
+    if (!ok) { if (tr.t0 >= desde - 60000 && now - tr.t0 > COSTO_MS) r.sin++; }
+    else if (ok[0] >= desde && ok[0] - tr.t0 > COSTO_MS && tr.via0 !== 'none') r.lentos++;
+  });
+  return r;
+}
+try { if (typeof window !== 'undefined') window.__nexoDiagCosto = diagCosto; } catch (e) {}
 
 export { SLOW_MS as DIAG_SLOW_MS };

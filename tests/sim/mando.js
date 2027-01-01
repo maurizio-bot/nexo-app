@@ -205,6 +205,7 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     const { CalidadLive } = await importSrc('ui/calidad_live.js');
     const reps = []; const hs = {};
     global.window.__nexoAutoDiag = { report: (k, i) => { reps.push(k + ' ' + i); return 'ok'; } };
+    global.window.__nexoDiagCosto = () => ({ sin: 1, lentos: 0 }); // F-287: el cambio dejó un mensaje sin llegar (si no costó nada, no se manda: caminotarde.js C14)
     global.window.addEventListener = (t, fn) => { hs[t] = fn; };
     global.window.NEXO_CAMINO_ESPERA_MS = 5;
     let cam = { nxnuevo001: 'ninguno', nxnuevo002: 'lan', nxviejo001: 'ninguno' };

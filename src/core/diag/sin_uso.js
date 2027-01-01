@@ -99,6 +99,8 @@ var REGLAS = [
   [/^\s+Wi-Fi Direct y el Wi-Fi normal: /, function(l) { var m = /conectado (\d+)(?: \(cambió de canal (\d+)\))? · se cayó (\d+) · no había Wi-Fi (\d+)/.exec(l), t = m ? +m[1] + +m[3] : 0; return !m ? null : t ? '  Wi-Fi Direct y el Wi-Fi normal: seguía conectado el ' + _pc(+m[1], t) + (m[2] ? ' (cambió de canal el ' + _pc(+m[2], t) + ')' : '') + ' · se cayó el ' + _pc(+m[3], t) : null; }],
   [/^\s+Wi-Fi Direct por canal /, function(l) { return l.replace(/(\d+) de (\d+)(?= ·|$)/g, function(x, a, b) { return _pc(+a, +b); }); }],
   [/^\s+Wi-Fi Direct en archivos /, function(l) { return l.replace(/ ×\d+/g, ''); }],
+  [/^ {2}… y \d+ contactos? sin nada que contar/, function(l) { var v = /\(la más vieja [^)]*\)/.exec(l); return '  … los demás, sin nada que contar' + (v ? ' · acciones ocultas que esperan a quien no ha vuelto ' + v[0] : ''); }], // F-287: sin cuántos contactos
+  [/^ {2}sin camino y sin señal desde /, null],
   [/^\s+⇄ /, _cuadre],
   [/^\s+acciones ocultas /, function(l) { var m = / · (pendientes .*)$/.exec(l); return m ? '     acciones ocultas: ' + m[1] : null; }],
   [/^\s+≠ /, _distinto],

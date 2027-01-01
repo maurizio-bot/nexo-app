@@ -21,13 +21,15 @@
 //      con uno de hace rato, más lento, o si acaba en otro camino.
 //  C9  (F-284, S23 30-12 22:11, «lan→ble→lan» con una llamada sonando): ida y vuelta al mismo camino, sin quedarse nunca sin ninguno, con una llamada en
 //      curso o recién acabada: no manda. Contrapruebas, sí: sin llamada, si se quedó sin camino o si acaba en otro.
-//  C12 (F-287, dueño 31-12: «cuando se va el wifi») lan→otro camino porque MI teléfono cambió de red: no manda. Contrapruebas, sí: sin cambio de red, o si acaba sin
-//      ningún camino. 1-01 (S24 31-12 23:08): también sin ninguno si fue nada más volver a la app (98 min dormida) y al otro no se le oye desde antes; si se le oyó, sí
+//  C12 (F-287, dueño 31-12: «cuando se va el wifi») lan→otro camino porque MI teléfono cambió de red: no manda. Contraprueba, sí: sin cambio de red. Si acaba sin
+//      ninguno y al otro no se le oye más, se fue (C14). 1-01 (S24 31-12 23:08): también sin ninguno si fue nada más volver a la app (98 min dormida) y al otro no se le oye desde antes; si se le oyó, sí
 //  C10 (F-284) un diagnóstico guardado no sale durante la llamada (sí al acabar; los mensajes de verdad, siempre), y el que llega en ella o es viejo
 //      se guarda sin aviso en pantalla
 //  C11 (F-284: «sale por ble», «sale por net» varias veces por segundo) el registro dice una vez por dónde salen los textos y una por dónde los archivos
 //  C13 (F-288, …k8bv 31-12 16:13) videollamada por Bluetooth: el registro cuenta las imágenes que salen por él, no el «0 de 320x240» del codificador del
 //      Wi-Fi (parado), y las dice al principio de la línea (el final se recorta) y cuánto lleva abierta la cámara
+//  C14 (dueño 1-01: falsas alarmas; los 17 avisos del 28 al 31-12 eran cambios normales) un cambio de camino que no costó nada no manda. Sí manda si un
+//      mensaje mío quedó sin llegar o tardó, o si va y viene (3 cambios o más). Si se quedó sin camino y al otro no se le oye, se fue: no manda
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -43,6 +45,7 @@ const { importSrc } = require('./srcmod');
   global.window.NEXO_BUILD = '3239';
   // S6 P-31: en una APK (build numérica) el diagnóstico espera la elección del usuario; aquí el probador ya dijo «sí»
   mem['nexo_autodiag'] = '1';
+  let costo = { sin: 1, lentos: 0 }; Object.defineProperty(global.window, '__nexoDiagCosto', { get: () => () => costo, set: noop }); // en C14 se cambia; en lo demás, el cambio de camino costó un mensaje
   const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.join(' ')); };
   try {
     // C2
@@ -110,7 +113,7 @@ const { importSrc } = require('./srcmod');
       const informes = [];
       global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
       const back = realNow() - 200;
-      const ble = { _linkView: new Map([['nx1ddc1dea', {}]]), net: { peers: new Map(), canReach: () => false, _backAt: back, _ownNetAt: 0 },
+      const ble = { _linkView: new Map([['nx1ddc1dea', {}]]), net: { peers: new Map([['nx1ddc1dea', { lastRx: realNow() + 60000 }]]) /* se le sigue oyendo: no se fue */, canReach: () => false, _backAt: back, _ownNetAt: 0 },
         _bleCutAt: new Map([['nx1ddc1dea', cutAntes ? back - 300000 : back + 100]]) };
       const q = Object.create(CalidadLive.prototype);
       q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map();
@@ -222,13 +225,13 @@ const { importSrc } = require('./srcmod');
     const c9 = r.C9.join() === '0,0,1,1,1';
     const caso12 = (cambio, seq, vuelta) => {
       const informes = []; global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
-      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(vuelta ? [['nx0c95d000', { lastRx: vuelta === 'oido' ? t0 - 1000 : t0 - 5800000 }]] : []), canReach: () => false, _backAt: vuelta ? t0 - 4500 : 0, _ownNetAt: 0, _lastNetChangeAt: cambio ? t0 - 4000 : 0 } };
+      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(vuelta ? [['nx0c95d000', { lastRx: vuelta === 'oido' ? t0 + 60000 : t0 - 5800000 }]] : []), canReach: () => false, _backAt: vuelta ? t0 - 4500 : 0, _ownNetAt: 0, _lastNetChangeAt: cambio ? t0 - 4000 : 0 } };
       const q = Object.create(CalidadLive.prototype); q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map(); const cbs = []; let camino = seq[0]; q.caminoAhora = () => camino;
       const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
       seq.forEach((c, i) => { camino = c; q._vigilarCamino(t0 + i * 5000); }); global.setTimeout = st; cbs.forEach((f) => f()); return informes.length;
     };
     r.C12 = [caso12(true, ['lan', 'net']), caso12(true, ['lan', 'ninguno', 'net']), caso12(false, ['lan', 'net']), caso12(true, ['lan', 'ninguno']),
-      caso12(true, ['lan', 'ninguno'], 'callado'), caso12(true, ['lan', 'ninguno'], 'oido'), caso12(false, ['lan', 'ninguno'], 'callado')]; const c12 = r.C12.join() === '0,0,1,1,0,1,1';
+      caso12(true, ['lan', 'ninguno'], 'callado'), caso12(true, ['lan', 'ninguno'], 'oido'), caso12(false, ['lan', 'ninguno'], 'callado')]; const c12 = r.C12.join() === '0,0,1,0,0,1,0';
     const bh = await importSrc('ui/ble_helpers.js'), diag = { _own: true, hidden: true, status: 'pending', content: '{"type":"nexo_diag","v":1,"text":"x"}' }, texto = { _own: true, status: 'pending', content: 'hola' };
     global.window.bleInterface = { calls: { call: { nx: 'nx1n36c283' } }, getBLEContacts: () => [] }; const antes10 = [bh._isResendable(diag), bh._isResendable(texto)]; global.window.bleInterface.calls.call = null; r.C10_sale = antes10.concat(bh._isResendable(diag));
     let avisos = 0; const ap = global.document.body; global.document.body = { appendChild: () => { avisos++; }, classList: { contains: () => false } };
@@ -244,7 +247,18 @@ const { importSrc } = require('./srcmod');
     const yo13 = { stats: { sent: 1, got: 1, sentV: 0, gotV: 129 }, _link: () => 'ble:AA', _vpTick: noop, _linkLabel: () => 'Bluetooth', _vpTexto: () => '' };
     CP._diag.call(yo13, llam(true), ''); CP._diag.call(yo13, llam(false), ''); const s13 = logs.slice(l13).filter((x) => /\[CALL\]/.test(x)); r.C13 = s13.map((x) => (/vídeo enviado[^,]*|imágenes [^;]*/.exec(x) || [''])[0]);
     const c13 = s13.length === 4 && /vídeo enviado 7 por Bluetooth \/ recibido 129/.test(s13[0]) && /cámara on \(desde hace 1 s\)/.test(s13[1]) && /imágenes 7 por Bluetooth/.test(s13[1]) && !/320x240/.test(s13[1]) && /vídeo enviado 0 \/ recibido 129/.test(s13[2]) && /imágenes 0 \(completas 0\) de 320x240/.test(s13[3]);
-    r.resultado = c13 && c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
+    const caso14 = (seq, c, oido) => { costo = c;
+      const informes = []; global.window.__nexoAutoDiag = { report: (k) => { informes.push(k); return 'enviado'; } };
+      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map([['nx0c95d000', { lastRx: oido ? t0 + 60000 : t0 - 90000 }]]), canReach: () => false } };
+      const q = Object.create(CalidadLive.prototype); q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map(); const cbs = []; let camino = seq[0]; q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      seq.forEach((c, i) => { camino = c; q._vigilarCamino(t0 + i * 5000); }); global.setTimeout = st; cbs.forEach((f) => f()); costo = { sin: 1, lentos: 0 }; return informes.length;
+    };
+    const nada = { sin: 0, lentos: 0 };
+    r.C14 = [caso14(['ble', 'lan'], nada), caso14(['lan', 'ble'], nada), caso14(['lan', 'net', 'lan'], nada), caso14(['net', 'ninguno'], { sin: 1, lentos: 0 }, false),
+      caso14(['lan', 'ble'], { sin: 1, lentos: 0 }), caso14(['lan', 'ble'], { sin: 0, lentos: 1 }), caso14(['lan', 'ble', 'lan', 'ble'], nada), caso14(['lan', 'ninguno'], { sin: 1, lentos: 0 }, true)];
+    const c14 = r.C14.join() === '0,0,0,0,1,1,1,1';
+    r.resultado = c14 && c13 && c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

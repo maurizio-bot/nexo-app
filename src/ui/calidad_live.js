@@ -828,6 +828,15 @@ CalidadLive.prototype._vigilarCamino = function(now) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': volvió a abrir su app y sus caminos se rehicieron (no es un cambio de camino)'); // i18n-ok: registro
           return;
         }
+        // F-287 (dueño 1-01: «que ya no hagan falsas alarmas»): los 17 avisos del 28 al 31-12 eran cambios normales (de Wi-Fi a Bluetooth y al revés) y los
+        // mensajes llegaron. Cambiar de camino es lo que Nexbeat hace: solo es un fallo si costó algo (un mensaje sin llegar o que tardó) o si va y viene.
+        // Sin camino y sin oírle más: se fue. Si se queda algo viejo por mandar con el otro cerca, lo dice «pendiente_viejo».
+        var mide = typeof window !== 'undefined' && window.__nexoDiagCosto, cst = null, seFue = seq[seq.length - 1] === 'ninguno' && ((prA && prA.lastRx) || 0) <= ult;
+        try { cst = typeof mide === 'function' ? mide(nx, at) : null; } catch (e) {}
+        if (cst && seq.length < 4 && (seFue || (!cst.sin && !cst.lentos))) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + (seFue ? ': no se le oye más, se fue' : ': no costó nada, todo llegó') + ' (no es un fallo)'); // i18n-ok: registro
+          return;
+        }
         var r = 'sin_autodiag', ad = (typeof window !== 'undefined') && window.__nexoAutoDiag; // autodiag.js (sin importarlo: lo pesado de diag.js no entra en las pruebas de calidad)
         try { if (ad && typeof ad.report === 'function') r = ad.report('cambio_camino', nx + ' ' + seq.join('→') + ' · ventana ' + dur + ' s'); } catch (e) {}
         console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': diagnóstico automático ' + r); // i18n-ok: registro

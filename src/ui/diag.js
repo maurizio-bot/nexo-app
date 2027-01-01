@@ -2,6 +2,7 @@
  * NEXO — Registro de diagnóstico (sacado de main.js en la ronda 2752, sin cambios): copia la consola (también la
  * sesión anterior) para Perfil → Copiar diagnóstico, con los eventos clave aparte.
  */
+import { sinSobra } from '../core/diag/sobra.js'; // F-287: lo que va bien, en una cuenta
 import { almacenDiagText, nativeDiagText, nativeDesde, desdeCola } from './diag_native.js';
 import { comprobanteTexto } from '../net/gw_presta.js';
 import { medidaNativa, medidaTexto, medidaRecibe } from '../net/net_medida.js'; // F-85 paso 1 y F-88: medidas de relés y de red
@@ -152,6 +153,6 @@ export function _diagnosticText() {
   // no se llamaba; hoy el texto cabe por construcción, pero así el tope descrito no queda sin efecto si sube una cte).
   // 3020: ESTADO (zona horaria, teléfono, caminos por contacto con su build, línea de tiempo de los mensajes) arriba de todo
   var st = ''; try { st = '\n' + diagStateText(); } catch (e) { st = ''; }
-  return _capDiag(head + st + nat + (prev ? '\n===== SESIÓN ANTERIOR (' + DIAG_WINDOW_LABEL + ') =====\n' + prev + '\n' : '') +
+  return _capDiag(sinSobra(head + st) + nat + (prev ? '\n===== SESIÓN ANTERIOR (' + DIAG_WINDOW_LABEL + ') =====\n' + prev + '\n' : '') +
     '\n===== SESIÓN ACTUAL (' + DIAG_WINDOW_LABEL + ') =====\n' + _diagSessionText(true));
 }

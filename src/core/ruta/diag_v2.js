@@ -129,9 +129,9 @@ export function resumenCambios(lineas) {
 //   ENL  { nx, cam, up, ms }             → bucle: ≥ 4 subidas/bajadas del mismo camino y contacto en 2 min
 //   NOACK{ nx, id, esperaMs, camino, ms } → noack: > 30 s sin confirmación con el camino arriba
 //   DUP  { nx, id, ms }                   → dup: un mensaje recibido dos veces
-//   HUECO{ nx, sinCaminoMs, cola, ms }    → hueco: > 20 s sin ningún camino con mensajes en cola
+//   HUECO{ nx, sinCaminoMs, cola, ms }    → hueco: > 20 s (y hasta 1 h) sin ningún camino con mensajes en cola
 // Tope: 1 ANOM por tipo y contacto cada 5 min (un dup o un bucle no llenan la capa de eventos). Devuelve las líneas nuevas.
-export var ANOM_TOPE_MS = 5 * 60000, ANOM_BUCLE_N = 4, ANOM_BUCLE_MS = 120000, ANOM_NOACK_MS = 30000, ANOM_HUECO_MS = 20000;
+export var ANOM_TOPE_MS = 5 * 60000, ANOM_BUCLE_N = 4, ANOM_BUCLE_MS = 120000, ANOM_NOACK_MS = 30000, ANOM_HUECO_MS = 20000, ANOM_HUECO_MAX_MS = 3600000;
 export function anomalias(st, ev, now) {
   st = st || {}; now = typeof now === 'number' ? now : Date.now();
   if (!ev || !ev.tipo) return [];
@@ -144,8 +144,8 @@ export function anomalias(st, ev, now) {
     if (ev.esperaMs > ANOM_NOACK_MS) { tipo = 'noack'; campos = { cam: ev.camino, id: String(ev.id || '').slice(-8), espera: Math.round(ev.esperaMs / 1000) + 's' }; }
   } else if (ev.tipo === 'DUP') {
     tipo = 'dup'; campos = { id: String(ev.id || '').slice(-8) };
-  } else if (ev.tipo === 'HUECO') {
-    if (ev.sinCaminoMs > ANOM_HUECO_MS) { tipo = 'hueco'; campos = { sin: Math.round(ev.sinCaminoMs / 1000) + 's', cola: ev.cola }; }
+  } else if (ev.tipo === 'HUECO') { // F-287: quien lleva horas lejos no es una anomalía (16 h de «hueco» con 10 contactos tapaban lo demás)
+    if (ev.sinCaminoMs > ANOM_HUECO_MS && ev.sinCaminoMs <= ANOM_HUECO_MAX_MS) { tipo = 'hueco'; campos = { sin: Math.round(ev.sinCaminoMs / 1000) + 's', cola: ev.cola }; }
   }
   if (!tipo) return [];
   var ult = st.ult || (st.ult = {}), kk = tipo + '|' + nx;
