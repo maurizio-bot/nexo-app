@@ -101,7 +101,10 @@ function _startIncomingTone() {
   }).catch(function() { if (_ring && _ring.pending) _ring = null; if (ringing()) _startTone(true); });
 }
 
-// Modo de audio del teléfono en llamada (Kotlin callAudio): auricular o altavoz
+// Modo de audio del teléfono en llamada (Kotlin callAudio): auricular o altavoz. Nueva, o pasó de voz a video: se pide otra vez; lo elegido en esta llamada, se queda
+function _modoNuevo(st) { var m = _render._modeFor || '', k = st.id + (st.video ? '|v' : ''); if (m === k) return false; if (m.split('|')[0] !== String(st.id)) _speaker = false; _render._modeFor = k; return true; }
+/** La de dos pasó a ser de grupo: el altavoz que puse, sigue (una vez). */
+export function sigueAltavoz() { var s = _speaker; _speaker = false; return s; }
 function _audioMode(on) {
   // #220: al colgar una, si sigue otra llamada (la segunda o la de grupo), el teléfono sigue en modo llamada
   if (!on) { var bo = _bi(); if (bo && ((bo.calls2 && bo.calls2.call) || (bo.gcall && bo.gcall.gc))) return; }
@@ -709,7 +712,7 @@ function _render(st) {
     // 3152 (diagnóstico S24 16-11: la app pasó a segundo plano mientras sonaba y en toda la llamada no salió ni voz ni imagen): el
     // modo llamada del teléfono —y con él el servicio con permiso de micrófono, que Android solo deja arrancar con la app a la
     // vista— se pone al LLAMAR, no al contestar el otro (micrófono y cámara ya se abren al llamar, calls.js)
-    if (_render._modeFor !== st.id) { _render._modeFor = st.id; _speaker = !!st.video; _audioMode(true); }
+    if (_modoNuevo(st)) _audioMode(true);
     if (!_ring) _startTone(false);
   } else if (st.state === 'ringing') {
     status.classList.remove('nc-warn');
@@ -763,11 +766,11 @@ function _render(st) {
     // 3155 (dueño 16-11): «Vídeo» en una llamada de voz: pasa a videollamada sin colgar (el otro ve mi imagen y enciende la suya si quiere)
     if (!st.video && !brg && typeof calls.toVideo === 'function') bt.appendChild(_btn('cam', t('call_to_video', 'Vídeo'), 'call-tovideo', function() { // (3217: en el puente, solo voz)
       haptic('confirm');
-      calls.toVideo().then(function(ok) { if (!ok) return; _speaker = true; _audioMode(true); var c2 = _calls(); if (c2) _render(c2.state()); })
+      calls.toVideo().then(function(ok) { if (!ok) return; _audioMode(true); var c2 = _calls(); if (c2) _render(c2.state()); })
         .catch(function(err) { callToast((err && err.message) || t('call_err_to_video', 'No se pudo pasar a videollamada'), 3500); });
     }));
     bt.appendChild(_btn(st.muted ? 'micOff' : 'mic', st.muted ? t('call_muted', 'Silenciado') : t('call_mute', 'Silenciar'), 'call-mute', function() { calls.mute(!st.muted); }, st.muted ? 'nc-on' : ''));
-    // Altavoz / auricular (en la videollamada, altavoz de entrada)
+    // Altavoz / auricular: toda llamada empieza en auricular, también la videollamada (Mau 1-01: el altavoz suena muy fuerte; quien quiera más, lo pulsa)
     bt.appendChild(_btn(_speaker ? 'speaker' : 'ear', _speaker ? t('call_speaker', 'Altavoz') : t('call_earpiece', 'Auricular'), 'call-speaker', function() { _speaker = !_speaker; _audioMode(true); _render(calls.state()); }, _speaker ? 'nc-on' : ''));
     // #130 (dueño 31-10): AGREGAR un contacto a la llamada 1-a-1 → se convierte en llamada de GRUPO (el contacto actual + el
     // nuevo). De voz: cuelga la 1-a-1 y arranca el grupo (el otro entra solo, #221). #224: de vídeo, pasa a grupo SIN cortar.
@@ -802,7 +805,7 @@ function _render(st) {
     bt.appendChild(_btn('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { haptic('confirm'); calls.hangup(); }, 'nc-red'));
     if (!st.video) el.classList.remove('nc-pocos'); muchosBotones(bt); // videollamada (7): letra algo menor; voz (4): como siempre
     _fitLabels(bt); _watchFit();
-    if (!_render._modeFor || _render._modeFor !== st.id) { _render._modeFor = st.id; _speaker = !!st.video; _audioMode(true); _render(calls.state()); return; }
+    if (_modoNuevo(st)) { _audioMode(true); _render(calls.state()); return; }
     if (st.video) _autoHide(el);
   }
 }

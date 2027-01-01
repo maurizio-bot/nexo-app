@@ -59,7 +59,7 @@ internal fun NexoBlePlugin.callAudioImpl(call: PluginCall) {
             }
             @Suppress("DEPRECATION")
             am.isSpeakerphoneOn = speaker
-            callScreen(true, !speaker)
+            callScreen(true, !speaker && call.getBoolean("ear", false) == true) // de voz: al oído se apaga la pantalla; en la de video no (taparla con la mano la dejaba negra)
             proxAuto(speaker && call.getBoolean("ear", false) == true) // 03-12: voz con altavoz → al oído pasa al auricular
             callFgs = callForeground(true)
             callFocus(am, true)

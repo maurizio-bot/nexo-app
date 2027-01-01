@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Las llamadas y videollamadas empiezan con el audio normal. Si quieres más volumen, toca «Auricular» para pasar al altavoz.
+</es-419>
+<it-IT>
+- Le chiamate e le videochiamate iniziano con l’audio normale. Per più volume, attiva il vivavoce.
+</it-IT>
+<en-US>
+- Voice and video calls now start with normal audio. For more volume, turn on the speaker.
+</en-US>
+<pt-BR>
+- Chamadas de voz e de vídeo começam com o áudio normal. Para mais volume, ative o viva-voz.
+</pt-BR>
+<fr-FR>
+- Les appels audio et vidéo commencent avec le son normal. Pour plus de volume, active le haut-parleur.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4056 (diagnóstico de llamadas; 1-01-2027)
+
+<es-419>
 - El diagnóstico de las llamadas cuenta bien la voz cuando empiezan por Bluetooth.
 </es-419>
 <it-IT>
@@ -28,9 +49,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Le diagnostic des appels compte bien la voix quand ils commencent en Bluetooth.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4054 (detalle de la videollamada y grupos con internet prestado; 1-01-2027)
 

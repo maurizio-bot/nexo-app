@@ -111,14 +111,14 @@ async function sendText(page, t) {
     const dec1 = await B.evaluate(() => (window.NEXO_callVideoStats || {}).decoded || 0);
     r.girar_sigue_video = dec1 - dec0 >= 10;
   }
-  // Videollamada: altavoz de entrada; voz: auricular (ronda 2761)
+  // De voz y de video: auricular de entrada (Mau 1-01)
   r.altavoz = { A: !!nA.callSpeaker, B: !!nB.callSpeaker };
   await click(A, '#nexo-call-screen .call-hangup'); await sleep(1500);
   r.fin = { A: await A.evaluate(() => !window.bleInterface.calls.call), B: await B.evaluate(() => !window.bleInterface.calls.call) };
   r.errores = logs.filter((l) => /PAGEERROR|\[CALL\] (Opus|Micr)/.test(l)).slice(0, 5);
   const want = ULAW || B_ULAW ? 'ulaw' : 'opus';
   const okVideo = !VIDEO || ['A', 'B'].every((k) => r[k].video_decodificado >= seconds * 8 && r[k].imagen_otro && r[k].vista_propia);
-  const okSpeaker = r.altavoz.A === VIDEO && r.altavoz.B === VIDEO && (!VIDEO || r.girar_sigue_video);
+  const okSpeaker = !r.altavoz.A && !r.altavoz.B && (!VIDEO || r.girar_sigue_video);
   const ok = okVideo && okSpeaker && ['A', 'B'].every((k) => r[k].estado === 'active' && r[k].codec === want && !r[k].mic && r[k].recibidos >= seconds * (ULAW || B_ULAW ? 5 : 6) && !r[k].malos && r[k].audio_s >= seconds * 0.7 && r[k].volumen_rms > 0.005) && r.fin.A && r.fin.B && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLAUDIO ' + JSON.stringify(r));

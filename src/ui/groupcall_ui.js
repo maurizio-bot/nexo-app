@@ -13,7 +13,7 @@ import { callEndedBg } from './call_bg.js';
 import { t } from './i18n.js';
 import { _pickContact } from './ui_bits.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
-import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdButton, replyButton, dropHandedOffScreen } from './calls_ui.js';
+import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdButton, replyButton, dropHandedOffScreen, sigueAltavoz } from './calls_ui.js';
 import { callToast } from './call_join_ui.js';
 import { stageWanted, renderStage, clearStage, stageCss, legTexto } from './gcall_stage.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
@@ -102,9 +102,9 @@ function _showEnded(detail) {
 
 // #dueño 31-10: modo de audio del teléfono en la llamada de GRUPO (Kotlin callAudio), igual que la 1-a-1: pone el modo de
 // comunicación (mejor cancelación de eco) y el altavoz/auricular. Sin esto, el audio del grupo iba por el flujo multimedia
-// (peor eco) y no había altavoz/auricular. En grupo el altavoz arranca encendido (manos libres); el botón lo cambia.
+// (peor eco) y no había altavoz/auricular. Empieza en auricular, como la de dos (Mau 1-01); el botón lo cambia.
 // F-27: de voz, al oído pasa al auricular, como en la de dos («ear»); con vídeo o mi cámara encendida, no
-var _gcSpeaker = true, _gcAudioFor = null, _gcOido = false;
+var _gcSpeaker = false, _gcAudioFor = null, _gcOido = false;
 function _alOido(s) { return !(s && (s.video || s.cameraOn)); }
 function _gAudioMode(on) {
   // #220: al colgar la de grupo, si sigue una 1-a-1, el teléfono sigue en modo llamada
@@ -136,7 +136,7 @@ function _render(st) {
   // #224: la que hereda una videollamada 1-a-1 («Agregar») ya está en llamada aunque todavía no haya contestado nadie
   var live = st.state === 'active' || (st.state === 'calling' && !!st.adopt);
   // Al entrar en activa (una vez por llamada): arrancar el modo de audio de comunicación; al cambiar de llamada, reiniciar.
-  if (live && _gcAudioFor !== st.gid) { _gcAudioFor = st.gid; _gcSpeaker = true; _gcOido = _alOido(st); _gAudioMode(true); }
+  if (live && _gcAudioFor !== st.gid) { _gcAudioFor = st.gid; _gcSpeaker = sigueAltavoz(); _gcOido = _alOido(st); _gAudioMode(true); }
   else if (live && _gcOido !== _alOido(st)) { _gcOido = !_gcOido; _gAudioMode(true); } // encendí o apagué mi cámara
   _joinNotice(st, live);
   var el = _screen();
