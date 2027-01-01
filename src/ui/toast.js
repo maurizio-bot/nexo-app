@@ -12,7 +12,7 @@ export function ponLetrero(el, ms, fin) {
   el.style.pointerEvents = 'auto';
   if (!el.style.bottom && el.classList) el.classList.add('nx-arriba'); // en una llamada, debajo de «Minimizar» (critical.css): 7 s encima no dejaban tocarlo
   // F-272 (dueño: «el nombre debe ser visible siempre»): con un chat abierto, debajo de la cabecera; arriba del todo tapaba el nombre 7 s
-  var cab = !el.style.bottom && document.body && document.body.classList.contains('chat-view-active') ? document.getElementById('chat-header') : null, y = cab ? cab.offsetHeight : 0;
+  var cab = !el.style.bottom && document.body && document.body.classList && document.body.classList.contains('chat-view-active') ? document.getElementById('chat-header') : null, y = cab ? cab.offsetHeight : 0;
   for (; cab; cab = cab.offsetParent) y += cab.offsetTop; // no getBoundingClientRect: al tirar para actualizar, el chat está corrido hacia arriba
   if (y > 0) el.style.top = Math.round(y + 8) + 'px';
   el.onclick = function() { el.remove(); };
