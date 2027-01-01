@@ -44,6 +44,7 @@ const H = 3600000, MIN = 60000, MB = 1048576;
   l = await dos({}, 8, { cpu: 2.1 * MIN, mb: 2.2 }, 8); ok('V2_igual', V(l.b) === 'igual' && V(l.d) === 'igual', l.b + ' | ' + l.d);
   l = await dos({}, 8, { pct: 4, mah: 400 }, 7); ok('V2_lo_del_telefono_no_decide', V(l.b) === 'igual' && /detrás 1 → 4 %\/h, 50 → 400 mAh\/h/.test(l.b), l.b);
   l = await dos({}, 8, { cpu: 9 * MIN, mb: 9 }, 5); ok('V3_faltan', V(l.b) === 'faltan horas para saberlo' && V(l.d) === V(l.b), l.b + ' | ' + l.d);
+  l = await dos({}, 20, { cpu: 9 * MIN }, 7); ok('V3_horas_muy_distintas', V(l.b) === 'faltan horas para saberlo', l.b); // F-287: 22 h contra 7 h
   l = await dos({ cpu: 9 * MIN }, 5, {}, 8); ok('V3_faltan_en_la_vieja', V(l.b) === 'faltan horas para saberlo', l.b);
   l = await dos({}, 0.5, {}, 8); ok('V4_sin_anterior', /^gasto por versión: 3905, 8 h detrás; aún sin otra versión/.test(l.b) && l.b.length < 100 && !l.d, l.b + ' | ' + l.d);
   // V5

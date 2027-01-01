@@ -411,9 +411,9 @@ export const bleStartup = {
     var h = this._rutaHechos(nx, opts), e = elegir(h, kind), c = e.orden[0], id = null, solo = !!(opts && (opts.sin || opts.sinGw || opts.netArchivo === false));
     if (c === 'lan') id = _lanId(nx); else if (c === 'net' || c === 'gw') id = _netId(nx); else if (c === 'ble') id = h._bt;
     if (/MALO: sale por/.test(e.motivo)) {
-      var k = e.motivo; this._calSkip = this._calSkip || {};
-      if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + e.motivo.replace(' MALO: sale por ', ' en MALO, sale por ')); } // i18n-ok: registro
-    } else if (this._calSkip && this._calSkip[nx] && !solo) delete this._calSkip[nx];
+      var k = e.motivo, q = nx + (kind === 'text' ? '|text' : kind === 'call' ? '|llamada' : '|archivo'); this._calSkip = this._calSkip || {}; // F-284: textos y archivos salen por sitios distintos; juntos parecía un vaivén
+      if (this._calSkip[q] !== k) { this._calSkip[q] = k; console.log('[CALIDAD] ' + nx + ' (' + q.split('|')[1] + '): ' + e.motivo.replace(' MALO: sale por ', ' en MALO, sale por ')); } // i18n-ok: registro
+    } else if (this._calSkip && !solo) ['|text', '|llamada', '|archivo'].forEach(function(x) { delete this[nx + x]; }, this._calSkip);
     if (!solo) { this._rutaCamb(nx, kind, e, h); _rutaEnl(this, nx, h); }
     return { e: e, h: h, id: id };
   },

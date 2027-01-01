@@ -789,6 +789,19 @@ CalidadLive.prototype._vigilarCamino = function(now) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': ida y vuelta por la pausa de cámara (no es un cambio de camino)'); // i18n-ok: registro
           return;
         }
+        // F-287 (dueño 31-12: «cuando se va el wifi»): MI teléfono cambió de red y lo de ese Wi-Fi siguió por otro camino. Es lo que tiene que pasar
+        var mr = (ble.net && ble.net._lastNetChangeAt) || 0;
+        if (seq[0] === 'lan' && seq[seq.length - 1] !== 'ninguno' && mr >= at - 15000 && mr <= ult + 5000) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': mi teléfono cambió de red y siguió por otro camino (no es un fallo)'); // i18n-ok: registro
+          return;
+        }
+        // F-284 (S23 30-12 22:11, «lan→ble→lan» con una llamada sonando): la llamada despierta el teléfono y el Wi-Fi, recién despierto, mide mal unos
+        // segundos. Fue y volvió al mismo camino sin quedarse nunca sin ninguno: no se perdió nada y no se manda un diagnóstico encima de la llamada
+        var cs = ble.calls, enL = !!cs && (!!cs.call || (cs.lastEnded && cs.lastEnded.at >= at));
+        if (enL && seq[0] === seq[seq.length - 1] && seq.indexOf('ninguno') < 0) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': ida y vuelta durante una llamada (no es un cambio de camino)'); // i18n-ok: registro
+          return;
+        }
         // 06-12 (diagnóstico v2): empezó en el primer minuto tras AGREGAR al contacto y solo SUBE (ninguno → internet → Bluetooth →
         // Wi-Fi: cada camino que se suma) → sus caminos estaban subiendo, no cambiando. Una BAJADA (p. ej. Wi-Fi → Bluetooth: algo se cayó
         // o se puso malo) sí se informa aunque sea en ese minuto (es un cambio de camino de verdad; tests/sim/wifioff.js W6).

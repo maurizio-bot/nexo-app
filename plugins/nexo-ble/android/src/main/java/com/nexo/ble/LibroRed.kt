@@ -41,18 +41,21 @@ class LibroRed {
         val e = entro.remove(id) ?: return; salidas[id.takeLast(6) + " " + e] = t - e; while (salidas.size > SALIDAS) salidas.remove(salidas.keys.first())
     }
 
+    /** Se quitó de la bandeja sin salir por ella: lo entregó la app, o se borró. */
+    @Synchronized fun quita(id: String, t: Long) { val e = entro.remove(id) ?: return; salidas[id.takeLast(6) + " " + e] = -(t - e) - 1; while (salidas.size > SALIDAS) salidas.remove(salidas.keys.first()) }
+
     /** Lo escrito para el diagnóstico. [reloj]: una hora en letra; [t]: ahora. */
     @Synchronized fun texto(t: Long, reloj: (Long) -> String): String {
         val a = horas.entries.filter { it.value.tot[0] > 0 }.map { (k, h) ->
             val con = h.causas.entries.filter { it.key.substringAfterLast("_") !in PARTES }; val sb = h.tot[0] - con.sumOf { it.value[0] }; val sp = h.tot[1] - con.sumOf { it.value[1] }
             "  $k: ${kb(h.tot[0])} en ${h.tot[1]} paq. · " + con.sortedByDescending { it.value[0] }.take(7).joinToString(", ") { "${it.key} ${kb(it.value[0])}/${it.value[1]}" } +
-                " · sin nombre ${kb(sb)}/$sp" + (if (sb < 0) " (contado de más)" else if (sp > 0) " (${sb / sp} B cada uno)" else "") +
+                (if (sb < 0) " · ${kb(-sb)} apuntados tarde, son de antes" else " · sin nombre ${kb(sb)}/$sp" + (if (sp > 0) " (${sb / sp} B cada uno)" else "")) +
                 h.causas.entries.filter { it.key == "rele_rep" || it.key == "rele_cop" || it.key == "rele_app_rep" }.joinToString("") { " · ${it.key} ${kb(it.value[0])}" } +
                 (if (h.v > 0) " · " + h.n * 10 / h.v / 10.0 + " en el Wi-Fi local" else "")
         }
         val b = repes.entries.sortedByDescending { it.value[1] }.map { "${it.key}: ${it.value[0]} (${kb(it.value[1])})" }
-        val c = salidas.entries.map { (k, ms) -> val p = k.split(" "); "…${p[0]} entró ${reloj(p[1].toLong())}, salió a los ${ms / 1000} s" } + entro.entries.sortedBy { it.value }.take(10).map { "…${it.key.takeLast(6)} entró ${reloj(it.value)}, sin salir hace ${(t - it.value) / 1000} s" }
-        return listOf("Libro de red por horas (lo cuenta el teléfono; bytes/paquetes):" to a, "Repetido desde que arrancó el proceso:" to b.map { "  $it" }, "Bandeja del teléfono (sus últimas salidas):" to c.map { "  $it" })
+        val c = salidas.entries.map { (k, ms) -> val p = k.split(" "); "…${p[0]} entró ${reloj(p[1].toLong())}, " + (if (ms < 0) "lo entregó la app o se quitó a los ${-(ms + 1) / 1000} s" else "salió a los ${ms / 1000} s") } + entro.entries.sortedBy { it.value }.take(10).map { "…${it.key.takeLast(6)} entró ${reloj(it.value)}, sin salir hace ${(t - it.value) / 1000} s" }
+        return listOf("Libro de red por horas (lo cuenta el teléfono; bytes/paquetes):" to a, "Repetido desde que arrancó el proceso (por horas: rele_rep más rele_cop):" to b.map { "  $it" }, "Bandeja del teléfono (sus últimas salidas):" to c.map { "  $it" })
             .filter { it.second.isNotEmpty() }.joinToString("\n") { it.first + "\n" + it.second.joinToString("\n") }
     }
 

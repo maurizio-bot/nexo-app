@@ -16,7 +16,7 @@
  * NEXO_AUTODIAG_SCAN_MS, NEXO_AUTODIAG_PAIR_MS (3020), NEXO_DIAG_SLOW_MS (3020, diag_state.js).
  */
 import { _diagnosticText, diagRegistrosListos } from './diag.js';
-import { _getBLEContacts, _isResendable, _normId, _showToast, _tooBigForBt } from './ble_helpers.js';
+import { _getBLEContacts, _isResendable, _normId, _showToast, _tooBigForBt, enLlamada } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { t } from './i18n.js';
 import { diagChannelAvailable, diagChannelInit, diagChannelSend } from './diag_channel.js'; // 2992: canal directo a Claude
@@ -307,7 +307,7 @@ export function autoDiagReceived(fromNx, k, e2e) {
   }
   _store({ from: from, at: Date.now(), sentAt: Number(k.at) || 0, sym: String(k.sym || '').substring(0, 40), info: String(k.info || '').substring(0, 120), build: String(k.build || '').substring(0, 12), text: text, seen: false });
   console.log('[AUTODIAG] llegó un diagnóstico automático de ' + from + ' (' + (k.sym || '?') + ', build ' + (k.build || '?') + ', ' + _kb(text.length) + ' KB)');
-  try { _showToast(t('autodiag_received_toast', 'Llegó un diagnóstico automático de ') + from, 'info'); } catch (e) {}
+  if (!enLlamada() && !(Number(k.at) > 0 && Date.now() - Number(k.at) > 600000)) try { _showToast(t('autodiag_received_toast', 'Llegó un diagnóstico automático de ') + from, 'info'); } catch (e) {}
   return true;
 }
 

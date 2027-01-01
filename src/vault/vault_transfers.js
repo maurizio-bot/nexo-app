@@ -49,7 +49,7 @@ async function _loadTransfers(contactNexoId) {
     if (mem.length) _persistTransfers(cid, transfers); else _transferCache.set(cid, transfers.slice());
     return transfers.slice();
   }
-  if (!transfers) return [];
+  if (!transfers) { if (_transferCache.get(cid) === undefined) _transferCache.set(cid, []); return []; } // F-275: que no hay nada también se recuerda; se releía cada vez
   _transferCache.set(cid, transfers.slice());
   return transfers;
 }
@@ -247,7 +247,7 @@ async function _loadOutgoingTransfers(contactNexoId) {
   }
   var mem = _unread.get(file), joined = !!mem;
   if (joined) { _unread.delete(file); _unreadT.delete(file); out = _union(out || [], mem); }
-  if (!out) return [];
+  if (!out) { if (_outgoingCache.get(cid) === undefined) _outgoingCache.set(cid, []); return []; }
   var pg = _purgeOutgoing(cid, out);
   if (pg.purged || (joined && mem.length)) { _persistOutgoingTransfers(cid, pg.keep); return pg.keep.slice(); }
   _outgoingCache.set(cid, out.slice());

@@ -280,7 +280,7 @@ class NetOutbox {
     private var hayNuevo = false
     /** ¿Entró algo nuevo desde la última vez? (F-157: el modo del Bluetooth lo sube NetBg.outboxSet, ya sin este cerrojo) */
     @Synchronized fun tomaNuevo(): Boolean = hayNuevo.also { hayNuevo = false }
-    @Synchronized fun drop(id: String): Boolean = items.remove(id) != null
+    @Synchronized fun drop(id: String): Boolean = (items.remove(id) != null).also { if (it) LibroRed.shared.quita(id, System.currentTimeMillis()) }
 
     @Synchronized fun clear(): Boolean { val had = items.isNotEmpty() || near.isNotEmpty() || myToken.isNotEmpty(); items.clear(); rid.clear(); near.clear(); myToken = ""; wakeUrl = ""; return had }
 
@@ -371,7 +371,7 @@ class NetOutbox {
     @Synchronized fun confirmed(nx: String, msgId: String): Boolean {
         val x = items[msgId] ?: return false
         if (x.nx != nx.lowercase()) return false
-        items.remove(msgId)
+        items.remove(msgId); LibroRed.shared.quita(msgId, System.currentTimeMillis()) // si salió por aquí ya no está
         return true
     }
 

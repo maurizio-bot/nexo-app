@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al llamar o colgar ya no llegan avisos de diagnósticos viejos.
+- El diagnóstico es más claro: ya no confunde salir del Wi-Fi con una falla.
+- Gasta menos datos al volver a la app.
+</es-419>
+<it-IT>
+- Quando chiami o riagganci non arrivano più avvisi di vecchie diagnosi.
+- La diagnosi è più chiara: uscire dal Wi-Fi non è più visto come un guasto.
+- Meno dati consumati quando torni nell’app.
+</it-IT>
+<en-US>
+- Old diagnostic alerts no longer show up when you call or hang up.
+- Diagnostics are clearer: leaving Wi-Fi is no longer mistaken for a failure.
+- Uses less data when you come back to the app.
+</en-US>
+<pt-BR>
+- Ao ligar ou desligar, não chegam mais avisos de diagnósticos antigos.
+- O diagnóstico está mais claro: sair do Wi-Fi não é mais confundido com uma falha.
+- Gasta menos dados ao voltar ao app.
+</pt-BR>
+<fr-FR>
+- Plus d’avis d’anciens diagnostics quand vous appelez ou raccrochez.
+- Le diagnostic est plus clair : quitter le Wi-Fi n’est plus pris pour une panne.
+- Moins de données au retour dans l’app.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4035 (mensajes cercanos sin repetir, soltar conexiones detrás y paso a datos; 1-01-2027)
+
+<es-419>
 - Los mensajes a alguien que está cerca con la app en segundo plano llegan más rápido y gastan menos batería.
 - Con la app en segundo plano, Nexbeat baja menos cosas repetidas.
 - Si tu Wi-Fi se queda sin internet, la app pasa a tus datos en segundos.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En arrière-plan, Nexbeat télécharge moins de choses en double.
 - Si le Wi-Fi n’a plus internet, l’app passe aux données en quelques secondes.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4032 (el chat y la lista dicen el mismo camino, avisos que no tapan el nombre; 1-01-2027)
 

@@ -38,7 +38,10 @@ function _createLRU(maxSize, maxWeight, weigh) {
   };
 }
 var MSG_CACHE_MAX_MSGS = 40000; // ~15 MB de texto entre todos los chats en memoria
-var _msgCache = _createLRU(20, MSG_CACHE_MAX_MSGS, function(v) { return Array.isArray(v) ? v.length : 0; });
+// F-275: cabían 20 chats; con 30 contactos, cada repaso de todos los echaba y los volvía a leer (unas 100 lecturas por minuto). El tope de memoria
+// es el de mensajes; el de chats solo evita una lista sin fin
+var MSG_CACHE_MAX_CHATS = 500;
+var _msgCache = _createLRU(MSG_CACHE_MAX_CHATS, MSG_CACHE_MAX_MSGS, function(v) { return Array.isArray(v) ? v.length : 0; });
 var _msgLocks = new Map();
    // cid -> promesa del último cambio en cola
 var _msgLoading = new Map();
@@ -64,8 +67,10 @@ function _withOutLock(cid, fn) {
   tail.then(function() { if (_outLocks.get(cid) === tail) _outLocks.delete(cid); });
   return run;
 }
-var _transferCache = _createLRU(20);
-var _outgoingCache = _createLRU(20);
+// Con algo dentro, 20 como siempre (llevan trozos de archivos); vacías, las que haya
+function _conAlgo(v) { return Array.isArray(v) && v.length ? 1 : 0; }
+var _transferCache = _createLRU(MSG_CACHE_MAX_CHATS, 20, _conAlgo);
+var _outgoingCache = _createLRU(MSG_CACHE_MAX_CHATS, 20, _conAlgo);
 function _normId(id) {
   return (id || '').toString().toLowerCase().trim();
 }

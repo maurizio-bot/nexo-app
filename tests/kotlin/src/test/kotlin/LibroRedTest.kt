@@ -21,10 +21,17 @@ class LibroRedTest {
         val t = b.texto(0, nada); assertTrue("h1: 200 KB en 200 paq. · rele 200 KB/200 · sin nombre 0 KB/0" in t, t); assertTrue("h2: 100 KB en 100 paq. · rele 50 KB/50 · sin nombre 50 KB/50" in t, t)
         b.apunta("h3", longArrayOf(10, 1), f(51_200, 50), 1, 1); assertTrue("h3" !in b.texto(0, nada)) // el teléfono se reinició: no resta
     }
+    // F-287: lo que la app apunta tarde (de una hora anterior) no es «sin nombre» negativo; y un mensaje que entregó la app no sigue «sin salir»
+    @Test fun loApuntadoTardeSeDice_yLoQueEntregoLaAppNoQuedaSinSalir() {
+        val l = LibroRed(); l.apunta("h1", longArrayOf(0, 0), emptyMap(), 0, 0); l.web(mapOf("rele_app" to longArrayOf(500, 447 * 1024L))); l.apunta("h1", longArrayOf(28 * 1024L, 351), emptyMap(), 0, 0)
+        val t = l.texto(0, nada); assertTrue("sin nombre" !in t && "419 KB apuntados tarde, son de antes" in t, t)
+        val m = LibroRed(); m.bandeja("msg1bbbbbb", false, 1000); m.quita("msg1bbbbbb", 4000); m.quita("msg1nadie", 4000)
+        assertEquals("Bandeja del teléfono (sus últimas salidas):\n  …bbbbbb entró t1000, lo entregó la app o se quitó a los 3 s", m.texto(100_000, nada))
+    }
     @Test fun porQueSeRepiteYCuandoSaleCadaMensaje() {
         val l = LibroRed(); l.repite(true, 5_000, 3_600_000, 2048); l.repite(true, 9_000, 3_600_000, 2048); l.repite(false, 900_000, 1_000, 1024)
         l.bandeja("msg1798654335007sn2qshxbg", false, 1000); l.bandeja("msg1798654335007sn2qshxbg", false, 9000); l.bandeja("msg1aaaaaa", false, 2000); l.bandeja("msg1798654335007sn2qshxbg", true, 61_000)
-        assertEquals("Repetido desde que arrancó el proceso:\n  lo tenía la app, al abrir, de hoy: 2 (4 KB)\n  lo tenía el teléfono, después, de hace < 10 min: 1 (1 KB)\n" +
+        assertEquals("Repetido desde que arrancó el proceso (por horas: rele_rep más rele_cop):\n  lo tenía la app, al abrir, de hoy: 2 (4 KB)\n  lo tenía el teléfono, después, de hace < 10 min: 1 (1 KB)\n" +
             "Bandeja del teléfono (sus últimas salidas):\n  …qshxbg entró t1000, salió a los 60 s\n  …aaaaaa entró t2000, sin salir hace 98 s", l.texto(100_000, nada))
     }
 }

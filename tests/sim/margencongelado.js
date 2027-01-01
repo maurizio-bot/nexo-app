@@ -6,6 +6,8 @@
 //  M2  sobre procesado con la app oculta → no cuenta;
 //  M3  desfase de verdad (app a la vista todo el rato, sobre de hace 200 s) → sí cuenta (margen 230 s), como en 3212.
 //  M4  (03-12, S24 3108 al abrir en frío: 4,4 MB repetidos) sobre de ANTES de abrir la app, procesado al arrancar → no cuenta (120 s).
+//  M5  (F-287, S24 31-12: seis contactos «tiene el reloj atrasado» al volver, y lo suyo pedido otra vez a tres relés) un sobre que esperó en la conexión con la app
+//      detrás no dice nada del reloj de nadie: no se pide. M6 contraprueba: el mismo retraso un minuto después de volver → sí
 // Contraprueba (build anterior): M1 y M2 fallan.
 // Uso: node margencongelado.js <dir_build>
 'use strict';
@@ -45,6 +47,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   c._noteLag({ created_at: now() - 429 });
   check('M1', c._sinceMarginS() === 120, 'sobre detenido mientras estaba congelada, al volver: margen ' + c._sinceMarginS() + ' s (esperado 120)');
 
+  // M5 y M6: 15 min detrás
+  const { netAtraso } = await importSrc('net/net_atraso.js'), real = Date.now; let mas = 0; Date.now = () => real() + mas;
+  const oye = (haceS) => { const o = Object.assign(Object.create(netRelays), netAtraso); o.state = {}; o._saveState = () => {}; o.inTags = new Map([['t1', 'nxaaaaaaaa']]); const pedido = [], r = { open: true, ws: {}, sub: 's', liveSub: 's', subPs: ['t1'] }; o.relays = new Map([['u', r]]); o._send = (x, m) => pedido.push(m[0]); const ev = { created_at: Math.floor(Date.now() / 1000) - haceS }; o._atrLlega(r, ev); o._atrOye('nxaaaaaaaa', ev, r); return pedido.length; };
+  setVis('hidden'); mas += 900000; setVis('visible'); mas += 1000; const m5 = oye(600); mas += 60000; const m6 = oye(600); Date.now = real;
+  check('M5', m5 === 0, 'un sobre que esperó con la app detrás: peticiones ' + m5); check('M6', m6 === 1, 'atrasado de verdad, un minuto después: peticiones ' + m6);
   const ok = res.every(Boolean);
   console.log('MARGENCONGELADO ' + JSON.stringify({ resultado: ok ? 'OK' : 'FALLO', M1_margen_s: c._sinceMarginS(), M2_margen_s: b._sinceMarginS(), M3_margen_s: a._sinceMarginS(), M4_margen_s: d._sinceMarginS() }));
   process.exit(ok ? 0 : 1);

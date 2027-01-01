@@ -67,6 +67,7 @@ function _junta(a, sep) { return a.filter(Boolean).join(sep); }
 function _con(q, s) { return s ? q + ' ' + s : ''; }
 function _juicio(antes, ahora) { var r = antes > 0 ? ahora / antes : ahora > 0 ? 9 : 1; return Math.abs(r - 1) < IGUAL ? 'igual' : r > 1 ? 'gasta más' : 'gasta menos'; } // i18n-ok: texto para el desarrollador
 var FALTAN = 'faltan horas para saberlo'; // i18n-ok: texto para el desarrollador
+// F-287: 22 h contra 7 h son días distintos (una noche quieta, una tarde de uso) y salía «gasta más» con la batería bajando menos: se juzga con la mitad de horas al menos
 function _indice(v) { var f = v.f; return (f[1] * PESO.cpu + f[2] * PESO.cand + f[3] * PESO.esc) / f[0] + f[4] / MB / (f[0] / H) * PESO.mb; }
 // lo que sale solo, comparado en la misma red y con el mismo peso de cada una: estar más tiempo fuera de casa no es gastar más
 function _juicioDatos(x, y) {
@@ -87,7 +88,7 @@ export function versionLineas() {
   var max = function(i) { return _par(x, y, '', function(v) { return v.c[0] >= H && v.c[i] || null; }); }, media = p('°C', 'c', 1, 0, H, 1); // no entra en el veredicto: depende del clima
   var cal = media && _junta(['temperatura media ' + media, _con('máx.', max(2)), _con('a la vista', max(3))], ', '); // i18n-ok: texto para el desarrollador
   var tel = _junta([_con('detrás', det), _con('a la vista', vis), cal], '; '); // i18n-ok: texto para el desarrollador
-  var out = ['gasto por versión, ' + x.b + ' → ' + y.b + ' (' + _n(x.f[0] / H) + ' → ' + _n(y.f[0] / H) + ' h detrás): ' + _junta([_con('Nexbeat', nex), _con('teléfono (referencia):', tel)], ' · ') + ' ⇒ ' + (x.f[0] >= MIN_JUICIO && y.f[0] >= MIN_JUICIO ? _juicio(_indice(x), _indice(y)) : FALTAN)]; // i18n-ok: texto para el desarrollador
+  var out = ['gasto por versión, ' + x.b + ' → ' + y.b + ' (' + _n(x.f[0] / H) + ' → ' + _n(y.f[0] / H) + ' h detrás): ' + _junta([_con('Nexbeat', nex), _con('teléfono (referencia):', tel)], ' · ') + ' ⇒ ' + (x.f[0] >= MIN_JUICIO && y.f[0] >= MIN_JUICIO && Math.min(x.f[0], y.f[0]) * 2 >= Math.max(x.f[0], y.f[0]) ? _juicio(_indice(x), _indice(y)) : FALTAN)]; // i18n-ok: texto para el desarrollador
   var parte = function(fn) { return _par(x, y, '%', function(v) { return v.f[4] > 0 && v.f[0] >= H ? 100 * Math.max(0, fn(v.f) / v.f[4]) : null; }); };
   var solo = _junta([_con('Wi-Fi', p('', 'f', 6, 5, H, D)), _con('móviles', p('', 'f', 8, 7, H, D))], ', '), todo = _junta([_con('Wi-Fi', p('', 't', 1, 0, H, D)), _con('móviles', p('', 't', 3, 2, H, D))], ', '); // i18n-ok: texto para el desarrollador
   var suyo = _par(x, y, '%', function(v) { return v.t[4] > 0 ? 100 * v.t[5] / v.t[4] : null; });

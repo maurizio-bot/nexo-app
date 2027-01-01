@@ -9,7 +9,7 @@
 //     mientras el teléfono dormía parece atrasado y no lo es), cada petición lleva además lo suyo con ese atraso de más.
 // La escucha del teléfono hace lo mismo (NetBgAtraso.kt) y las dos se pasan esas fechas (netBgConfig y netBgDrain: atr).
 import { KIND, _rnd } from './net_link_shared.js';
-import { _pageAwakeSince } from './net_relays.js';
+import { _pageAwakeSince, _esperoDetras } from './net_relays.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 var ATRASO_MS = 115000, PARECE_MS = 60000, DIA_MS = 86400000, PIDE_TOPE = 200, GUARDA_MS = 7 * DIA_MS;
 
@@ -46,6 +46,7 @@ export const netAtraso = {
     var at = (Number(ev && ev.created_at) || 0) * 1000, now = Date.now(), lag = now - at;
     if (!nx || !this.state || !(at > 0) || !src || !this._atrVivos || !this._atrVivos.has(ev)) return;
     if (lag <= ATRASO_MS || lag >= DIA_MS) { this._atrSube(nx, Math.min(at, now), 0); return; }
+    if (_esperoDetras(at)) return; // F-287: mientras, lo de los atrasados lo lleva el teléfono; si lo va, lo dirá su siguiente mensaje
     var v = this._atrVio || (this._atrVio = new Map()), x = v.get(nx); if (!x || Math.abs(x.lag - lag) > PARECE_MS) v.set(nx, x = { lag: lag, t: now, n: x ? x.n : -1 });
     var sabe = now - x.t >= PARECE_MS || _pageAwakeSince(at) ? lag : -1;
     if (x.n === (this._atrN || 0)) { this._atrSube(nx, at, sabe); return; } // ya se pidió lo suyo desde la última petición a un relé

@@ -751,6 +751,8 @@ export function _groupCopyGid(m) {
   return g ? g[1] : '';
 }
 
+/** ¿Hay una llamada sonando o en curso? */
+export function enLlamada() { try { var c = window.bleInterface && window.bleInterface.calls; return !!(c && c.call); } catch (e) { return false; } }
 export function _isResendable(m, cid) {
   if (!m || m._own !== true) return false;
   // 3033: copia oculta de un estado que ya no se manda así (foto dentro de builds anteriores, estado vencido): no se reenvía
@@ -758,6 +760,7 @@ export function _isResendable(m, cid) {
   // 3038 (diagnóstico S24 13-11: APK de 25 MB a …c1ee y …707a, 56 h ⏳/✗ releyéndose del disco cada vuelta): un adjunto que no se pudo
   // leer del teléfono tras varios intentos queda ✗ con «Reintentar» y ya no entra solo en el reenvío (ni en «pendiente viejo»)
   if (m.attMissing === true) return false;
+  if (m.hidden === true && typeof m.content === 'string' && m.content.indexOf('"nexo_diag"') >= 0 && enLlamada()) return false; // F-284: los diagnósticos guardados, al colgar
   if (vencido(m)) return false; // F-11c/F-80b: pasó su plazo (texto 3 días, archivo 24 h): solo con «Intentar ya»
   if (ocultoEspera(m, typeof cid === 'string' ? cid : '')) return false; // F-22: acción oculta vieja esperando su siguiente intento
   if (m.status === 'pending' || m.status === 'failed') return true;

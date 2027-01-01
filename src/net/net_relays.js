@@ -43,6 +43,8 @@ export function _pageAwakeSince(t0) {
   if (typeof document !== 'undefined' && document && document.visibilityState === 'hidden') return false;
   return _pgHiddenAt < t0 && _pgVisibleAt < t0;
 }
+/** F-287: acaba de volver a la vista y ese sobre (t0) se escribió con ella detrás: esperó en la conexión, no llegó tarde. */
+export function _esperoDetras(t0) { var n = Date.now(); return _pgVisibleAt > 0 && n - _pgVisibleAt >= 0 && n - _pgVisibleAt < 10000 && _pgHiddenAt > 0 && t0 >= _pgHiddenAt - 1000 && t0 < _pgVisibleAt; }
 var SALIDA_TOR_MS = 60000; // F-BTSINRED-b
 // F-88: relevo de conexiones al pasar de datos a Wi-Fi (_relevo): cuánto se espera a que abra la nueva y cuánto sigue escuchando la de antes
 // después. Juntos, menos de lo que el nativo sigue sujetando los datos (NetDatos.SOLAPA_MS, 15 s).

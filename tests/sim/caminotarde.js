@@ -19,6 +19,13 @@
 //  C8  (F-180, S23 25-12 08:20, «net→ninguno→net · 45 s»): se quedaron sin responder TODOS mis relés y volvieron en 0,5 s: se cortó lo mío, no el
 //      camino con el otro. Al mismo camino, en menos de 15 s y con ese corte en medio, no manda. Contrapruebas, sí: sin ese corte (cayó solo él),
 //      con uno de hace rato, más lento, o si acaba en otro camino.
+//  C9  (F-284, S23 30-12 22:11, «lan→ble→lan» con una llamada sonando): ida y vuelta al mismo camino, sin quedarse nunca sin ninguno, con una llamada en
+//      curso o recién acabada: no manda. Contrapruebas, sí: sin llamada, si se quedó sin camino o si acaba en otro.
+//  C12 (F-287, dueño 31-12: «cuando se va el wifi») lan→otro camino porque MI teléfono cambió de red: no manda. Contrapruebas, sí: sin cambio de red, o si acaba sin
+//      ningún camino
+//  C10 (F-284) un diagnóstico guardado no sale durante la llamada (sí al acabar; los mensajes de verdad, siempre), y el que llega en ella o es viejo
+//      se guarda sin aviso en pantalla
+//  C11 (F-284: «sale por ble», «sale por net» varias veces por segundo) el registro dice una vez por dónde salen los textos y una por dónde los archivos
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -202,7 +209,33 @@ const { importSrc } = require('./srcmod');
     r.C8_lento = caso7(['net', 'ninguno', 'net'], H, null, 30000, 700);
     r.C8_otro_camino = caso7(['net', 'ninguno', 'ble'], H, null, 5000, 700);
     const c8 = r.C8_mis_reles === 0 && r.C8_solo_el === 1 && r.C8_corte_viejo === 1 && r.C8_lento === 1 && r.C8_otro_camino === 1;
-    r.resultado = c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
+    const caso9 = (llamada, seq) => {
+      const informes = []; global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
+      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(), canReach: () => false, _backAt: 0, _ownNetAt: 0 }, calls: { call: llamada === 'si' ? { nx: 'nx1n36c283' } : null, lastEnded: llamada === 'acabo' ? { nx: 'nx1n36c283', at: t0 + 27000 } : null } };
+      const q = Object.create(CalidadLive.prototype); q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map(); const cbs = []; let camino = seq[0]; q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      seq.forEach((c, i) => { camino = c; q._vigilarCamino(t0 + i * 20000); }); global.setTimeout = st; cbs.forEach((f) => f()); return informes.length;
+    };
+    const ida = ['lan', 'ble', 'lan']; r.C9 = [caso9('si', ida), caso9('acabo', ida), caso9('', ida), caso9('si', ['lan', 'ninguno', 'lan']), caso9('si', ['lan', 'ble'])];
+    const c9 = r.C9.join() === '0,0,1,1,1';
+    const caso12 = (cambio, seq) => {
+      const informes = []; global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
+      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(), canReach: () => false, _backAt: 0, _ownNetAt: 0, _lastNetChangeAt: cambio ? t0 - 4000 : 0 } };
+      const q = Object.create(CalidadLive.prototype); q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map(); const cbs = []; let camino = seq[0]; q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      seq.forEach((c, i) => { camino = c; q._vigilarCamino(t0 + i * 5000); }); global.setTimeout = st; cbs.forEach((f) => f()); return informes.length;
+    };
+    r.C12 = [caso12(true, ['lan', 'net']), caso12(true, ['lan', 'ninguno', 'net']), caso12(false, ['lan', 'net']), caso12(true, ['lan', 'ninguno'])]; const c12 = r.C12.join() === '0,0,1,1';
+    const bh = await importSrc('ui/ble_helpers.js'), diag = { _own: true, hidden: true, status: 'pending', content: '{"type":"nexo_diag","v":1,"text":"x"}' }, texto = { _own: true, status: 'pending', content: 'hola' };
+    global.window.bleInterface = { calls: { call: { nx: 'nx1n36c283' } }, getBLEContacts: () => [] }; const antes10 = [bh._isResendable(diag), bh._isResendable(texto)]; global.window.bleInterface.calls.call = null; r.C10_sale = antes10.concat(bh._isResendable(diag));
+    let avisos = 0; const ap = global.document.body; global.document.body = { appendChild: () => { avisos++; }, classList: { contains: () => false } };
+    const llega = (at, enLlamada) => { const n0 = avisos, l0 = m.autoDiagInbox().length; global.window.bleInterface.calls.call = enLlamada ? { nx: 'x' } : null; m.autoDiagReceived('nx1e50c95d', { type: 'nexo_diag', v: 1, sym: 'zombi', info: 'i' + at, build: '3239', at, text: 'NEXO' }, true); return [avisos - n0, m.autoDiagInbox().length - l0].join(); };
+    r.C10_llega = [llega(realNow() - 1000, false), llega(realNow() - 2000, true), llega(realNow() - 7200000, false)]; global.document.body = ap; delete global.window.bleInterface;
+    const c10 = r.C10_sale.join() === 'false,true,true' && r.C10_llega.join(' ') === '1,1 0,1 0,1';
+    const su = await importSrc('ui/ble_startup.js'), M = su.bleStartup, l0 = logs.length, hechos = { lan: true, ble: true, net: true, malo: { lan: true }, _bt: 'AA' }, yo = { _rutaHechos: () => hechos, _rutaCamb: noop };
+    for (let i = 0; i < 6; i++) { M._rutaElegir.call(yo, 'nx0c95d000', 'text', { sinGw: true }); M._rutaElegir.call(yo, 'nx0c95d000', 'file', { sinGw: true }); }
+    r.C11 = logs.slice(l0).filter((x) => /MALO/.test(x)); const c11 = r.C11.length === 2 && /text/.test(r.C11[0]) && /archivo/.test(r.C11[1]);
+    r.resultado = c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));
