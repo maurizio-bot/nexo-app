@@ -22,10 +22,12 @@
 //  C9  (F-284, S23 30-12 22:11, «lan→ble→lan» con una llamada sonando): ida y vuelta al mismo camino, sin quedarse nunca sin ninguno, con una llamada en
 //      curso o recién acabada: no manda. Contrapruebas, sí: sin llamada, si se quedó sin camino o si acaba en otro.
 //  C12 (F-287, dueño 31-12: «cuando se va el wifi») lan→otro camino porque MI teléfono cambió de red: no manda. Contrapruebas, sí: sin cambio de red, o si acaba sin
-//      ningún camino
+//      ningún camino. 1-01 (S24 31-12 23:08): también sin ninguno si fue nada más volver a la app (98 min dormida) y al otro no se le oye desde antes; si se le oyó, sí
 //  C10 (F-284) un diagnóstico guardado no sale durante la llamada (sí al acabar; los mensajes de verdad, siempre), y el que llega en ella o es viejo
 //      se guarda sin aviso en pantalla
 //  C11 (F-284: «sale por ble», «sale por net» varias veces por segundo) el registro dice una vez por dónde salen los textos y una por dónde los archivos
+//  C13 (F-288, …k8bv 31-12 16:13) videollamada por Bluetooth: el registro cuenta las imágenes que salen por él, no el «0 de 320x240» del codificador del
+//      Wi-Fi (parado), y las dice al principio de la línea (el final se recorta) y cuánto lleva abierta la cámara
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -218,14 +220,15 @@ const { importSrc } = require('./srcmod');
     };
     const ida = ['lan', 'ble', 'lan']; r.C9 = [caso9('si', ida), caso9('acabo', ida), caso9('', ida), caso9('si', ['lan', 'ninguno', 'lan']), caso9('si', ['lan', 'ble'])];
     const c9 = r.C9.join() === '0,0,1,1,1';
-    const caso12 = (cambio, seq) => {
+    const caso12 = (cambio, seq, vuelta) => {
       const informes = []; global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
-      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(), canReach: () => false, _backAt: 0, _ownNetAt: 0, _lastNetChangeAt: cambio ? t0 - 4000 : 0 } };
+      const t0 = realNow(), ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(vuelta ? [['nx0c95d000', { lastRx: vuelta === 'oido' ? t0 - 1000 : t0 - 5800000 }]] : []), canReach: () => false, _backAt: vuelta ? t0 - 4500 : 0, _ownNetAt: 0, _lastNetChangeAt: cambio ? t0 - 4000 : 0 } };
       const q = Object.create(CalidadLive.prototype); q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map(); const cbs = []; let camino = seq[0]; q.caminoAhora = () => camino;
       const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
       seq.forEach((c, i) => { camino = c; q._vigilarCamino(t0 + i * 5000); }); global.setTimeout = st; cbs.forEach((f) => f()); return informes.length;
     };
-    r.C12 = [caso12(true, ['lan', 'net']), caso12(true, ['lan', 'ninguno', 'net']), caso12(false, ['lan', 'net']), caso12(true, ['lan', 'ninguno'])]; const c12 = r.C12.join() === '0,0,1,1';
+    r.C12 = [caso12(true, ['lan', 'net']), caso12(true, ['lan', 'ninguno', 'net']), caso12(false, ['lan', 'net']), caso12(true, ['lan', 'ninguno']),
+      caso12(true, ['lan', 'ninguno'], 'callado'), caso12(true, ['lan', 'ninguno'], 'oido'), caso12(false, ['lan', 'ninguno'], 'callado')]; const c12 = r.C12.join() === '0,0,1,1,0,1,1';
     const bh = await importSrc('ui/ble_helpers.js'), diag = { _own: true, hidden: true, status: 'pending', content: '{"type":"nexo_diag","v":1,"text":"x"}' }, texto = { _own: true, status: 'pending', content: 'hola' };
     global.window.bleInterface = { calls: { call: { nx: 'nx1n36c283' } }, getBLEContacts: () => [] }; const antes10 = [bh._isResendable(diag), bh._isResendable(texto)]; global.window.bleInterface.calls.call = null; r.C10_sale = antes10.concat(bh._isResendable(diag));
     let avisos = 0; const ap = global.document.body; global.document.body = { appendChild: () => { avisos++; }, classList: { contains: () => false } };
@@ -235,7 +238,13 @@ const { importSrc } = require('./srcmod');
     const su = await importSrc('ui/ble_startup.js'), M = su.bleStartup, l0 = logs.length, hechos = { lan: true, ble: true, net: true, malo: { lan: true }, _bt: 'AA' }, yo = { _rutaHechos: () => hechos, _rutaCamb: noop };
     for (let i = 0; i < 6; i++) { M._rutaElegir.call(yo, 'nx0c95d000', 'text', { sinGw: true }); M._rutaElegir.call(yo, 'nx0c95d000', 'file', { sinGw: true }); }
     r.C11 = logs.slice(l0).filter((x) => /MALO/.test(x)); const c11 = r.C11.length === 2 && /text/.test(r.C11[0]) && /archivo/.test(r.C11[1]);
-    r.resultado = c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
+    const ca = await importSrc('ui/calls.js'), l13 = logs.length, CP = ca.Calls.prototype;
+    const llam = (bt) => ({ nx: 'nx1n36c283', video: true, startedAt: realNow() - 15000, vbt: bt ? { activo: () => true, mandadas: 7, texto: () => ', video por Bluetooth: 112 px, 7 imágenes' } : null,
+      media: { stats: () => ({ playedS: 14, playedLevel: 0, mic: true, micLevel: 0, micPeak: 0, ctx: 'running', codec: 'opus', micTrack: 'viva', video: { cam: 'on', track: 'viva', local: 4, enc: 'configured', frames: 0, keys: 0, size: '320x240', camSize: '480x640', camS: 1, decoded: 129, dec: 'configured' } }) } });
+    const yo13 = { stats: { sent: 1, got: 1, sentV: 0, gotV: 129 }, _link: () => 'ble:AA', _vpTick: noop, _linkLabel: () => 'Bluetooth', _vpTexto: () => '' };
+    CP._diag.call(yo13, llam(true), ''); CP._diag.call(yo13, llam(false), ''); const s13 = logs.slice(l13).filter((x) => /\[CALL\]/.test(x)); r.C13 = s13.map((x) => (/vídeo enviado[^,]*|imágenes [^;]*/.exec(x) || [''])[0]);
+    const c13 = s13.length === 4 && /vídeo enviado 7 por Bluetooth \/ recibido 129/.test(s13[0]) && /cámara on \(desde hace 1 s\)/.test(s13[1]) && /imágenes 7 por Bluetooth/.test(s13[1]) && !/320x240/.test(s13[1]) && /vídeo enviado 0 \/ recibido 129/.test(s13[2]) && /imágenes 0 \(completas 0\) de 320x240/.test(s13[3]);
+    r.resultado = c13 && c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

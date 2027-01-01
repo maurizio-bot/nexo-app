@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Gasta menos batería con la app en segundo plano cuando un mensaje no puede salir todavía.
+- Ya no llega un aviso de falla cuando el Wi-Fi se fue mientras no usabas la app.
+- El diagnóstico de las videollamadas por Bluetooth cuenta bien las imágenes.
+</es-419>
+<it-IT>
+- Consuma meno batteria con l’app in secondo piano quando un messaggio non può ancora partire.
+- Niente più avvisi di guasto se il Wi-Fi è caduto mentre non usavi l’app.
+- La diagnosi delle videochiamate via Bluetooth conta bene le immagini.
+</it-IT>
+<en-US>
+- Uses less battery in the background when a message can’t be sent yet.
+- No more failure alerts when Wi-Fi dropped while you weren’t using the app.
+- Diagnostics for Bluetooth video calls now count images correctly.
+</en-US>
+<pt-BR>
+- Gasta menos bateria em segundo plano quando uma mensagem ainda não pode sair.
+- Sem avisos de falha quando o Wi-Fi caiu enquanto você não usava o app.
+- O diagnóstico das videochamadas por Bluetooth conta bem as imagens.
+</pt-BR>
+<fr-FR>
+- Moins de batterie en arrière-plan quand un message ne peut pas encore partir.
+- Plus d’alerte de panne si le Wi-Fi est tombé pendant que vous n’utilisiez pas l’app.
+- Le diagnostic des appels vidéo par Bluetooth compte bien les images.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4038 (chats en memoria, diagnósticos más claros y sin avisos al llamar; 1-01-2027)
+
+<es-419>
 - Al llamar o colgar ya no llegan avisos de diagnósticos viejos.
 - El diagnóstico es más claro: ya no confunde salir del Wi-Fi con una falla.
 - Gasta menos datos al volver a la app.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le diagnostic est plus clair : quitter le Wi-Fi n’est plus pris pour une panne.
 - Moins de données au retour dans l’app.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4035 (mensajes cercanos sin repetir, soltar conexiones detrás y paso a datos; 1-01-2027)
 

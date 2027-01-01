@@ -795,6 +795,12 @@ CalidadLive.prototype._vigilarCamino = function(now) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': mi teléfono cambió de red y siguió por otro camino (no es un fallo)'); // i18n-ok: registro
           return;
         }
+        // 1-01 (S24 31-12 23:08, «lan→ninguno» nada más volver tras 98 min dormida): el Wi-Fi murió mientras no se miraba, y al otro no se le oye desde antes
+        var pr2 = ble.net && ble.net.peers && typeof ble.net.peers.get === 'function' && ble.net.peers.get(nx);
+        if (seq[0] === 'lan' && seq[seq.length - 1] === 'ninguno' && mr >= at - 15000 && mr <= ult + 5000 && bk2 && at >= bk2 && at - bk2 < 15000 && ((pr2 && pr2.lastRx) || 0) < bk2) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': el Wi-Fi ya no estaba al volver a la app y no se le oye desde antes (no es un cambio de ahora)'); // i18n-ok: registro
+          return;
+        }
         // F-284 (S23 30-12 22:11, «lan→ble→lan» con una llamada sonando): la llamada despierta el teléfono y el Wi-Fi, recién despierto, mide mal unos
         // segundos. Fue y volvió al mismo camino sin quedarse nunca sin ninguno: no se perdió nada y no se manda un diagnóstico encima de la llamada
         var cs = ble.calls, enL = !!cs && (!!cs.call || (cs.lastEnded && cs.lastEnded.at >= at));

@@ -11,6 +11,7 @@ package com.nexo.ble
 object OutboxRitmo {
     const val TOPE_PASE = 4
     const val KICK_MIN_MS = 5_000L
+    const val TODOS_MS = 30_000L // con todo en espera, una prueba cada tanto
 
     fun <T> elegir(due: List<T>, tope: Int = TOPE_PASE, nx: (T) -> String): List<T> {
         val colas = LinkedHashMap<String, ArrayDeque<T>>()
@@ -31,7 +32,9 @@ object OutboxRitmo {
 
     /** Espera por sobre cuyo publish falló (relé cerrado o con límite): sale del pase un rato y crece; así no acapara los [TOPE_PASE] cupos. */
     class Fallos {
-        private val hasta = HashMap<String, Long>(); private val n = HashMap<String, Int>()
+        private val hasta = HashMap<String, Long>(); private val n = HashMap<String, Int>(); private var probado = Long.MIN_VALUE / 2
+        /** Hay un camino nuevo: lo que esperaba se prueba en la vuelta siguiente. */
+        @Synchronized fun ya() { probado = Long.MIN_VALUE / 2; hasta.clear() }
         @Synchronized fun marcar(id: String, now: Long, rnd: Double) {
             val k = minOf((n[id] ?: 0) + 1, 6); n[id] = k
             hasta[id] = now + NetBgBackoff.conJitter(5_000L * (1L shl k), rnd)
@@ -42,8 +45,18 @@ object OutboxRitmo {
             val vivos = due.map(id).toSet(); hasta.keys.retainAll(vivos); n.keys.retainAll(vivos)
             // si TODOS están en espera, igual se prueba el que antes vence (nada se queda mudo para siempre)
             val ok = due.filter { (hasta[id(it)] ?: 0L) <= now }
-            return if (ok.isEmpty() && due.isNotEmpty()) listOf(due.minByOrNull { hasta[id(it)] ?: 0L }!!) else ok
+            if (ok.isNotEmpty() || due.isEmpty()) return ok
+            if (now - probado in 0 until TODOS_MS) return emptyList() // F-280: el repaso va cada 5 s y la espera no servía de nada
+            probado = now; return listOf(due.minByOrNull { hasta[id(it)] ?: 0L }!!)
         }
+    }
+
+    /** F-280: ¿volvió internet? Android avisa de la red cada pocos segundos, con cada cambio de señal, y cada aviso repasaba la bandeja y despertaba el
+     *  teléfono. Solo cuenta otra red, o la misma que pasa a tenerlo. */
+    class Vuelve {
+        private var id = ""; private var antes = false
+        @Synchronized fun valida(red: String, v: Boolean): Boolean { val si = v && (!antes || red != id); id = red; antes = v; return si }
+        @Synchronized fun fuera() { id = ""; antes = false }
     }
 
     /** Antirrebote: 1 disparo por ventana; el que cae dentro de la ventana no se pierde: queda pendiente y [vencido] lo da al cerrarse. */

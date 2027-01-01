@@ -202,7 +202,7 @@ export function createCallMedia(opts) {
   var tap = null, mixQ = [], mixLen = 0, mixOff = 0, mixPrimed = false, mixStat = { s: 0, drop: 0 };
   var MIX_PREFILL = Math.round(RATE * 0.15), MIX_MAX = Math.round(RATE * 0.5);
 
-  function setState(cam, micS) {
+  var camAt = 0; function setState(cam, micS) { // camAt: desde cuándo da la cámara (F-288)
     var changed = false;
     if (cam && cam !== camState) { camState = cam; changed = true; }
     if (micS && micS !== micState) { micState = micS; changed = true; }
@@ -464,7 +464,7 @@ export function createCallMedia(opts) {
       if (!t) { _stopAll(s); throw Object.assign(new Error('sin cámara'), { name: 'NotFoundError' }); }
       stream.getVideoTracks().forEach(function(o) { stream.removeTrack(o); try { o.stop(); } catch (e) {} });
       t.enabled = camOn; stream.addTrack(t);
-      camTries = 0; camDenied = 0; camErr = ''; camNextTry = 0; lastFrameAt = Date.now(); playTriedAt = 0; forceKey = true;
+      camTries = 0; camDenied = 0; camErr = ''; camNextTry = 0; lastFrameAt = camAt = Date.now(); playTriedAt = 0; forceKey = true;
       if (reason) { camReopens++; console.log('[CALL] Cámara abierta de nuevo (' + reason + ')'); }
       if (localV) { localV.srcObject = new MediaStream([t]); playLocal(); }
       setState(camOn ? 'on' : 'off');
@@ -972,7 +972,7 @@ export function createCallMedia(opts) {
         opus: codec === 1 ? (opusCfg.opus ? 'voz' : 'normal') : '',
         bridge: tap || mixStat.s ? { mixedS: Math.round(mixStat.s * 10) / 10, droppedS: Math.round(mixStat.drop / RATE * 10) / 10 } : null }; // 3217
       if (wantVideo || rxVideoAt) {
-        out.video = { cam: wantVideo ? camState : 'none', track: trk(vt), local: localV ? localV.readyState : -1, enc: venc ? venc.state : 'no', frames: vstats.frames,
+        out.video = { camS: camAt && camState === 'on' ? Math.round((Date.now() - camAt) / 1000) : -1, cam: wantVideo ? camState : 'none', track: trk(vt), local: localV ? localV.readyState : -1, enc: venc ? venc.state : 'no', frames: vstats.frames,
           sent: vstats.sent, keys: vstats.keys, decoded: vstats.decoded, dec: vdec ? vdec.state : 'no', keyReq: vstats.keyReq, encErr: vstats.encErr,
           decErr: vstats.decErr, err: camErr, reopens: camReopens, facing: facing,
           // ronda 2772: tamaños (cámara → lo que se manda; lo que llega del otro)

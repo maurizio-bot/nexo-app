@@ -654,12 +654,12 @@ export class Calls {
   // Ronda 2761 (informe del dueño: en una videollamada un teléfono no oía nada): al diagnóstico cada 5 s y al colgar,
   // para ver dónde se pierde la voz: enviada / recibida / reproducida, nivel del micrófono, camino y estado del audio
   _diag(c, prefix) {
-    var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, st = this.stats;
+    var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, st = this.stats, bt = c.vbt && c.vbt.activo() ? c.vbt : null;
     _outDiag(); // 3278: por qué volumen de Android suena de verdad la llamada (llamada / multimedia)
     var link = this._link(c.nx), pct = function(x) { return Math.round((x || 0) * 1000) / 10 + ' %'; };
     this._vpTick(c);
     console.log('[CALL] ' + (prefix || Math.round((Date.now() - c.startedAt) / 1000) + ' s') + ': voz enviada ' + st.sent + ', recibida ' + st.got +
-      (st.bad ? ' (' + st.bad + ' ilegibles)' : '') + tramasTexto(st.tx, st.rx) + (st.sentKeep || st.gotKeep ? ', sin voz ("sigo aquí") enviados ' + (st.sentKeep || 0) + ' / recibidos ' + (st.gotKeep || 0) : '') + (c.video ? ', vídeo enviado ' + (st.sentV || 0) + ' / recibido ' + (st.gotV || 0) : '') + (st.sentS || st.gotS ? ', diapositivas de pantalla (partes) enviadas ' + (st.sentS || 0) + ' / recibidas ' + (st.gotS || 0) : '') +
+      (st.bad ? ' (' + st.bad + ' ilegibles)' : '') + tramasTexto(st.tx, st.rx) + (st.sentKeep || st.gotKeep ? ', sin voz ("sigo aquí") enviados ' + (st.sentKeep || 0) + ' / recibidos ' + (st.gotKeep || 0) : '') + (c.video ? ', vídeo enviado ' + (bt ? bt.mandadas + ' por Bluetooth' : st.sentV || 0) + ' / recibido ' + (st.gotV || 0) : '') + (st.sentS || st.gotS ? ', diapositivas de pantalla (partes) enviadas ' + (st.sentS || 0) + ' / recibidas ' + (st.gotS || 0) : '') +
       (m ? ', reproducido ' + Math.round(m.playedS) + ' s (nivel ' + pct(m.playedLevel) + '), micrófono ' + (m.mic ? 'activo' : 'NO') + ' nivel ' + pct(m.micLevel) +
         ' pico ' + pct(m.micPeak) + ', audio ' + m.ctx + ', ' + m.codec + (c.peerCodecs ? ' (el otro: ' + c.peerCodecs + ')' : '') +
         // ronda 2772: filtros de voz: tiempo con el micrófono bajado por la voz del otro, hablando los dos, en silencio; eco medido
@@ -667,14 +667,14 @@ export class Calls {
         (m.aec ? ', cancelador de eco ' + m.aec : '') + (m.opus ? ', Opus ' + m.opus : '') +
         (m.colchonMs !== undefined ? ', colchón ' + m.colchonMs + ' ms (jitter ' + m.jitterMs + ' ms, PLC ' + m.plc + ', recortes ' + m.recortes + (m.vozTirada ? ', con voz ' + m.vozTirada : '') + ')' : '') + // i18n-ok: texto del diagnóstico
         (m.bridge ? ', puente: voz del otro mezclada ' + m.bridge.mixedS + ' s' + (m.bridge.droppedS ? ' (tirada ' + m.bridge.droppedS + ' s)' : '') : '') : ', sin audio') +
-      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : '') + this._vpTexto(c) + (c.vbt && c.vbt.activo() ? c.vbt.texto() : ''));
+      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : '') + this._vpTexto(c) + (bt ? bt.texto() : ''));
     // Ronda 2769: pistas y vídeo de los dos sentidos (para ver en el diagnóstico por qué no se ve o no se oye)
     if (m && (m.micTrack || m.video)) {
       var v = m.video;
       // (ronda 2771: "Estado", para no confundirla con los avisos "[CALL] Micrófono: <error>")
       console.log('[CALL] Estado: micrófono con pista ' + m.micTrack + (m.micErr ? ' (' + m.micErr + ')' : '') + (m.micReopens ? ', reabierto ' + m.micReopens : '') +
-        (v ? '; cámara ' + v.cam + ', pista ' + v.track + (v.err ? ' (' + v.err + ')' : '') + ', imagen local ' + v.local + ', codificador ' + v.enc +
-          ', imágenes ' + v.frames + ' (completas ' + v.keys + ')' + (v.size ? ' de ' + v.size + (v.camSize ? ' (cámara ' + v.camSize + ')' : '') : '') + (v.reopens ? ', reabierta ' + v.reopens : '') + (v.encErr ? ', fallos al codificar ' + v.encErr : '') +
+        (v ? '; cámara ' + v.cam + (v.camS >= 0 ? ' (desde hace ' + v.camS + ' s)' : '') + ', pista ' + v.track + (v.err ? ' (' + v.err + ')' : '') + ', imagen local ' + v.local + ', codificador ' + v.enc +
+          ', imágenes ' + (bt ? bt.mandadas + ' por Bluetooth' : v.frames + ' (completas ' + v.keys + ')') + (v.size && !bt ? ' de ' + v.size + (v.camSize ? ' (cámara ' + v.camSize + ')' : '') : '') + (v.reopens ? ', reabierta ' + v.reopens : '') + (v.encErr ? ', fallos al codificar ' + v.encErr : '') +
           '; del otro: decodificadas ' + v.decoded + (v.rxSize ? ' de ' + v.rxSize : '') + ', decodificador ' + v.dec + (v.decErr ? ', fallos ' + v.decErr : '') + (v.keyReq ? ', pedidas completas ' + v.keyReq : '') + (c.vOrden && c.vOrden.pedidas ? ', perdidas pedidas otra vez ' + c.vOrden.pedidas + ' (llegaron ' + c.vOrden.llegaron + ')' : '') + (this.stats.vOtra ? ', repetidas al otro ' + this.stats.vOtra : '') + // i18n-ok: diagnóstico
          
           (c.peerCam ? ', su cámara ' + c.peerCam : '') + (c.peerMic && c.peerMic !== 'on' ? ', su micrófono ' + c.peerMic : '') : ''));

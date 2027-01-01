@@ -83,6 +83,19 @@ class OutboxRitmoTest {
         assertTrue(f.libres(due, 10_000_000L) { it.id }.size == 5)
     }
 
+    // F-280 (S23 29-12: «repaso ya» cada 5 s con 1 pendiente que no podía salir): con todos en espera se prueba uno, pero no en cada vuelta de 5 s. Con un
+    // camino nuevo (un relé que abre, internet que vuelve), en el acto
+    @Test fun loQueNoPuedeSalirNoSePruebaEnCadaVuelta() {
+        val f = OutboxRitmo.Fallos(); val due = listOf(P("m1", "c0")); var n = 0
+        for (t in 0L until 600_000L step 5_000L) if (f.libres(due, t) { it.id }.isNotEmpty()) { n++; f.marcar("m1", t, 0.5) }
+        assertTrue(n in 5..25, "pruebas en 10 min: $n de 120 vueltas"); assertEquals(0, f.libres(due, 595_001L) { it.id }.size); f.ya(); assertEquals(1, f.libres(due, 595_002L) { it.id }.size)
+    }
+    // F-280: Android avisa de la red cada pocos segundos (cambia la señal del Wi-Fi). «Volvió internet» es solo la primera vez, otra red o tras perderlo
+    @Test fun laSenalQueCambiaNoEsInternetQueVuelve() {
+        val v = OutboxRitmo.Vuelve(); assertTrue(v.valida("7", true)); repeat(100) { assertFalse(v.valida("7", true)) }
+        assertFalse(v.valida("7", false)); assertTrue(v.valida("7", true)); assertTrue(v.valida("8", true)); v.fuera(); assertTrue(v.valida("8", true))
+    }
+
     // CAMBIOS 5: relé con límite agotado no recibe más (cabePrio) y el ítem espera; no salta en ráfaga a otro relé
     @Test fun releConLimiteNoRecibeMas() {
         assertTrue(RelayPolicy.cabePrio(0, 10, "alta")); assertFalse(RelayPolicy.cabePrio(10, 10, "alta"))

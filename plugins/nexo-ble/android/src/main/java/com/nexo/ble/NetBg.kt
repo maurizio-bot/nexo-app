@@ -408,7 +408,7 @@ class NetBg(
         if (running) synchronized(lock) { lock.notifyAll() }
     }
     private val fallos = OutboxRitmo.Fallos(); private val kickGate = OutboxRitmo.Antirrebote() // F6 r1: hay camino (internet validado, BT encendido): repaso YA, antirrebote 5 s
-    fun outboxKick(why: String) { if (running && OutboxRitmo.hayRed(netType) && kickGate.deja(System.currentTimeMillis(), outbox.size() == 0)) kickYa(why) }; private fun kickYa(why: String) { val t = System.currentTimeMillis(); log("Bandeja de salida: ${outbox.size()} pendiente(s) y hay camino ($why): repaso ya"); synchronized(lock) { relays.values.forEach { if (it.ws?.open != true) it.retryAt = OutboxRitmo.retryTrasKick(it.retryAt, t) }; lock.notifyAll() } }
+    fun outboxKick(why: String) { if (running && OutboxRitmo.hayRed(netType) && kickGate.deja(System.currentTimeMillis(), outbox.size() == 0)) kickYa(why) }; private fun kickYa(why: String) { val t = System.currentTimeMillis(); fallos.ya(); log("Bandeja de salida: ${outbox.size()} pendiente(s) y hay camino ($why): repaso ya"); synchronized(lock) { relays.values.forEach { if (it.ws?.open != true) it.retryAt = OutboxRitmo.retryTrasKick(it.retryAt, t) }; lock.notifyAll() } }
     // 3204: el tipo de la red por defecto del teléfono (NetChange.typeOf, o "none"): con datos móviles se escuchan solo 2 relés
     fun setNet(type: String) {
         // 30-11: al volver la red tras «sin red», lo que fallaba era el teléfono, no los relés: se olvidan los fallos y se intenta ya
@@ -596,7 +596,7 @@ class NetBg(
             val c = cell; val c0 = cambios
             val fresh = HashSet<Int>()
             val plan = listenPlan(c, list.map { RelayView(it.ws?.open == true, now >= it.retryAt) }, { i ->
-                if (!running || g != gen) false else { fresh.add(i); sinSalida(list); connect(list[i]); (list[i].ws?.open == true).also { if (!it) sinSalida(list) } }
+                if (!running || g != gen) false else { fresh.add(i); sinSalida(list); connect(list[i]); (list[i].ws?.open == true).also { if (!it) sinSalida(list) else fallos.ya() } }
             })
             if (!running || g != gen) break // se paró (o arrancó otra vuelta) mientras conectaba: no se toca nada más
             for (i in plan.listen) {

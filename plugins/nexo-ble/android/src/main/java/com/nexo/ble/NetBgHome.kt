@@ -209,7 +209,7 @@ object NetBgHome {
     }
     // F-BTSINRED-c: al quedarse sin internet, un repaso de la búsqueda por Bluetooth (NetChange.Aviso). Si el teléfono se duerme antes de
     // cumplirse el margen del Wi-Fi sin salida, lo hace la alarma de vigilancia (~15 min).
-    private val aviso = NetChange.Aviso()
+    private val aviso = NetChange.Aviso(); private val vuelve = OutboxRitmo.Vuelve()
     private fun sinRedAviso(ctx: Context) {
         when (aviso.toca(salida.sinInternet(android.os.SystemClock.elapsedRealtime()), salida.enDuda())) {
             NetChange.Aviso.YA -> aviso.dado(OutboxWake.fired(ctx))
@@ -242,10 +242,10 @@ object NetBgHome {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     NetDatosHome.aviso(network, caps); apunta(ctx, bg) { caps } // F-88: primero, ¿sigue por datos?
                     // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
-                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) bg.outboxKick("internet validado")
+                    if (vuelve.valida(network.toString(), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))) bg.outboxKick("internet validado") // F-280
                 }
                 // Al cambiar de red Android puede dar por perdida la vieja DESPUÉS de dar la nueva: «sin red» solo si de verdad no hay
-                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) apunta(ctx, bg) { null } } catch (e: Exception) { } }
+                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { vuelve.fuera(); apunta(ctx, bg) { null } } } catch (e: Exception) { } }
             }
             cm.registerDefaultNetworkCallback(cb)
             netCb = cb
