@@ -805,18 +805,17 @@ export function _renderMessage(msg, skipSave) {
     if (msg.late && !msg.deleted && !isOwn) metaDiv.appendChild(_lateMark(msg.rxTs)); // F-11a: escrito a esta hora, llegó después
     if (msg.edited && !msg.deleted) metaDiv.appendChild(_editedMark()); // 3195: «Editado» (la misma marca que al editar en su sitio)
     if (isOwn) {
-      var statusClass = 'status-pending';
-      var statusIcon = '○';
-      if (msg.status === 'queued') { statusClass = 'status-queued'; statusIcon = '°'; }
-      else if (msg.status === 'sending') { statusClass = 'status-sending'; statusIcon = '○'; }
+      var statusClass = 'status-pending', statusIcon = '○', st = msg.callSt || msg.status; // F-283: la línea de una llamada dice si llegó
+      if (st === 'queued') { statusClass = 'status-queued'; statusIcon = '°'; }
+      else if (st === 'sending') { statusClass = 'status-sending'; statusIcon = '○'; }
       // Palomitas como WhatsApp e IGUALES en todas las redes (BT/Wi-Fi/internet): el símbolo depende solo del estado,
       // no del transporte. Enviado una palomita; entregado y leído, dos (se distinguen por color en el CSS). Antes
       // 'entregado' era una sola (igual que 'enviado'): por Bluetooth, que suele quedarse en 'entregado', parecía
       // distinto que por internet (que llega a 'leído').
-      else if (msg.status === 'sent') { statusClass = 'status-sent'; statusIcon = '✓'; }
-      else if (msg.status === 'delivered') { statusClass = 'status-delivered'; statusIcon = '✓✓'; }
-      else if (msg.status === 'read') { statusClass = 'status-read'; statusIcon = '✓✓'; }
-      else if (msg.status === 'failed') { statusClass = 'status-failed'; statusIcon = '✕'; }
+      else if (st === 'sent') { statusClass = 'status-sent'; statusIcon = '✓'; }
+      else if (st === 'delivered') { statusClass = 'status-delivered'; statusIcon = '✓✓'; }
+      else if (st === 'read') { statusClass = 'status-read'; statusIcon = '✓✓'; }
+      else if (st === 'failed') { statusClass = 'status-failed'; statusIcon = '✕'; }
       var statusSpan = document.createElement('span');
       statusSpan.className = 'msg-status ' + statusClass;
       statusSpan.dataset.msgId = msgId;

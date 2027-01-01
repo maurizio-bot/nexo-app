@@ -156,6 +156,12 @@ function installFetchSpy(win) {
   await netA.send(idB, offerEnv('cs' + 'cc22dd')).catch(() => {});
   await sleep(400);
   r.llamada_no_hace_bucle = nWake() === wc1;
+  // F-286 (dueño 31-12: «no sé si mandar la sacudida también aplica el despertador»): con el botón de la sacudida, igual que un texto
+  if (peerB) peerB._wakeAt = 0;
+  const ws = nWake();
+  click(A.win, A.win.document.getElementById('latigo-btn'));
+  await sleep(2500);
+  r.sacudida_despierta = nWake() === ws + 1 && calls.filter((c) => /sender\.test\/wake/.test(c.url)).slice(-1)[0].body.to === SELB;
   // (b) un trozo que no es el primero (i>0) nunca dispara, aunque se libere el throttle
   if (peerB) peerB._wakeAt = 0;
   const w1 = nWake();
@@ -337,7 +343,7 @@ function installFetchSpy(win) {
     r.S11_sin_sello_fcmToken_vacio && r.S11_crudo_no_se_comparte && r.A_conoce_sello_de_B && r.B_conoce_sello_de_A && r.sello_de_B_guardado &&
     r.toque_llamado && r.toque_con_sello_de_B && r.toque_solo_token && r.toque_sin_contenido &&
     r.throttle_no_repite && r.trozo_siguiente_no_dispara && r.primer_trozo_si_dispara &&
-    r.llamada_despierta_pese_al_throttle && r.llamada_no_hace_bucle &&
+    r.llamada_despierta_pese_al_throttle && r.llamada_no_hace_bucle && r.sacudida_despierta &&
     r.sobre_oferta_marca_llamada && r.sobre_mensaje_sin_marca &&
     r.detecta_invite_grupo_cruda && r.detecta_oferta_cruda && r.gcall_offer_no_es_llamada &&
     r.lastSeen_acotado_a_ahora && r.frame_enorme_no_procesado &&

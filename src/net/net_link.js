@@ -224,7 +224,7 @@ export class NetLink {
     Array.from(gt.map.keys()).forEach(function(pb, i) { if (gt.keys[i]) tagSk.set(pb, gt.keys[i]); });
     this.tagSk = tagSk;
     // SEG-3: el reparto depende de dónde leo, de lo que anuncié y de quién publica repartido: si cambia, se vuelve a suscribir
-    var rsig = ''; try { var self1 = this; rsig = this._leoAbiertos().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFromV(n) ? n : ''; }).join(','); } catch (eR) {}
+    var rsig = ''; try { var self1 = this; rsig = this._leoAbiertos().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFromV(n) ? n : ''; }).join(',') + '|' + this._noAbren().join(','); } catch (eR) {}
     var sig = rsig + '#' + Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).concat(Array.from(gt.map.keys())).sort().join(',');
     var changed = sig !== this._tagSig;
     this._tagSig = sig;

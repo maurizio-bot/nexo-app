@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Un audio o una foto ya no se pierde si se lee el aviso antes de bajarlo.
+- Los mensajes y las sacudidas ya no se quedan «cargando» cuando una parte de internet no responde.
+- Las palomitas de una llamada dicen la verdad: una si salió, dos si le llegó, azules solo si contestó.
+</es-419>
+<it-IT>
+- Un audio o una foto non si perde più se leggi l’avviso prima di scaricarlo.
+- Messaggi e scosse non restano più «in caricamento» quando una parte di internet non risponde.
+- Le spunte di una chiamata dicono la verità: una se è partita, due se è arrivata, blu solo se ha risposto.
+</it-IT>
+<en-US>
+- A voice note or photo is no longer lost if the alert is read before it downloads.
+- Messages and shakes no longer get stuck “loading” when part of the internet doesn’t respond.
+- Call ticks now tell the truth: one if it went out, two if it reached them, blue only if they answered.
+</en-US>
+<pt-BR>
+- Um áudio ou uma foto não se perde mais se o aviso for lido antes de baixar.
+- Mensagens e sacudidas não ficam mais «carregando» quando uma parte da internet não responde.
+- Os tiques de uma chamada dizem a verdade: um se saiu, dois se chegou, azuis só se atendeu.
+</pt-BR>
+<fr-FR>
+- Un audio ou une photo ne se perd plus si l’avis est lu avant le téléchargement.
+- Messages et secousses ne restent plus « en chargement » quand une partie d’internet ne répond pas.
+- Les coches d’un appel disent la vérité : une s’il est parti, deux s’il est arrivé, bleues seulement s’il a répondu.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4025 (medidor de red por horas y el tentáculo; 30-12-2026)
+
+<es-419>
 - El tentáculo de la sacudida ya no desaparece.
 - Mejoramos el diagnóstico: ahora anota, hora por hora, en qué se usa la red, para poder bajar el gasto de datos y batería.
 </es-419>
@@ -33,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le tentacule de la secousse ne disparaît plus.
 - Nous avons amélioré le diagnostic : il note désormais, heure par heure, à quoi sert le réseau, afin de réduire la consommation de données et de batterie.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4021 (F-165 y F-166 a prueba; 28-12-2026)
 

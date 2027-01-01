@@ -367,7 +367,7 @@ export const netPublish = {
   },
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
-    var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
+    var add = function(tag, split) { if (split && !self._parMudo(tag, u) && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
     (this.inTags || new Map()).forEach(function(nx, tag) { if (self._ayerSobra(r, tag)) return; /* F-152 */ add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
     if (!(r && r.paso)) (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo. F-124: por el internet de un desconocido no se piden
     if (this._viejasTocan(r)) this.reqViejas.forEach(function(k0, tag) { add(tag, false); }); // F-176
@@ -845,7 +845,7 @@ export const netPublish = {
       var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev), senal = prio === 'llamada', pausadosS = []; // F-76: relés en pausa por los que una señal de llamada puede salir
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
       var lee0 = lee;
-      if (lee && self._repToV(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
+      if (lee && self._repToV(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); if (self._nlTodos(nx, lee)) lee = lee0; } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
       if (lee0 && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.delete(ev.id); if (lee && lee.length < lee0.length) { re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } } // ¿quedó solo en el par? (net_cal.calGuardado)
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
@@ -863,7 +863,7 @@ export const netPublish = {
           // Fase 1b (29-11, análisis §3.4): ninguno de los relés que él lee está abierto aquí. Antes quedaba pendiente y NADIE abría uno
           // de los suyos (están en mi lista conocida): se intenta abrir hasta 2, como mucho una vez por minuto cada uno; el reintento
           // del mensaje ya lo encuentra abierto.
-          if (d.motivo === 'ninguno_suyo') self._openTheirs(nx, lee);
+          if (d.motivo === 'ninguno_suyo') { self._openTheirs(nx, lee); self._noLlegoYa(nx, lee, lee0); }
           if (d.motivo === 'en_pausa' && ev.kind === KIND && prio === 'alta' && !bulk0) { self._limCuenta('frena'); self._frenaPon(nx, d.pausados); }
           if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }), bulk0)); return; }
           reject(Object.assign(new Error('Rechazado por los relés: en espera (ninguno de los relés que lee ' + nx + ' está abierto ahora)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno

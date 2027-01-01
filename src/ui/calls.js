@@ -903,11 +903,11 @@ export class Calls {
     }
     if (!c || c.id !== o.id || c.nx !== nx) {
       // De una llamada que aquí ya no existe: se apunta y, si el otro la cree viva, se le dice que terminó
-      if (o.op !== 'end') { self._markDead(o.id); if (o.op === 'accept' || o.op === 'ring') self._signal(nx, 'end', { id: o.id }); }
+      if (o.op !== 'end') { self._markDead(o.id); if (o.op === 'accept' || o.op === 'ring') { _emit('nexo:callLlego', { nx: nx, id: o.id }); self._signal(nx, 'end', { id: o.id }); } } // F-283: le llegó, aunque yo ya colgué
       else self._markDead(o.id);
       return;
     }
-    if (o.op === 'ring') { // P2·F2: acuse del contacto llamado, de ESTA llamada (arriba ya se comprobó id y nx): «Sonando…»
+    c.llego = true; if (o.op === 'ring') { // F-283: contestó algo = le llegó. P2·F2: acuse del contacto llamado, de ESTA llamada (arriba ya se comprobó id y nx): «Sonando…»
       if (c.dir === 'out' && c.state === 'calling') self._set({ rang: true, noReach: false, peerTr: o.tr === 1 });
       return;
     }
@@ -979,11 +979,11 @@ export class Calls {
     if (self.ble && typeof self.ble._resumeLoneCall === 'function') { try { self.ble._resumeLoneCall(); } catch (e) {} } // #222: la que quedó en espera vuelve
     console.log('[CALL] Fin (' + reason + ', ' + secs + ' s; voz enviada ' + self.stats.sent + ', recibida ' + self.stats.got + ')');
     _emit(self._ev, { id: c.id, nx: c.nx, dir: c.dir, state: 'ended', reason: reason, seconds: secs, video: !!c.video, offerMid: c.offerMid || '', bridged: brEnd });
-    self._log(c.nx, reason, secs, c.dir === 'out', c.video);
+    self._log(c.nx, reason, secs, c.dir === 'out', c.video, { id: c.id, st: c.startedAt ? 'read' : c.llego ? 'delivered' : 'sent' });
   }
 
   // Línea en el chat (solo en este teléfono)
-  _log(nx, reason, secs, own, video) {
+  _log(nx, reason, secs, own, video, sal) {
     if (reason === 'merged' && !secs) return; // 3216 («Unir»): la que sonaba pasó a la llamada de grupo: ni «perdida» ni «cancelada»
     var w = video ? t('call_log_video', '🎥 Videollamada') : t('call_log_voice', '📞 Llamada'), ic = video ? '🎥' : '📞';
     var txt = secs > 0 ? w + ' · ' + Math.floor(secs / 60) + ':' + ('0' + (secs % 60)).slice(-2)
@@ -992,7 +992,7 @@ export class Calls {
       : reason === 'rejected' || reason === 'rejected_by_me' ? w + t('call_log_rejected', ' rechazada')
       : reason === 'unanswered' ? ic + t('call_log_no_answer', ' Sin respuesta')
       : w + t('call_log_cancelled', ' cancelada');
-    _emit('nexo:callLog', { nx: nx, text: txt, own: !!own, missed: reason === 'missed' });
+    _emit('nexo:callLog', { nx: nx, text: txt, own: !!own, missed: reason === 'missed', callId: sal && sal.id, callSt: own && sal ? sal.st : undefined });
   }
 }
 

@@ -116,6 +116,21 @@ const lines = (p) => Array.from(p.win.document.querySelectorAll('#messages-conta
   r.sin_respuesta_A = await wait(() => screen(A) === 'No contesta', 12);
   await sleep(2000);
   r.lineas_A = lines(A); r.lineas_B = lines(B);
+  // 3b. F-283 (dueño 30-12, captura: una que no contestó ni vio salía con ✓✓ azul): contestada = leído; le sonó o la rechazó = ✓✓ grises
+  const marcas = () => Array.from(A.win.document.querySelectorAll('#messages-container .message.own')).filter((e) => /📞/.test((e.querySelector('.msg-content') || {}).textContent || '')).map((e) => ((e.querySelector('.msg-status') || {}).className || '').replace(/.*status-/, '') + ((e.querySelector('.msg-status') || {}).textContent || ''));
+  r.F283_marcas = marcas().join(' ');
+  // no consta que llegó (su «suena» no vuelve): cuelgo → ✓; si su «suena» llega tarde → ✓✓, y así queda guardada
+  const cB = B.win.bleInterface.calls, sig = cB._signal; let tarde = null;
+  cB._signal = function (nx, op, x) { if (op === 'ring') { const id = cB.call && cB.call.id; tarde = () => sig.call(cB, nx, 'ring', { id, tr: 1 }); return Promise.resolve(); } return sig.apply(cB, arguments); };
+  click(A.win, A.win.document.getElementById('nexo-call-btn'));
+  await wait(() => screen(B) === 'Llamada de voz entrante', 20); await sleep(500);
+  click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup')); await wait(() => !cB.call, 10); await sleep(1000);
+  r.F283_sin_constar = marcas().slice(-1)[0];
+  cB._signal = sig; if (tarde) tarde(); await wait(() => marcas().slice(-1)[0] === 'delivered✓✓', 8);
+  r.F283_tarde = marcas().slice(-1)[0];
+  const guardadas = (await A.win.vaultLoadMessages(idB)).filter((m) => m._own && /📞/.test(m.content || ''));
+  r.F283_guardado = guardadas.map((m) => m.callSt).join(' '); r.F283_no_reenvia = guardadas.every((m) => m.status === 'read');
+  await sleep(1500);
   // 4. Se corta: B se aleja en plena llamada
   click(A.win, A.win.document.getElementById('nexo-call-btn'));
   await wait(() => screen(B) === 'Llamada de voz entrante', 20);
@@ -203,7 +218,8 @@ const lines = (p) => Array.from(p.win.document.querySelectorAll('#messages-conta
   r.sin_alcance_aviso = aviso();
   r.sin_alcance_no_llama = !A.win.bleInterface.calls.call;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
-  const ok = r.boton && r.A_llamando && r.B_suena && r.en_llamada && r.voz_B_a_A >= 25 && r.voz_A_a_B >= 25 && r.en_orden && r.voz_en_el_aire && r.nada_en_claro && r.modo_llamada && r.altavoz && r.modo_normal_al_colgar && r.B_ve_fin &&
+  const ok = r.F283_marcas === 'read✓✓ delivered✓✓ delivered✓✓' && r.F283_sin_constar === 'sent✓' && r.F283_tarde === 'delivered✓✓' && r.F283_guardado === 'read delivered delivered delivered' && r.F283_no_reenvia &&
+    r.boton && r.A_llamando && r.B_suena && r.en_llamada && r.voz_B_a_A >= 25 && r.voz_A_a_B >= 25 && r.en_orden && r.voz_en_el_aire && r.nada_en_claro && r.modo_llamada && r.altavoz && r.modo_normal_al_colgar && r.B_ve_fin &&
     r.linea_A.some((t) => /Llamada · 0:0\d/.test(t)) && r.linea_B.some((t) => /Llamada · 0:0\d/.test(t)) && r.micro_cerrado && r.senales_no_son_mensajes &&
     r.rechazada_A && r.lineas_A.some((t) => /rechazada/.test(t)) && r.lineas_B.some((t) => /rechazada/.test(t)) && r.sin_respuesta_A && r.lineas_B.some((t) => /perdida/.test(t)) &&
     r.se_corta_A !== 'NO' && r.se_corta_B && (!arg('closed', false) || (r.cerrada_aviso && r.cerrada_aviso_es_llamada && r.cerrada_suena_al_abrir && r.cerrada_en_llamada && r.cerrada_contestada_desde_aviso && r.cerrada_aviso_quitado && r.cerrada_rechazada_desde_aviso)) && r.sin_alcance_aviso && r.sin_alcance_no_llama && (!WIFI || r.camino === 'wifi') && !r.errores.length &&

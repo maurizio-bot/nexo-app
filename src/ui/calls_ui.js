@@ -17,7 +17,8 @@ import { _renderMessage } from './render.js';
 import { _pickContact } from './ui_bits.js';
 import { _getGradientForUUID, _getInitials } from './ble_helpers.js';
 import { _hideCameraPreviewOverlay } from './camera.js';
-import { vaultAppendMessage, vaultFindContactByNexoId } from '../vault/vault_manager.js';
+import { lineaInstala } from './call_linea.js';
+import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
 import { t } from './i18n.js'; import { esNotas } from './notas.js';
 import { isBlocked } from './bloqueo.js'; import { sinMi } from './sin_mi.js';
 import { openCallReply, closeCallReply } from './call_reply.js';
@@ -848,17 +849,6 @@ export function checkCallAction() {
   if (pl && typeof pl.callAction === 'function') pl.callAction().then(_applyCallAction).catch(function() {});
 }
 
-// Línea en el chat al terminar (solo en este teléfono)
-function _logLine(d) {
-  var id = 'cl' + Date.now() + Math.random().toString(36).substr(2, 4);
-  var me = _normId(_bi() && _bi().localNexoId);
-  var m = { msgId: id, messageId: id, content: d.text, _own: !!d.own, status: d.own ? 'read' : 'delivered', timestamp: Date.now(), contactNexoId: d.nx, senderNexoId: d.own ? me : d.nx };
-  if (_normId(_getCurrentContactId()) === _normId(d.nx)) _renderMessage(m);
-  else vaultAppendMessage(d.nx, m).catch(function() {});
-  var b = _bi();
-  if (b && typeof b.noteContactMessage === 'function') b.noteContactMessage(d.nx, d.text, Date.now());
-}
-
 // Botón 📞 en la cabecera del chat
 // #dueño 05-11: llamada + videollamada agrupadas a la DERECHA (en un contenedor) para que el nombre quede CENTRADO.
 // El contenedor lo comparten la 1-a-1 (acá), la de grupo (groupcall_ui) — lo crea quien llegue primero.
@@ -994,6 +984,6 @@ export function installCallsUi() {
   var _orphanCheck = function() { setTimeout(function() { if (_enLlamada()) return; _lockScreenDone(); _tocado = []; var pl = _plugin(); if (pl && typeof pl.callAction === 'function') pl.callAction().catch(function() {}); }, 15000); };
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') _orphanCheck(); });
   try { var pl = _plugin(); if (pl && typeof pl.addListener === 'function') pl.addListener('onCallAction', function(r) { setTimeout(function() { _applyCallAction(r); }, 300); _orphanCheck(); }); } catch (e) {}
-  window.addEventListener('nexo:callLog', function(e) { if (e && e.detail) _logLine(e.detail); });
+  lineaInstala(); // F-283
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(_refreshButton, 0); });
 }

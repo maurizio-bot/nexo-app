@@ -3,6 +3,7 @@
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { redRele } from '../core/diag/uso_red.js';
 import { _rnd, _relayHost, RELAY_PROBE_ID, BLOB_KIND, KIND, SEND_SILENT_MS } from './net_link_shared.js';
+import { repartoDe, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
 var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000, TEXTO_B = 8192, TEXTO_TAPA_MS = 12000;
 export var SUBE_MAX_MS = 90000;
 var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000, LADO_SORDO_MS = 3000, LADO_ATRAS_S = 120;
@@ -10,7 +11,7 @@ export var LADO_ESPERA_MS = 2000; // lo que un texto espera, tras los 5 s, a que
 
 // F-243: un relé que ni abre ni falla. Medido en línea simulada, nueve a la vez, el último (p99): 3G 5 s, Tor 13, 2G 23, 2G mala 34. A los 20 s, si otro ya
 // abrió, cuenta como caído para la reserva SIN cerrarlo; a los 60 s se suelta y reintenta. Vueltas de 5 s y no reloj: con la app congelada no corren.
-var ABRE_CADA_MS = 5000, ABRE_RESERVA_N = 4, ABRE_SUELTA_N = 12;
+var ABRE_CADA_MS = 5000, ABRE_RESERVA_N = 4, ABRE_SUELTA_N = 12, NO_LLEGO_MS = 3000;
 
 export const netLento = {
   _abreTope(url, r, ws) {
@@ -24,6 +25,30 @@ export const netLento = {
       if (n >= ABRE_RESERVA_N && !r.colgado && self._realOpenCount()) { r.colgado = true; self._spareCheck(); } // sin ninguno abierto es la red, no el relé
       r.abreT = setTimeout(mira, ABRE_CADA_MS);
     }, ABRE_CADA_MS);
+  },
+  // F-285 (dueño 31-12: tres sacudidas «cargando» 40 s con los dos en línea): un texto espera porque el par de relés de su etiqueta (lee) no abre aquí y
+  // él lee otros (lee0) que sí tengo abiertos. Se le decía «no me abre» tras dos fallos, y uno que cuelga tarda 60 s en fallar. Con algo esperando, el que
+  // lleva NO_LLEGO_MS abriendo, o ya falló, cuenta desde ya: él pasa a escuchar lo mío en todos los suyos y el texto sale. Si luego abre, se olvida solo.
+  _noLlegoYa(nx, lee, lee0) {
+    var self = this, now = Date.now(), m = this._naMem || (this._naMem = new Map()), di = false, falta = 0;
+    if (!lee0 || lee.length >= lee0.length || this.gwOnly() || !lee0.some(function(u) { var r = self.relays.get(u); return r && r.open && lee.indexOf(u) < 0; })) return;
+    lee.forEach(function(u) {
+      var r = self.relays.get(u); if (!r || r.open || r.gw || r.fetchOnly) return;
+      var va = (r.fails || 0) > 0 ? NO_LLEGO_MS : now - (r.connAt || now);
+      if (va < NO_LLEGO_MS) falta = Math.max(falta, NO_LLEGO_MS - va); else { if (!m.has(u)) di = true; m.set(u, now); }
+    });
+    if (falta) { if (!this._nlEspera) this._nlEspera = setTimeout(function() { self._nlEspera = null; self._noLlegoYa(nx, lee, lee0); }, falta + 50); }
+    else if (di) { console.log('[RUTA] ' + nx + ': ' + lee.map(_relayHost).join(' y ') + ' no me abren y espera un texto: se lo digo ya'); Promise.resolve(this.tick()).catch(function() {}).then(function() { self._presTick(); }).catch(function() {}); } // i18n-ok: registro. Primero escuchar, luego decirlo
+  },
+  // Y la respuesta: lo que él me manda va al par de SU etiqueta, que puede ser el mismo que no me abre (medido: su «te escucho en todos» tardaba 14 s).
+  // Quien recibe escucha en todos los suyos las etiquetas cuyo par entero no le abre; quien envía, si el otro le dijo que ese par no le abre, a toda su lista
+  _parMudo(tag, u) {
+    var m = this._naMem, par = m && m.size ? repartoDe(tag, u) : []; if (!par.length) return false;
+    var no = this._noAbren(); return par.every(function(x) { return no.indexOf(x) >= 0; });
+  },
+  _nlTodos(nx, par) {
+    var a = this.state && this.state.peerNl && this.state.peerNl[nx];
+    return !!(a && par.length && Date.now() - a.at < REPARTO_HIST_MS && par.every(function(x) { return a.l.indexOf(x) >= 0; }));
   },
   // F-102: con la bajada del teléfono OCUPADA (red muy lenta trayendo lo atrasado) la respuesta de un relé hace cola detrás: no prueba que esté mudo
   // ni que la conexión esté muerta. Mientras sigan entrando OCUPA_B bytes por ventana (de cualquier relé: la línea es una), se vuelve a mirar en

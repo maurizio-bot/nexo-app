@@ -8,7 +8,9 @@
 //  R3  vuelven a abrir para A: se lo dice y B vuelve a escuchar lo de A solo en su par (el reparto no se pierde para siempre).
 // --pierde (F-121, 23-12): lo primero que B le contesta a A («lo tuyo lo escucho en todos», te) se pierde (el relé dice que sí y no lo
 //      entrega). Se decía UNA vez: A se quedaba publicando en el par que no le abre hasta que otra cosa hiciera saludar a B (124 s).
-// Uso: node nollego.js <dir_build> [--pierde]
+// --cuelga (F-285, dueño 31-12: tres sacudidas «cargando» 40 s con los dos en línea): los dos del par ni abren ni fallan (se quedan abriendo) y A escribe a
+//      los 2 s: el texto llega en ≤ 8 s por otro relé que B lee, no a los 40-120 s.
+// Uso: node nollego.js <dir_build> [--pierde | --cuelga]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +20,7 @@ const { NostrRelay } = require('./nostr_relay');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
-const pierde = process.argv.includes('--pierde');
+const pierde = process.argv.includes('--pierde'), cuelga = process.argv.includes('--cuelga'); let MUDO = '';
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
@@ -38,7 +40,7 @@ async function boot(p) {
       win.Capacitor = { Plugins: { NexoBLE: p.native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       const Real = win.WebSocket;
       const tagged = (u) => { try { const x = new URL(String(u)); if (x.hostname === '127.0.0.1') { x.searchParams.set('p', p.name + '_'); return x.toString(); } } catch (e) {} return u; };
-      const WS = function (u, pr) { if (p.bloq && p.bloq.has(String(u))) u = 'ws://127.0.0.1:9/'; return pr ? new Real(tagged(u), pr) : new Real(tagged(u)); }; // nollego: relé que desde la red de este teléfono no abre
+      const WS = function (u, pr) { if (p.bloq && p.bloq.has(String(u))) u = cuelga ? MUDO : 'ws://127.0.0.1:9/'; return pr ? new Real(tagged(u), pr) : new Real(tagged(u)); }; // nollego: relé que desde la red de este teléfono no abre
       WS.CONNECTING = 0; WS.OPEN = 1; WS.CLOSING = 2; WS.CLOSED = 3; WS.prototype = Real.prototype;
       win.WebSocket = WS;
     },
@@ -69,7 +71,7 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
 
 
 (async () => {
-  const r = { prueba: 'nollego' + (pierde ? ' --pierde' : ''), build: path.basename(buildDir) };
+  const r = { prueba: 'nollego' + (pierde ? ' --pierde' : cuelga ? ' --cuelga' : ''), build: path.basename(buildDir) };
   const D = path.join(__dirname, '.deps/node_modules/@noble');
   const { sha256 } = await import(path.join(D, 'hashes/sha2.js'));
   const { bytesToHex } = await import(path.join(D, 'hashes/utils.js'));
@@ -78,6 +80,7 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
   const relays = [new NostrRelay(), new NostrRelay(), new NostrRelay(), new NostrRelay()];
   RELAYS = [];
   for (const x of relays) RELAYS.push(await x.start());
+  if (cuelga) { const s = require('net').createServer((c) => c.on('error', () => {})); await new Promise((z) => s.listen(0, '127.0.0.1', z)); MUDO = 'ws://127.0.0.1:' + s.address().port + '/'; }
   const radio = new Radio();
   const A = { name: 'A', bloq: new Set(), native: new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' })) };
   const B = { name: 'B', native: new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina' })) };
@@ -100,7 +103,8 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
   if (pierde) relays.forEach((x) => x.tragaTag('p=B_'));
   par.forEach((u) => A.bloq.add(u));
   par.forEach((u) => relays[RELAYS.indexOf(u)].wss.clients.forEach((c) => { if ((c.tag || '').indexOf('p=A_') >= 0) c.terminate(); }));
-  r.no_abren_s = await waitFor(() => par.every((u) => { const x = netA.relays.get(u); return x && !x.open && (x.fails || 0) >= 2; }), 40000);
+  if (cuelga) { r.pre_abriendo = (await waitFor(() => par.every((u) => { const x = netA.relays.get(u); return x && !x.open && x.ws; }), 20000)) !== null; await sleep(2000); }
+  else r.no_abren_s = await waitFor(() => par.every((u) => { const x = netA.relays.get(u); return x && !x.open && (x.fails || 0) >= 2; }), 40000);
   if (pierde) {
     r.B_lo_sabe_s = await waitFor(() => !netB._repFromV(idA), 60000); await sleep(3000); // B ya se lo dijo: se perdió
     r.tragados = relays.reduce((n, x) => n + (x.stats.tragados || 0), 0); r.A_no_lo_sabe = netA._repToV(idB);
@@ -110,7 +114,7 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
   r.R1_llega_s = await waitFor(async () => (await recibidos(B, idA, 'NL-')) >= 3, 90000);
   r.R1_B_en_todos = typeof netB._repFromV === 'function' ? !netB._repFromV(idA) : false;
   r.R1_A_publica_en_todos = (await waitFor(() => !netA._repToV(idB), 30000)) !== null; // se espera el hecho
-  r.R1 = r.R1_llega_s !== null && r.R1_B_en_todos && r.R1_A_publica_en_todos && (!pierde || (r.B_lo_sabe_s !== null && r.tragados > 0 && r.A_no_lo_sabe));
+  r.R1 = r.R1_llega_s !== null && (!cuelga || (r.pre_abriendo && r.R1_llega_s <= 8)) && r.R1_B_en_todos && r.R1_A_publica_en_todos && (!pierde || (r.B_lo_sabe_s !== null && r.tragados > 0 && r.A_no_lo_sabe));
   await openChatWith(B, ['A', 'B']); for (let i = 0; i < 3; i++) { sendText(B, 'BN-' + i); await sleep(200); } await closeChat(B);
   r.R2_llega_s = await waitFor(async () => (await recibidos(A, idB, 'BN-')) >= 3, 60000);
   r.R2 = r.R2_llega_s !== null;
@@ -124,7 +128,7 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
   const ok = r.R1 && r.R2 && r.R3 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOLLEGO ' + JSON.stringify(r));
-  fs.writeFileSync(path.join(__dirname, 'last_logs_nollego' + (pierde ? '_pierde' : '') + '.txt'), logs.join('\n'));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_nollego' + (pierde ? '_pierde' : cuelga ? '_cuelga' : '') + '.txt'), logs.join('\n'));
   await Promise.all(relays.map((x) => x.stop()));
   process.exit(ok ? 0 : 1);
-})().catch((e) => { console.log('NOLLEGO ' + JSON.stringify({ prueba: 'nollego', resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_nollego' + (pierde ? '_pierde' : '') + '.txt'), logs.join('\n')); process.exit(1); });
+})().catch((e) => { console.log('NOLLEGO ' + JSON.stringify({ prueba: 'nollego', resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_nollego' + (pierde ? '_pierde' : cuelga ? '_cuelga' : '') + '.txt'), logs.join('\n')); process.exit(1); });

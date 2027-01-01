@@ -525,7 +525,7 @@ async function _appendMessageNow(cid, message) {
   };
   // Ronda 2758: copia oculta (acciones del chat, copias de los mensajes de grupo para cada miembro): se guarda para
   // reenviarse pero no se dibuja (antes se perdía la marca al guardar y al reabrir el chat salía como texto)
-  if (message.hidden) normalized.hidden = true; histCampos(message, normalized); // SEG-F: de quién vino un mensaje del historial y la firma de su autor
+  if (message._own && /^(sent|delivered|read)$/.test(message.callSt)) normalized.callSt = message.callSt; /* F-283 */ if (message.hidden) normalized.hidden = true; histCampos(message, normalized); // SEG-F: de quién vino un mensaje del historial y la firma de su autor
   var existingIdx = messages.findIndex(function(m) { return m.msgId === normalized.msgId; });
   // 02-12 (diag. S23↔S24 3204: textos viejos que la sincronía reenviaba y que el S24 recibía pero no guardaba): un recibido de hace
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
