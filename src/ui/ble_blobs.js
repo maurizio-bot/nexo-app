@@ -56,7 +56,7 @@ export const BLE_BLOB_METHODS = {
     // S-29: repetido: si aún se está guardando, el ✓✓ espera al disco (antes salía ya, y si Android mataba la app se perdía confirmado)
     // F-21: si la sincronía dice que me falta (lo perdí con la app abierta), entra aunque ya lo recibiera (como en ble_receive.js)
     if (self._receivedMessageIds.has(k) && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId, senderUUID);
-    if (self._receivedMessageIds.has(k)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo); if (hecho) hecho(ok); }, senderUUID); return; }
+    if (self._receivedMessageIds.has(k)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, { got: 1 }); if (hecho) hecho(ok); }, senderUUID); return; } // F-282: ya lo tengo
     var why = validatePointer(att.ptr);
     if (why) { ptrQuita(self, k); console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(false); return; }
     if (!self._blobIn) self._blobIn = new Map();

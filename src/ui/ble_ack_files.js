@@ -1,7 +1,7 @@
 import { corta } from './corta.js'; // F-167
 import { modoAviso } from './wifi_aviso.js'; // F-140
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
+import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js'; import { sinBajar } from './leidos_repite.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { segundaDisco } from './segunda_disco.js'; import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, stageDetrasPara, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
@@ -478,6 +478,17 @@ export const ackFiles = {
   },
   // Al confirmar un receptor (✓✓) se anota; cuando confirmaron TODOS se pide a los relés que borren los trozos (NIP-09,
   // best-effort; la caducidad de 7 días es la garantía). Por referencia (los trozos son de otro envío) solo se olvida el registro.
+  // F-282 (30-12, un audio con ✓✓ azul que el otro no tenía): su «leído» de un archivo que aún no dijo haber bajado. Se recuerda y se da por leído
+  // al llegar su «ya lo bajé»; hasta entonces es una ✓✓ y los trozos siguen en los relés. → true si es de esos
+  _leidoSinBajar(id, ack) {
+    var key = this._blobOut.has(id) ? id : String(id).split('_')[0], rec = this._blobOut.get(key), who = _normId(ack.from);
+    if (!sinBajar(this, id, who)) return false;
+    rec.leido = rec.leido || {}; rec.leido[who] = ack.p || 1; saveBlobOut(this._blobOut);
+    console.log('[BLOB] ' + id + ': ' + who + ' lo da por leído sin haberlo bajado: los trozos se quedan'); // i18n-ok: registro
+    return true;
+  },
+  // F-282: entregado entero por un camino directo (Bluetooth, Wi-Fi…): ya lo tiene, aunque su aviso siguiera en el buzón
+  _blobDirecto(id, nx) { if (this._blobOut && sinBajar(this, id, _normId(nx))) this._blobCleanup(id, nx); },
   _blobCleanup(ackMsgId, acker) {
     var self = this;
     if (!self._blobOut || !self._blobOut.size) return;
@@ -487,6 +498,7 @@ export const ackFiles = {
     var who = _normId(acker || '');
     if (!who && rec.group) { var mm = /_([0-9a-z]{8})$/.exec(String(ackMsgId)); if (mm) who = 'nx' + mm[1]; }
     rec.to = rec.to || {};
+    if (who && rec.leido && rec.leido[who]) { var lp = rec.leido[who]; delete rec.leido[who]; setTimeout(function() { self._leidoHasta(ackMsgId, { from: who, p: lp === 1 ? 0 : lp }); }, 0); } // F-282: ya lo había dado por leído
     if (who) rec.to[who] = 'delivered'; else Object.keys(rec.to).forEach(function(k) { rec.to[k] = 'delivered'; });
     var left = Object.keys(rec.to).filter(function(k) { return rec.to[k] !== 'delivered'; });
     if (left.length) { saveBlobOut(self._blobOut); console.log('[BLOB] ' + key + ' confirmado por ' + (who || '?') + '; faltan ' + left.length + ' destinatario(s)'); return; }

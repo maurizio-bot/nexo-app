@@ -958,7 +958,7 @@ ChatStream.prototype._finish = function() {
   if (this.globalTimeout) clearTimeout(this.globalTimeout);
   // Velocidad real por salto (la usa el selector de camino de Jump)
   var relay = this.ackSystem.ble && this.ackSystem.ble.relay;
-  if (relay && this.type === 'file') relay.noteSpeed(this.content.length, Date.now() - this.startTime);
+  if (relay && this.type === 'file') relay.noteSpeed(this.content.length, Date.now() - this.startTime); if (this.type === 'file' && !(this.meta && (this.meta.fwd || this.meta.dst)) && typeof this.ackSystem._blobDirecto === 'function') this.ackSystem._blobDirecto(this.msgId, this.ackSystem._resolveNexoId(this.deviceId)); // F-282
   // 3081: velocidad real de este envío directo hasta la ✓✓ (para el diagnóstico y el resumen diario)
   // 05-12: si el otro ya lo tenía (llegó por otro camino o es un reenvío) contesta «completo» al primer trozo: eso no es velocidad del
   // camino y no se anota (se anotaba el archivo entero en décimas de segundo → «1816 KB/s por Bluetooth»). Solo con ≥ 90 % enviado aquí.

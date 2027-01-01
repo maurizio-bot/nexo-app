@@ -8,7 +8,7 @@
  *     firmado) y las siguientes comparaciones no las cuentan. Si uno vuelve a tener algo de eso, se olvida la lista y se compara todo.
  *  4. CUPO de texto recuperado por apertura, entre todos los contactos y los dos sentidos, lo más reciente primero; otro por cada
  *     actualización a mano. Quien pide dice cuánto le queda (mx) y quien contesta, cuánto le manda (nb).
- *  5. Un archivo solo si quedó a medias y es de las últimas 24 h.
+ *  5. Un archivo solo si quedó a medias y es de las últimas 24 h (F-282: también el que tiene ✓✓ por su aviso y no se ha bajado).
  */
 import { syncFp } from '../core/sync_fp.js';
 import { sinAcuseVencido, vencido } from '../core/late_ts.js';
@@ -21,8 +21,8 @@ var SC_KEY = 'nexo_sync_sincubrir', SC_FPS = 2000, SC_CONT = 100;
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 /** Bytes en UTF-8 de un texto */
 export function pesoTxt(s) { var n = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : (c >= 0xD800 && c < 0xE000) ? 2 : 3; } return n; }
-/** ¿Se puede volver a mandar un archivo por la sincronía? Solo lo que quedó a medias (sin ✓✓) y es de las últimas 24 h */
-export function archivoAMedias(m, ts, now) { return m.status !== 'delivered' && m.status !== 'read' && now - ts < DIA; }
+/** ¿Se puede volver a mandar un archivo por la sincronía? Solo lo que quedó a medias (sin ✓✓, o F-282: con la ✓✓ de su aviso y sin bajar) y es de las últimas 24 h */
+export function archivoAMedias(m, ts, now, sinBajar) { return ((m.status !== 'delivered' && m.status !== 'read') || !!sinBajar) && now - ts < DIA; }
 /** Lo más reciente primero, hasta `cupo` bytes de texto (los archivos no gastan de él). → { send, nb } */
 export function eligeCupo(list, cupo, esArchivo) {
   var nb = 0, send = list.slice().sort(function(a, b) { return b.ts - a.ts; }).filter(function(x) {

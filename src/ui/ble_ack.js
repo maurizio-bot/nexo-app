@@ -859,8 +859,8 @@ export class BleAckSystem {
       }
       // Fase B/C: el archivo ya está en el otro teléfono (en grupo, en ESE miembro) → se borran sus trozos de los relés.
       // 3075 (S23→S24 14-11 18:34: «Faltan 5 de 5 trozos»): NO con el ✓✓ a secas, que lo da el nativo en segundo plano al llegar el
-      // aviso SIN haber bajado nada; solo con el «ya lo bajé» de su app (got) o con su «leído». Si no llega ninguno, caducan solos.
-      if (this._blobOut && this._blobOut.size && ((status === 'delivered' && ack.got === 1) || status === 'read')) this._blobCleanup(ackMsgId, ack.from);
+      // aviso SIN haber bajado nada; solo con el «ya lo bajé» de su app (got). F-282: un «leído» sin él tampoco lo prueba: lo da el teléfono al contestar desde la notificación
+      if (this._blobOut && this._blobOut.size) { if (status === 'delivered' && ack.got === 1) this._blobCleanup(ackMsgId, ack.from); else if (status === 'read' && this._leidoSinBajar(ackMsgId, ack)) { status = 'delivered'; this.receivedAcks.delete(ackKey); } }
       // 3004 (investigación 11-11): un «leído» de un ARCHIVO propio que todavía no se entregó es el de su tarjeta de cita (mismo id;
       // los teléfonos con versiones anteriores lo siguen mandando): no lo da por leído ni por hecho. Antes lo marcaba ✓✓, dejaba de
       // reenviarse y, si la app se reiniciaba antes de entregarlo, se perdía en silencio.

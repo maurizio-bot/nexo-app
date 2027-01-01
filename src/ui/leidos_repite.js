@@ -33,6 +33,13 @@ export function notaCallado(nx, id) {
   if (!h || !(h > (o[k] || 0))) return;
   o[k] = h; try { localStorage.setItem(SUELO, JSON.stringify(o)); } catch (e) {}
 }
+/** F-282: ¿le dejé este archivo mío en el buzón y no ha dicho que ya lo bajó? (en grupo, ese miembro) */
+export function sinBajar(ack, id, nx) {
+  var m = ack && ack._blobOut, r = m && (m.get(id) || m.get(String(id).split('_')[0]));
+  if (!r || !(r.expires > Date.now())) return false;
+  var st = (r.to && r.to[nx]) || (r.nat === nx ? 'sent' : '');
+  return !!st && st !== 'delivered';
+}
 /** ¿Falta que llegue el archivo de este mensaje mío (solo llegó su aviso)? */
 export function faltaArchivo(id, nx, m) {
   var b = typeof window !== 'undefined' && window.bleInterface, a = b && b.ackSystem, r = a && a._blobOut && (a._blobOut.get(id) || a._blobOut.get(String(id).split('_')[0]));

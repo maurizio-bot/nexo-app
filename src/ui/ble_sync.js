@@ -29,7 +29,7 @@ import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
-import { _netId } from './ble_helpers.js'; import { puedeSalir } from './bloqueo.js';
+import { _netId } from './ble_helpers.js'; import { puedeSalir } from './bloqueo.js'; import { sinBajar } from './leidos_repite.js';
 import { groupSyncSend, groupSyncMio, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
 import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y por qué, en el diagnóstico
 import { syncFp } from '../core/sync_fp.js';
@@ -149,10 +149,10 @@ function _daysWhole(dayList, theirs, dsum) {
   return dayList.filter(function(d) { var n = dsum[d]; return n == null || (theirs[d] || []).length === n; });
 }
 // F-80b (regla 3): ¿lo tengo y lo puedo mandar? Mío, con contenido; un archivo, solo a medias y de las últimas 24 h
-function _puede(x) {
+function _puede(x, ack, nx) {
   var m = x && x.m;
   if (!m || m._own !== true || m.deleted) return false;
-  if (_isAtt(m)) return !_attNoSale(m) && archivoAMedias(m, x.ts, Date.now());
+  if (_isAtt(m)) return !_attNoSale(m) && archivoAMedias(m, x.ts, Date.now(), sinBajar(ack, x.id, nx));
   return !!(m.content || m.text);
 }
 export const ackSync = Object.assign({
@@ -176,7 +176,7 @@ export const ackSync = Object.assign({
         if (!(r[0] && r[0]._nxPend)) miosAnota(nx, all, _isAtt); // F-24: la huella de lo que escribí, aparte
         if (oPeer != null) floor = self._syncFloor(oPeer, own);
         var items = floor ? all.filter(function(x) { return x.ts >= floor; }) : all;
-        var sc = self.sinCubrir(nx, all, _puede);
+        var sc = self.sinCubrir(nx, all, function(x) { return _puede(x, self, nx); });
         if (ex) items = items.filter(function(x) { return !ex[x.fp]; });
         return { items: items, own: own, floor: floor || 0, z: _sum(items), raw: r[0], sc: sc };
       });
@@ -218,7 +218,7 @@ export const ackSync = Object.assign({
     map.forEach(function(v, k) { if (k.indexOf(nx + '|') === 0 && v.role === 'A' && !v.done && Date.now() - v.at < SYNC_BUSY_MS) { busy = true; left = Math.max(left, SYNC_BUSY_MS - (Date.now() - v.at)); } });
     if (busy) { if (self._syncPulling(nx)) self._syncLater(deviceId, nx, left); return; } // F-80b: solo se repite la pedida a mano; // ya hay una comparación en marcha con él (se pide la sincronía varias veces al conectar)
     var x = Number(srMsg.x) >= SYNC_X ? SYNC_X : 0; // S2/S3: los dos saben (va firmado en el «sr»)
-    var sc0 = srMsg.u ? self.sinCubrir(nx, null, _puede) : null, ex = sc0 && sc0.h === srMsg.u ? sc0.set : null;
+    var sc0 = srMsg.u ? self.sinCubrir(nx, null, function(x) { return _puede(x, self, nx); }) : null, ex = sc0 && sc0.h === srMsg.u ? sc0.set : null;
     if (srMsg.u && !ex) { self._syncLater(deviceId, nx, 0); return; } // la lista cambió entre el pedido y la respuesta: el total no se puede comparar
     self._syncSummary(nx, 0, srMsg.o, x, ex).then(function(S) {
       floor = S.floor;
@@ -473,7 +473,7 @@ export const ackSync = Object.assign({
       (mineByDay[d] || []).forEach(function(x) {
         mineFps[x.fp] = 1;
         if (have[x.fp]) { if (x.m && x.m._own === true) tiene.push(x); return; }
-        if (!_puede(x) || !puedeSalir(nx, x.id)) return; // F-80b (reglas 3 y 5); F-90
+        if (!_puede(x, self, nx) || !puedeSalir(nx, x.id)) return; // F-80b (reglas 3 y 5); F-90
         puedo++;
         // 02-12 (diag. dueño 16:24, «Nada mas me levantas falsos»): «ya guardado en un relé, espero ✓✓» es una CREENCIA; el otro acaba de
         // demostrar que no le llegó. Se olvida esa marca (si tiene > 1 min) y el envío en curso lo vuelve a publicar en su siguiente vuelta;
@@ -517,7 +517,7 @@ export const ackSync = Object.assign({
     try {
       // 02-12 (dueño, diag. vivo↔S24↔tablet 3205): una pérdida RECIENTE (< 48 h) es alarma (síntoma y diagnóstico); lo de hace días
       // viene de versiones anteriores: se recupera igual, callado, y solo se cuenta aparte (sin diagnóstico automático)
-      var lostAll = send.filter(function(x) { return x.m && (x.m.status === 'delivered' || x.m.status === 'read'); });
+      var lostAll = send.filter(function(x) { return x.m && (x.m.status === 'delivered' || x.m.status === 'read') && !sinBajar(self, x.id, nx); }); // F-282: sin bajar no es una pérdida
       var lostIds = lostAll.filter(function(x) { return now - (Number(x.ts) || 0) < LOST_RECENT_MS; }).map(function(x) { return x.id; });
       var lostOld = lostAll.length - lostIds.length;
       var dv = String(deviceId || ''), via = /^net:/.test(dv) ? 'internet' : /^lan:/.test(dv) ? 'wifi' : /^wd:/.test(dv) ? 'wifi-direct' : dv ? 'bluetooth' : '?';
