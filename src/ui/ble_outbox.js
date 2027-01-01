@@ -57,7 +57,7 @@ export function outboxGrpOf(m) {
     var o = JSON.parse(m.content || ''), w = null;
     if (o.type !== 'nexo_grp' || typeof o.g !== 'string' || typeof o.c !== 'string' || !o.c || o.q) return '';
     if (o.c.charAt(0) === '{') { try { w = JSON.parse(o.c); } catch (e2) {} }
-    return w && (/^nexo_(act|call|gcall)$/.test(w.type) || (w.gs === 1 && !w.t)) ? '' : o.g;
+    return w && (/^nexo_(act|call|gcall)$/.test(w.type) || (w.gs === 1 && !w.t) || w.gj === 1) ? '' : o.g;
   } catch (e) { return ''; }
 }
 

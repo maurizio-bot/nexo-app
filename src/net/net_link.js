@@ -571,7 +571,7 @@ export class NetLink {
     if (typeof p !== 'string' || p.charAt(0) !== '{') return null;
     var o; try { o = JSON.parse(p); } catch (e) { return null; }
     var id = null;
-    if (o && o.type === 'chat' && typeof o.msgId === 'string') id = o.msgId;
+    if (o && o.type === 'chat' && typeof o.msgId === 'string') { if (o.q === 1) return null; id = o.msgId; } // F-289: callado aunque la app se haya reiniciado y ya no lo tenga en _quietOut
     // Build 2837 (pedido del dueño): una oferta de llamada/videollamada también despierta — tiene que SONAR aunque el
     // otro esté dormido en ahorro de batería (antes solo despertaban los mensajes de texto/archivos).
     else if (o && o.type === 'nexo_call' && o.op === 'offer' && typeof o.id === 'string') id = o.id;

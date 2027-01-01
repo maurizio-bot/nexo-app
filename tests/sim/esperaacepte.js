@@ -70,7 +70,7 @@ const PROMESA = ["بمجرد أن ينقر الرابط، ستكونان متص�
   const visible = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentNode) if (e.style && e.style.display === 'none') return false; return !!el; };
   const primeros = () => { const e = L.win.document.querySelector('#main-contacts-empty-msg .eh'); return !!e && visible(e) && /Empieza por alguien cercano/.test(e.textContent); };
 
-  await waitFor(() => !!$(L, 'nx-guia-fila'), 15000);
+  await waitFor(() => !!$(L, 'nx-guia-fila') && !$(L, 'nx-pide-bt'), 15000); // F-269: lo del Bluetooth tapa la lista un segundo; nadie puede tocar debajo
   r.sin_solicitud_primeros = primeros();
   // B3: la guía
   click(L, $(L, 'nx-guia-fila'));

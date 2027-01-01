@@ -23,7 +23,7 @@ object AvisoLector {
         if (paquete.isEmpty()) { pon(""); return }
         val app = ctx.applicationContext ?: ctx
         AvisoTurno({ f -> hilo.execute(f) }, { ms, f -> reloj.postDelayed(f, ms) }, { NetBgHome.log(app, "aviso sin poner ($it)", "WARN") })
-            .pon({ sobra(from, grupo) }, { lee(app, from, msgId, paquete, grupo) }, pon)
+            .pon({ sobra(from, grupo) }, { lee(app, from, msgId, paquete, grupo) }, { t -> if (t == AvisoDescifra.NADA) NetBgHome.log(app, "sobre de $from (msgId $msgId): interno del grupo, no es un mensaje: sin aviso") else pon(t) }) // F-289
     }
 
     /**
@@ -50,6 +50,7 @@ object AvisoLector {
         if (sobra(from, g)) return
         val quien = if (g.isEmpty()) "" else MutedChats.firma(from, NetBgHome.peek()?.nameOf(from) ?: return) // sin saber quién es, como hasta ahora
         val t = lee(app, from, msgId, paquete() ?: return, g)
+        if (t == AvisoDescifra.NADA) { MsgNotifier.get(app).drop(msgId, from); return } // F-289: su aviso salió con el primer trozo
         if (t.isNotEmpty() && !sobra(from, g)) MsgNotifier.get(app).texto(g.ifEmpty { from }, msgId, quien + t)
     }
 
@@ -82,14 +83,15 @@ object AvisoLector {
     private fun lee(ctx: Context, from: String, msgId: String, paquete: String, grupo: String): String {
         AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
         val chat = grupo.ifEmpty { from }
-        if (AvisoTexto.oculto(chat)) return ""
+        if (grupo.isEmpty() && AvisoTexto.oculto(chat)) return ""
         val t = abre(ctx, from, msgId, paquete, grupo, false) ?: ""
+        if (t == AvisoDescifra.NADA) return t // F-289: también con el texto oculto: no hay mensaje
         return if (AvisoTexto.oculto(chat)) "" else t // se ocultó mientras se abría
     }
     private fun abre(ctx: Context, from: String, msgId: String, paquete: String, grupo: String, soloMencion: Boolean): String? {
         AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
         val clave = AvisoTexto.clave(from); val yo = AvisoTexto.yo
         if (clave.isEmpty() || yo.isEmpty()) return null; AvisoDescifra.latigo = NativeLang.t(ctx, "lat_txt") // F-203
-        return AvisoDescifra.texto(NetBgHome.lee(ctx, AvisoDescifra.FILE), from, yo, msgId, paquete, clave, grupo, if (grupo.isEmpty()) null else NetBgHome.lee(ctx, "nexo_groups.json"), if (soloMencion) yo else "")
+        return AvisoDescifra.texto(NetBgHome.lee(ctx, AvisoDescifra.FILE), from, yo, msgId, paquete, clave, grupo, if (grupo.isEmpty()) null else NetBgHome.lee(ctx, "nexo_groups.json"), if (soloMencion) yo else "", marca = !soloMencion)
     }
 }

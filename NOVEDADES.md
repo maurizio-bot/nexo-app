@@ -19,6 +19,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - La primera pantalla es más simple.
 - En las videollamadas la imagen se mantiene nítida aunque la conexión falle un instante.
 - Mientras escribes tu PIN o contraseña, ninguna otra app puede ponerse encima (Android 12 o posterior).
+- Ya no salen avisos de un grupo cuando no hay ningún mensaje nuevo que ver.
 </es-419>
 <it-IT>
 - All’installazione Nexbeat chiede un solo permesso; gli altri solo quando servono.
@@ -26,6 +27,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - La prima schermata è più semplice.
 - Nelle videochiamate l’immagine resta nitida anche se la connessione cede per un istante.
 - Mentre scrivi PIN o password, nessun’altra app può sovrapporsi (Android 12 o successivo).
+- Niente più avvisi di un gruppo quando non c’è nessun messaggio nuovo da vedere.
 </it-IT>
 <en-US>
 - Installing Nexbeat asks for just one permission; the rest come when they’re needed.
@@ -33,6 +35,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - The first screen is simpler.
 - In video calls the picture stays sharp even if the connection drops for a moment.
 - While you type your PIN or password, no other app can draw on top (Android 12 or later).
+- No more group notifications when there’s no new message to see.
 </en-US>
 <pt-BR>
 - Ao instalar o Nexbeat, só aparece uma permissão; as outras, quando forem necessárias.
@@ -40,6 +43,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - A primeira tela ficou mais simples.
 - Nas videochamadas a imagem continua nítida mesmo se a conexão falhar por um instante.
 - Enquanto você digita o PIN ou a senha, nenhum outro app pode ficar por cima (Android 12 ou mais recente).
+- Não aparecem mais avisos de um grupo quando não há mensagem nova para ver.
 </pt-BR>
 <fr-FR>
 - À l’installation, Nexbeat ne demande qu’une autorisation ; les autres viennent au besoin.
@@ -47,6 +51,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le premier écran est plus simple.
 - En appel vidéo, l’image reste nette même si la connexion flanche un instant.
 - Pendant la saisie du PIN ou du mot de passe, aucune autre app ne peut s’afficher dessus (Android 12 ou plus).
+- Plus de notifications d’un groupe quand il n’y a aucun nouveau message à voir.
 </fr-FR>
 <!-- /APK -->
 

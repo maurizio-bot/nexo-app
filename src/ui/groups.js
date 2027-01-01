@@ -17,7 +17,7 @@
  */
 import { corta } from './corta.js'; // F-167
 import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js'; import { faltaArchivo, horaDeId } from './leidos_repite.js';
-import { _failStatus, _getBLEContacts, _isBLEContact } from './ble_helpers.js';
+import { _failStatus, _getBLEContacts, _isBLEContact, grpCallado } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
 import { nombreG } from './i18n.js'; import { getContactProfile } from './profile_share.js'; import { personAvatar } from './person_avatar.js'; // F-221
@@ -417,8 +417,7 @@ export class Groups {
     var env = JSON.stringify(envO);
     // Diag. dueño 05-12 («me llegan avisos del grupo y no aparece nada»): lo interno del grupo (pedir/mandar el estado: gs:1, sin
     // texto) no es un mensaje: va oculto (sin aviso ni toque en el otro teléfono), como las reacciones o las ediciones
-    var quiet = false;
-    try { var wi = JSON.parse(wire); quiet = !!(wi && wi.gs === 1 && !wi.t); } catch (eQ) {}
+    var quiet = grpCallado(wire); // F-289
     var est = self.st[msgId] || self._abreEstado(g, msgId, to); // (ya abierto en sendText: puede llevar apuntado el vídeo HD)
     est.k = env.length <= KEEP_MAX_CHARS ? 1 : 0;
     if (kid) est.kid = kid;

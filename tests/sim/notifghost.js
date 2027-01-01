@@ -124,6 +124,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const ctl = JSON.stringify({ type: 'nexo_txt', t: '', gs: 1 });
   const c1 = A.win.bleInterface.groups.sendText(grp.id, ctl, null, null, [idB], null, { q: 1 });
   const c2 = A.win.bleInterface.groups.sendText(grp.id, ctl, null, null, [idB], [{ nexoId: idA, name: 'x'.repeat(20000) }], { kr: 1 });
+  // G7 (F-289, dueño 1-01: «vi la notificación, pero al entrar no vi nada en ningún lado»): tampoco avisa lo que quien lo recibe nunca enseña como mensaje
+  const c3 = A.win.bleInterface.groups.sendText(grp.id, JSON.stringify({ type: 'nexo_act', act: 'gwp', img: 'data:image/jpeg;base64,' + 'A'.repeat(9000) }), null, null, [idB], null, { wp: 1 });
+  const c4 = A.win.bleInterface.groups.sendText(grp.id, JSON.stringify({ type: 'nexo_txt', t: '✅ Se unió al grupo', gj: 1 }), null, null, [idB]);
   await sleep(4000);
   A.win.close(); nA.destroyActivity(); await sleep(1500);
   nA.load(); A = await boot('A', nA);
@@ -138,8 +141,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.G6_sin_q = [c1, c2].map((id) => llego(id).filter((x) => x.i === 0 && x.q !== 1).length).join(); // la marca va en el primer trozo, que es el que avisa
   r.G6_avisos = nB.notifLog.filter((n) => n.t >= t2 && [c1, c2].some((id) => String(n.msgId || '').indexOf(id) === 0)).map((n) => n.chatId + ':' + (n.text || 'Mensaje nuevo'));
   r.G6_callados = r.G6_llegan_s !== null && r.G6_sin_q === '0,0' && !r.G6_avisos.length;
+  r.G7_llegan_s = await waitFor(() => llego(c3).length > 0 && llego(c4).length > 0, 90000); await sleep(3000);
+  r.G7_sin_q = [c3, c4].map((id) => llego(id).filter((x) => x.i === 0 && x.q !== 1).length).join();
+  r.G7_avisos = nB.notifLog.filter((n) => n.t >= t2 && [c3, c4].some((id) => String(n.msgId || '').indexOf(id) === 0)).map((n) => n.chatId + ':' + (n.text || 'Mensaje nuevo'));
+  r.G7_callados = r.G7_llegan_s !== null && r.G7_sin_q === '0,0' && !r.G7_avisos.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.G1_diag_pendiente && r.G2_reiniciada && r.G3_reanuda_s !== null && r.G3_sin_aviso && r.G4_avisa_s !== null && r.G5_grupo_avisa_s !== null && r.G6_callados && !r.errores.length;
+  const ok = r.G1_diag_pendiente && r.G2_reiniciada && r.G3_reanuda_s !== null && r.G3_sin_aviso && r.G4_avisa_s !== null && r.G5_grupo_avisa_s !== null && r.G6_callados && r.G7_callados && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOTIFGHOST ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_notifghost.txt'), logs.join('\n'));

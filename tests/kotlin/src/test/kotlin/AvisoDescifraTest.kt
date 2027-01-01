@@ -47,6 +47,16 @@ class AvisoDescifraTest {
         assertEquals("🐙 ¡Sacudida!", AvisoDescifra.visible("""{"type":"nexo_txt","t":"🐙 ¡Sacudida!"}"""), "escrito a mano, tal cual")
         assertEquals("{hola}", AvisoDescifra.visible("{hola}"))
     }
+    /** F-289 (dueño 1-01: «vi la notificación, pero al entrar no vi nada en ningún lado»): lo que la app no enseña como mensaje no avisa. */
+    @Test fun `D9 grupo - lo interno se reconoce para no avisar, y un mensaje de verdad no`() {
+        val g = "graaaaaaa1"; val grupos = """{"groups":{"$g":{"members":["nxbbbbbbbb","nxaaaaaaaa"]}}}"""
+        fun lee(c: String, mas: (JSONObject) -> Unit = {}, marca: Boolean = true) = AvisoDescifra.deGrupo(JSONObject().put("type", "nexo_grp").put("g", g).put("c", c).also(mas).toString(), g, "nxaaaaaaaa", grupos, "", marca)
+        val ctl = """{"type":"nexo_txt","t":"","gs":1}"""
+        for (c in listOf(ctl, """{"type":"nexo_txt","t":"Se unió","gj":1}""", """{"type":"nexo_act","act":"gwp","img":"x"}""")) { assertEquals(AvisoDescifra.NADA, lee(c), c); assertNull(lee(c, marca = false), c) }
+        assertEquals(AvisoDescifra.NADA, lee(ctl, { it.put("q", 1) })); assertEquals(AvisoDescifra.NADA, lee(ctl, { it.put("s", org.json.JSONArray()) }))
+        assertEquals("hola", lee("hola")); assertEquals("hola", lee("""{"type":"nexo_txt","t":"hola"}"""))
+        for (c in listOf("""{"type":"nexo_txt","t":"Nuevo en el grupo: Ana","gs":1}""", """{"type":"nexo_txt","t":"Salió del grupo","gl":1}""", """{"type":"attachment"}""")) assertNull(lee(c), "se ve en el chat: el aviso de siempre · $c")
+    }
     /** D-1: en un grupo silenciado, solo el texto que me menciona (y con las mismas comprobaciones que cualquier otro del grupo). */
     @Test fun `D8 mencion - solo el texto que me menciona a mi`() {
         val g = "graaaaaaa1"; val yo = "nxbbbbbbbb"; val el = "nxaaaaaaaa"

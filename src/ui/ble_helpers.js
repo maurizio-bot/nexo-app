@@ -742,7 +742,10 @@ export function _isGroupCopy(m) {
   return typeof m.content === 'string' && m.content.indexOf('"type":"nexo_grp"') >= 0;
 }
 // F-172 (dueño 25-12): lo interno de un grupo (pedir o dar su estado o sus claves: gs:1 sin texto) también es copia de grupo, pero no es un mensaje
-export function _isGroupCtl(m) { try { var w = _isGroupCopy(m) && m.content.indexOf('gs') > 0 && JSON.parse(JSON.parse(m.content).c); return !!(w && w.gs === 1 && !w.t); } catch (e) { return false; } }
+// F-289 (dueño 1-01): ni el fondo compartido, ni cancelar una invitación (nexo_act), ni «se unió al grupo» (gj): quien los recibe los apunta y no los
+// enseña como mensaje; su aviso llevaba a un grupo sin nada nuevo. [wire]: lo que viaja dentro del sobre del grupo
+export function grpCallado(wire) { try { var w = JSON.parse(wire); return !!w && ((w.gs === 1 && !w.t) || w.type === 'nexo_act' || w.gj === 1); } catch (e) { return false; } }
+export function _isGroupCtl(m) { try { return _isGroupCopy(m) && grpCallado(JSON.parse(m.content).c); } catch (e) { return false; } }
 export function _isQuietHidden(m) { return !!m && m.hidden === true && (!_isGroupCopy(m) || _isGroupCtl(m)); }
 // Id del grupo de una copia de grupo (para el aviso con la app del otro cerrada: BgInbox lee env.g); '' si no es copia
 export function _groupCopyGid(m) {

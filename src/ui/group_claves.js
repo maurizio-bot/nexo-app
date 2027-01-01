@@ -13,7 +13,7 @@
  *    paquete del protocolo 2 lo comprueba e2e_ratchet (certificado por esa clave). Queda «de oídas» (pkHearsay): no vale para un salto de
  *    estado del grupo. Una clave ya guardada no se cambia.
  */
-import { _failStatus, _getBLEContacts, _saveBLEContacts, _hydrateAttachments, _isResendable, _netHeld, nexoIdMatchesPk } from './ble_helpers.js';
+import { _failStatus, _getBLEContacts, _saveBLEContacts, _hydrateAttachments, _isResendable, _netHeld, nexoIdMatchesPk, grpCallado } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
 import { parseGroupEnvelope } from './groups.js';
 import { gsVerify, gsCan, gsNomBytes, gsNomVerify, gsSigToB64 } from './group_state.js';
@@ -335,7 +335,7 @@ export var groupClavesMethods = {
     }).catch(function(e) { r.va = false; r.hasta = Date.now() + REENVIO_BASE_MS; console.warn('[GROUP] Reenvío a ' + nx + ': ' + ((e && e.message) || e)); return 0; }); // i18n-ok: registro
   },
   // ¿Copia de control (pedir/dar estado o claves)? Va callada: no es un mensaje nuevo para quien la recibe
-  _callado(txt) { try { var o = JSON.parse(txt), w = JSON.parse(o.c); return !!(w && w.gs === 1 && !w.t); } catch (e) { return false; } }
+  _callado(txt) { try { return grpCallado(JSON.parse(txt).c); } catch (e) { return false; } }
 };
 
 /**
