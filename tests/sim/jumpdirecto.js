@@ -7,6 +7,9 @@
 //  J3  sin enlace directo al terminar, nada directo (sigue el puente);
 //  J4  dos «listo» seguidos del mismo enlace no lo repiten (marca del reenvío directo, 3 s);
 //  J5  si ya tiene ✓✓ al terminar el puente, nada directo.
+//  J6  (diag. S24 26-12 a 1-01: notas de voz que salieron por un puente, seis días sin llegar) por internet, una nota de voz va al buzón de archivos, como al enviarla:
+//      por trozos que se confirman uno a uno solo avanzaba con las dos apps despiertas, y cada vez desde cero. No se sube otra vez en cada «listo»;
+//  J7  si ese buzón no aplica, o el enlace es Bluetooth, por trozos como siempre.
 // Uso: node jumpdirecto.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -60,7 +63,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r.J3_ok = j3.total === 0;
   const j5 = await caso({ ya: true });
   r.J5_ok = j5.total === 0;
-  const fallan = ['J1_ok', 'J2_ok', 'J3_ok', 'J4_ok', 'J5_ok'].filter((k) => r[k] !== true);
+  const voz = async (dev, hayBuzon) => {
+    const buzon = [], trozos = []; global.window.vaultLoadMessages = () => Promise.resolve([{ msgId: 'a1', status: 'sent', attachmentType: 'audio', attachmentPayload: 'QUJD'.repeat(70000), attachmentMeta: { mime: 'audio/webm' } }]);
+    const bi = Object.assign({}, BLE_JUMP_METHODS, { ackSystem: { sendFile: () => Promise.resolve(true), sendWithRetry: () => Promise.resolve(true), sendChunkedMessage: (d, t, m, id) => { trozos.push([d, id]); return Promise.resolve(true); }, outgoingStreams: new Map(), pendingAcks: new Map() },
+      net: { canReach: () => true }, _isMsgInFlight: () => false, _bleReadyFor: () => null, _roLoaded: true, _fileToBlobMailbox: (nx, id, pl, me, on) => { if (!hayBuzon) return null; buzon.push([nx, id, me.type, me.to, on]); return Promise.resolve(true); } });
+    bi._relayedOut = new Map([['a1', { nx: D, ts: Date.now() - 60000 }]]); bi._relayedOutMap = () => bi._relayedOut; bi._relayedOutSave = noop; bi._relayedOutDone = noop;
+    bi._resendRelayedDirect(D, dev); await sleep(120); const ro = bi._relayedOut.get('a1'); if (ro && ro.d) ro.d -= 4000; bi._resendRelayedDirect(D, dev); await sleep(120); return { buzon, trozos: trozos.length };
+  };
+  const v6 = await voz('net:' + D, true); r.J6 = v6; r.J6_ok = v6.buzon.length === 1 && v6.trozos === 0 && String(v6.buzon[0]) === [D, 'a1', 'audio', D, true].join();
+  const v7 = [await voz('net:' + D, false), await voz(DDEV, true)]; r.J7_ok = v7.every((x) => x.buzon.length === 0 && x.trozos >= 1);
+  const fallan = ['J1_ok', 'J2_ok', 'J3_ok', 'J4_ok', 'J5_ok', 'J6_ok', 'J7_ok'].filter((k) => r[k] !== true);
   r.resultado = fallan.length ? 'FALLO' : 'OK';
   if (fallan.length) r.fallan = fallan;
   console.log('JUMPDIRECTO ' + JSON.stringify(r));

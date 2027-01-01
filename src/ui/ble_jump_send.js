@@ -16,6 +16,7 @@ var COPIA_MAX = 20000, COPIA_MAX_BT = 4096, COPIA_CADA_MS = 250, COPIA_VECES = 4
 // F-122: a un puente que no contesta, UN reintento a los 3 s (como ble_relay._trySend) y ya: cuándo otra vez lo dice el castigo de la ruta
 // (routeFailed: 15 s, 30 s, 60 s…). Con los 5 seguidos del envío directo salía 6 veces en 11 s por vuelta, gastando la radio de otros
 var PUENTE_CORTO = { maxRetries: 1, ackMinMs: 3000 };
+var BUZON_OTRA_MS = 6 * 3600000; // lo que ya subió a su buzón de archivos no se sube otra vez antes de esto
 var BR_E2E_MS = 90000, BR_TOPE_MS = 30 * 60000, BR_MAX = 10;
 function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
@@ -236,9 +237,10 @@ export const BLE_JUMP_METHODS = {
     // 07-12 (btcerca K4, CI a306796): los 3 s son para no REPETIR un reenvío directo (varios «listo» seguidos), no para el envío por el
     // puente: antes se medían desde ese envío y lo que acababa de salir por el puente cuando el enlace directo quedaba listo (0,2 s
     // después) se saltaba y nadie lo volvía a mirar: si el puente no lo entregaba, el contacto no lo recibía
-    var ids = [], gone = false, now = Date.now();
+    var ids = [], gone = false, now = Date.now(), porNet = /^(net|gw):/i.test(String(deviceId || ''));
     self._relayedOut.forEach(function(v, id) {
       if (now - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
+      else if (porNet && v.b && now - v.b < BUZON_OTRA_MS) return; // ya está entero en su buzón de archivos: falta que lo baje
       // F-217: a quien duerme, lo que ya se le reenvió directo no se repite en cada aviso de enlace: 1, 2, 4… 30 min, o ya al despertar (_suAppVuelve)
       else if (v.nx === nx && !(v.d && now - v.d < (v.dn && self._duermeSuApp && self._duermeSuApp(nx) ? Math.min(1800000, 60000 * Math.pow(2, v.dn - 1)) : 3000))) ids.push(id);
     });
@@ -275,6 +277,11 @@ export const BLE_JUMP_METHODS = {
         // Como al enviarlo: fotos, vídeos y archivos como archivo; nota de voz, ubicación… como texto con el adjunto
         // dentro (antes la nota de voz salía como archivo); y a quién va (ronda 2766)
         var big = m.attachmentMeta && m.attachmentMeta.big;
+        // F-278 (diag. S24 26-12 a 1-01: tres notas de voz, seis días sin llegar): por internet va al buzón de archivos, como al enviarla y al reenviarla
+        // (ble_messages.js, 3224). Por trozos que se confirman solo avanzaba con las dos apps despiertas a la vez, y cada vez empezaba de cero
+        var bz = porNet && !big && m.attachmentPayload && /^(image|video|file|audio)$/.test(m.attachmentType || '') && typeof self._fileToBlobMailbox === 'function'
+          ? self._fileToBlobMailbox(nx, id, m.attachmentPayload, Object.assign({ type: m.attachmentType }, m.attachmentMeta || {}, { to: nx }), true) : null;
+        if (bz) { if (ro) ro.b = Date.now(); Promise.resolve(bz).catch(function() { if (ro) ro.b = 0; }); return; }
         var asFile = m.attachmentPayload && !big && /^(image|video|file)$/.test(m.attachmentType || '');
         var txt = big ? JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: m.attachmentMeta })
           : (m.attachmentType ? JSON.stringify({ type: 'attachment', attachmentType: m.attachmentType, payload: m.attachmentPayload, meta: m.attachmentMeta || {} }) : (m.content || ''));
