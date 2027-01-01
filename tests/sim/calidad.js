@@ -214,6 +214,7 @@ const { importSrc } = require('./srcmod');
     let diags = 0; global.window = global.window || {}; const w = global.window;
     const oldAd = w.__nexoAutoDiag, oldEs = w.NEXO_CAMINO_ESPERA_MS;
     w.__nexoAutoDiag = { report: () => { diags++; return 'enviado'; } }; w.NEXO_CAMINO_ESPERA_MS = 20;
+    Object.defineProperty(w, '__nexoDiagCosto', { configurable: true, get: () => () => ({ sin: 1, lentos: 0 }), set: () => {} }); // F-287: aquí cada cambio dejó un mensaje sin llegar (sin costo no se manda: caminotarde.js C14)
     let up = true; const t0 = Date.now();
     const nt = { peers: new Map([['nxjjjjjjjj', { lastRx: t0 - 200000 }]]), canReach: () => up, _backAt: 0, gwOnly: () => false };
     const bj = { _linkView: new Map(), _macToNexoId: new Map(), lan: null, net: nt, _bleReadyFor: () => null, _resolveDeviceIdForNexoId: () => (up ? 'net:nxjjjjjjjj' : null) };
@@ -223,7 +224,7 @@ const { importSrc } = require('./srcmod');
     up = true; LJ._vigilarCamino(t0 + 30000);               // 5 s después contesta
     await new Promise((ok) => setTimeout(ok, 60));
     const sinCambio = diags === 0 && !lg.some((l) => /\[CAMINO\] nxjjjjjjjj (net|ninguno)→(net|ninguno)$/.test(l));
-    up = false; nt.peers.get('nxjjjjjjjj').lastRx = t0 + 100000; LJ._vigilarCamino(t0 + 200000); // caída de verdad (lejos de volver)
+    up = false; nt.peers.get('nxjjjjjjjj').lastRx = t0 + 300000; LJ._vigilarCamino(t0 + 200000); // caída de verdad (lejos de volver; se le sigue oyendo: no se fue)
     await new Promise((ok) => setTimeout(ok, 60));
     // Q13b (03-12, diag. S24 10:52, Zhelowsky): ya «ninguno» desde ANTES de volver y aparece 20 s después de volver → sin diagnóstico
     const d0 = diags; up = false; const LK = new CalidadLive(bj); nt._backAt = 0; bj._linkView.set('nxjjjjjjjj', {}); // a la vista (como ya conocido)

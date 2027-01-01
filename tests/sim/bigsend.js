@@ -216,8 +216,9 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   r.S4_reintentar_sale_s = await waitFor(() => new RegExp('sendFile START fileId=' + gid + '|\\[BLOB\\] ' + gid + ' \\(file.*→ buzón de archivos').test(logs.slice(mark2).join('\n')), 30000);
 
   // 01-12 (diagnóstico de transporte §3): «Archivos de hoy» dice a quién, por qué camino y cuándo llegó (✓✓) el reintento del S4
-  await waitFor(() => new RegExp(gid.slice(-8) + ' → …' + idB.slice(-4) + '.*✓✓ ').test(String(A.win.NEXO_diagText())), 40000);
-  { const t = String(A.win.NEXO_diagText()), i = t.indexOf('Archivos de hoy'); const sec = i < 0 ? '' : t.substring(i).split('\n').slice(0, 16).filter((l) => /^ {2}\S/.test(l) || /Archivos/.test(l)).join('\n');
+  const filas = () => A.win.__nexoCuadre.files((nx) => '…' + String(nx).slice(-4)).join('\n'); // F-287: en el diagnóstico, los que llegan bien van en una cuenta; aquí, cada fila
+  await waitFor(() => new RegExp(gid.slice(-8) + ' → …' + idB.slice(-4) + '.*✓✓ ').test(filas()), 40000);
+  { const sec = filas(); r.F_en_el_diagnostico = /Archivos de hoy /.test(String(A.win.NEXO_diagText()));
     if (process.env.DBG) console.log(sec);
     r.F_archivos_entregados = (sec.match(/✓✓ \d\d:\d\d/g) || []).length >= 1;
     r.F_reintento_con_destino = new RegExp(gid.slice(-8) + ' → …' + idB.slice(-4) + '.*por internet · (✓ en el buzón/puente [^·]*· )?✓✓ ').test(sec); } // 04-12: por el buzón primero sale su ✓ de custodia
@@ -229,7 +230,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
     r.S3_gigante_purgado && r.S3_caducado_purgado && r.S3_pequeno_conservado && r.S3_max_guardado_salientes < LIM &&
     r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_outbox_calendario && r.pura_e7b_calendario && r.pura_e7a_c1 && r.pura_e7a_c2 && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
     r.S5_leido_prematuro_ignorado && r.S5_leido_entregado_aplicado === true && r.max_guardado_no_adjunto < LIM && !r.errores.length &&
-    r.F_archivos_entregados && r.F_reintento_con_destino;
+    r.F_archivos_entregados && r.F_reintento_con_destino && r.F_en_el_diagnostico;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BIGSEND ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_bigsend.txt'), logs.join('\n'));

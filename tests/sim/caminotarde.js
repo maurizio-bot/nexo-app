@@ -30,6 +30,8 @@
 //      Wi-Fi (parado), y las dice al principio de la línea (el final se recorta) y cuánto lleva abierta la cámara
 //  C14 (dueño 1-01: falsas alarmas; los 17 avisos del 28 al 31-12 eran cambios normales) un cambio de camino que no costó nada no manda. Sí manda si un
 //      mensaje mío quedó sin llegar o tardó, o si va y viene (3 cambios o más). Si se quedó sin camino y al otro no se le oye, se fue: no manda
+//  C15 lo que costó, medido de verdad (diag_state.js diagCosto): un texto a los 2 s, nada; sin llegar a los 20 s, uno; uno que tardó 20 s, uno; los de otro
+//      contacto y los que salieron sin ningún camino no cuentan como lentos
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -39,7 +41,7 @@ const { importSrc } = require('./srcmod');
   const noop = () => {};
   const mem = {};
   global.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
-  global.window = global; global.window.addEventListener = noop; global.window.removeEventListener = noop; global.window.dispatchEvent = noop;
+  global.window = global; const oyentes = {}; global.window.addEventListener = (k, f) => { (oyentes[k] = oyentes[k] || []).push(f); }; global.window.removeEventListener = noop; global.window.dispatchEvent = noop;
   global.CustomEvent = global.CustomEvent || function CE(n) { this.type = n; };
   global.document = global.document || { addEventListener: noop, removeEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add: noop, remove: noop }, addEventListener: noop, appendChild: noop, setAttribute: noop }), body: { appendChild: noop }, documentElement: { style: {} }, visibilityState: 'visible' };
   global.window.NEXO_BUILD = '3239';
@@ -258,7 +260,17 @@ const { importSrc } = require('./srcmod');
     r.C14 = [caso14(['ble', 'lan'], nada), caso14(['lan', 'ble'], nada), caso14(['lan', 'net', 'lan'], nada), caso14(['net', 'ninguno'], { sin: 1, lentos: 0 }, false),
       caso14(['lan', 'ble'], { sin: 1, lentos: 0 }), caso14(['lan', 'ble'], { sin: 0, lentos: 1 }), caso14(['lan', 'ble', 'lan', 'ble'], nada), caso14(['lan', 'ninguno'], { sin: 1, lentos: 0 }, true)];
     const c14 = r.C14.join() === '0,0,0,0,1,1,1,1';
-    r.resultado = c14 && c13 && c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
+    { // C15
+    const dst = await importSrc('ui/diag_state.js');
+    const ahora = Date.now, si = global.setInterval, so = global.setTimeout; let reloj = 1798700000000, via = 'lan'; Date.now = () => reloj; global.setInterval = () => 0; global.setTimeout = () => 0;
+    const dest = new Map(); global.window.bleInterface = { _msgDest: dest, linkOf: () => via }; dst.diagStateInit();
+    const pasa = (n, nx, ms) => { const id = 'msg' + reloj + 'abcdefgh' + n, di = (status) => oyentes['nexo:ble:ackStatus'].forEach((f) => f({ detail: { msgId: id, status } })); dest.set(id, nx); di('sending'); if (ms) { reloj += ms; di('delivered'); } };
+    const yo15 = 'nx0c95d000', t15 = reloj, mide = () => { const c = dst.diagCosto(yo15, t15 - 1000); return c.sin + ',' + c.lentos; }; r.C15 = [];
+    pasa(1, yo15, 2000); pasa(2, 'nx1ddc1dea', 0); reloj += 20000; r.C15.push(mide()); pasa(3, yo15, 0); reloj += 20000; r.C15.push(mide()); pasa(4, yo15, 20000); r.C15.push(mide()); via = 'none'; pasa(5, yo15, 20000); r.C15.push(mide());
+    Date.now = ahora; global.setInterval = si; global.setTimeout = so; delete global.window.bleInterface;
+    r.C15_ok = r.C15.join(' ') === '0,0 1,0 1,1 1,1';
+    }
+    r.resultado = r.C15_ok && c14 && c13 && c12 && c9 && c10 && c11 && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

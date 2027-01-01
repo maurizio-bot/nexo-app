@@ -64,6 +64,7 @@ function watchBubble(p, text) {
   const idA = biA.localNexoId.toLowerCase(), idB = biB.localNexoId.toLowerCase();
   const r = { prueba: 'wifioff', build: path.basename(buildDir) };
   A.win.NEXO_DIAG_DEV = idA; A.win.NEXO_CAMINO_ESPERA_MS = 4000;   // W6
+  A.win.__nexoDiagCosto = () => ({ sin: 1, lentos: 0 }); // F-287: el archivo a medias cuenta como lo que costó (con 4 s de espera no da tiempo a los 10 s; caminotarde.js C14 y C15)
   biA.togglePanel(); let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !biA.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
   click(A.win, add); await sleep(1500);
