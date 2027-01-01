@@ -57,6 +57,12 @@ const { sleep } = S;
   const listo = await waitFor(() => bt() && porTexto() === 'bluetooth', 60000);
   const s5 = await waitFor(() => via('B') === porTexto(), 2000);
   ok('R5_los_dos_el_de_mandar', listo !== null && s5 !== null && via('B') === 'bluetooth', { listo, s5, via: via('B'), texto: porTexto() });
+  // R16 (F-268, dueño 29-12: «en la lista marca Bluetooth, entro al chat y dice internet»): con los dos caminos, la cabecera del chat dice lo mismo
+  const cab = () => ((d.getElementById('chat-via-ico') || {}).dataset || {}).via || '';
+  fila('B').querySelector('.ble-contact-name').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  const s16 = await waitFor(() => cab() === via('B') && cab() === porTexto(), 4000), c16 = cab(), l16 = via('B'); d.getElementById('chat-back-btn').click(); await sleep(800);
+  ok('R16_lista_y_chat_igual', s16 !== null && via('B') === porTexto(), { chat: c16, lista: l16, vuelta: via('B'), texto: porTexto() });
+  ob.takeRecords(); otras.clear(); nuevas = 0; // abrir y cerrar un chat repinta la lista: no cuenta para R12
   // R6: se alejan: solo queda internet
   m.radio.block(A.native, B.native);
   ok('R6_queda_internet', (await waitFor(() => !bt() && via('B') === 'internet', 20000)) !== null && /Internet/.test(eti('B')), via('B'));

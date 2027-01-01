@@ -3,6 +3,8 @@
 //  K2 tocar la línea abre en UN toque el mismo panel que el «+», sin hoja en medio
 //  K3 no queda nada de la hoja «Cerca de ti» ni de los saludos, y el «+» va sin número
 //  K5 «Los teléfonos que encuentre aparecerán aquí» solo sale con la lista del panel vacía (coordinación 25-12)
+//  K6 (F-272, dueño 29-12) al volver de un chat, la línea ya está puesta cuando se ve la lista: las filas no bajan de golpe a media vuelta
+//  K7 (F-272) «Actualizando el chat…» (el gesto de verdad) no tapa el nombre del contacto
 //  K4 se van todos: al rato la línea se quita
 // Uso: node tests/sim/zona.js cercanos.js (CERCANOS_FOTOS=<carpeta> guarda capturas)
 'use strict';
@@ -58,6 +60,23 @@ const out = (r, c) => { console.log('CERCANOS ' + JSON.stringify(r)); process.ex
   // K3
   const resto = await A.evaluate(() => ({ hoja: !!document.getElementById('nx-cerca-hoja'), saludo: typeof window.NEXO_saludoLlega, numero: !!document.querySelector('#ble-fab-btn .ble-fab-badge'), mas: !!document.querySelector('#ble-fab-btn svg') }));
   ok('K3_sin_hoja_ni_saludos', !resto.hoja && resto.saludo === 'undefined' && !resto.numero && resto.mas, resto);
+  // K7 y K6
+  await A.evaluate(() => { const b = window.bleInterface; window.__br = b._bleReadyFor; b._bleReadyFor = () => null; window.NEXO_CERCA_MS = 1; }); await espera(async () => (await pastilla()) === '', 20000);
+  await A.locator('.ble-contact-row', { hasText: 'Beto' }).locator('.ble-contact-name').click(); await A.waitForFunction(() => document.body.classList.contains('chat-view-active'), null, { timeout: 8000 }); await sleep(900);
+  const k7 = await A.evaluate(async () => {
+    const mc = document.getElementById('messages-container'), x = innerWidth / 2, toque = (n, y) => { const o = new Touch({ identifier: 1, target: mc, clientX: x, clientY: y }); mc.dispatchEvent(new TouchEvent(n, { bubbles: true, cancelable: true, touches: n === 'touchend' ? [] : [o], changedTouches: [o] })); };
+    mc.scrollTop = mc.scrollHeight; toque('touchstart', innerHeight * 0.8); for (let y = 0.75; y >= 0.35; y -= 0.05) toque('touchmove', innerHeight * y); toque('touchend', innerHeight * 0.35); await new Promise((f) => setTimeout(f, 400));
+    const e = Array.from(document.body.children).find((q) => /Actualizando/.test(q.textContent) && getComputedStyle(q).position === 'fixed'), n = document.getElementById('chat-contact-name').getBoundingClientRect(), b = e && e.getBoundingClientRect();
+    return { sale: !!b && b.height > 0, tapa: !!b && b.top < n.bottom && b.bottom > n.top && b.left < n.right && b.right > n.left, aviso: b && [b.top, b.bottom], nombre: [n.top, n.bottom] };
+  }); await foto('4_aviso');
+  ok('K7_el_nombre_se_ve', k7.sale && !k7.tapa, k7);
+  const antes6 = await pastilla() === '';
+  const k6 = await A.evaluate(async () => {
+    delete window.NEXO_CERCA_MS; window.bleInterface._bleReadyFor = window.__br; const ys = []; document.getElementById('chat-back-btn').click();
+    const t0 = performance.now(); while (performance.now() - t0 < 1200) { await new Promise(requestAnimationFrame); const f = document.querySelector('#main-contacts-list .ble-contact-row'); if (f && f.getClientRects().length) ys.push(Math.round(f.getBoundingClientRect().top)); }
+    return { ys: ys.filter((y, i) => y !== ys[i - 1]), linea: (document.getElementById('nx-cerca') || {}).textContent || '' };
+  });
+  ok('K6_vuelve_sin_salto', antes6 && !!k6.linea && k6.ys.length === 1, Object.assign({ sin_linea: antes6 }, k6));
   // K4
   const tres4 = await espera(async () => (await nums()) === '3', 15000);
   await A.evaluate(() => { window.NEXO_CERCA_MS = 20000; }); // la ventana de verdad son 6 min

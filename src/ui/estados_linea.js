@@ -29,6 +29,7 @@ export function estadosLineaInstall() {
   if (_puesta) return;
   _puesta = true;
   ['nexo:estado', 'nexo:ble:contactAdded', 'nexo:ble:closeChat'].forEach(function(e) { window.addEventListener(e, _pronto); });
+  window.addEventListener('nexo:lista:vuelve', _pinta); // F-272
   document.addEventListener('visibilitychange', _pronto);
   setInterval(_pinta, 60000); // los que cumplen 24 h
   _pronto();

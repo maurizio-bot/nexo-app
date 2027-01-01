@@ -44,8 +44,8 @@ export function cercanos(now) {
 }
 function _cuantos(n) { return n === 1 ? t('pri_cerca_uno', '1 persona con Nexbeat cerca de ti') : t('pri_cerca_n', '{n} personas con Nexbeat cerca de ti').replace('{n}', String(n)); }
 
-function _pinta() {
-  if (document.visibilityState === 'hidden' || document.body.classList.contains('chat-view-active')) return;
+function _pinta(vuelve) {
+  if (document.visibilityState === 'hidden' || (vuelve !== true && document.body.classList.contains('chat-view-active'))) return;
   var list = document.getElementById('main-contacts-list'), host = list && list.parentNode, p = document.getElementById('nx-cerca');
   if (!host) return;
   // con la lista vacía ya lo dice su tarjeta «Cerca de ti» (primeros.js); buscando en la lista, estorba
@@ -63,6 +63,7 @@ function _pronto() { if (!_prisa) _prisa = setTimeout(function() { _prisa = null
 export function cercanosInstall() {
   if (_tick) return;
   _tick = setInterval(_pinta, REPASO_MS);
+  window.addEventListener('nexo:lista:vuelve', function() { _pinta(true); }); // F-272
   ['nexo:ble:linkChange', 'nexo:ble:contactAdded', 'nexo:ble:closeChat', 'visibilitychange'].forEach(function(e) { (e === 'visibilitychange' ? document : window).addEventListener(e, _pronto); });
   _pinta();
 }

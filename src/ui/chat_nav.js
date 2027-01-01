@@ -186,6 +186,7 @@ export function _doChatBack() {
     var app = document.getElementById('app');
     var contactsView = document.getElementById('contacts-view');
     var backBtn = document.getElementById('chat-back-btn');
+    try { window.dispatchEvent(new CustomEvent('nexo:lista:vuelve')); } catch (e) {} // F-272: las líneas de encima de la lista se ponen antes de que se vea
     if (app) {
       app.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
       app.style.transform = 'translateX(100%)';

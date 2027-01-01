@@ -686,23 +686,23 @@ export const BLE_LINK_METHODS = {
   // «internet» significa enlace VIVO (2976).
   // #3489: linkOf/viasOf llaman a _linkOf por BLE_LINK_METHODS (no por this): quien toma prestado linkOf (lanhechos E6c, el llamador real) no trae _linkOf.
   linkOf(nexoId, vista) {
-    var via = BLE_LINK_METHODS._linkOf.call(this, nexoId);
+    var via = BLE_LINK_METHODS._linkOf.call(this, nexoId, vista === true ? 'text' : undefined); // F-268: lo que se ve, el camino de un texto, como el aro de la lista (sin tipo, el orden es el de los archivos: internet antes que Bluetooth)
     if (vista === true && via === 'none') { try { if (this.net && typeof this.net.alcanza === 'function' && this.net.alcanza(_normId(nexoId))) return 'internet'; } catch (e) {} }
     return via;
   },
 
   // Caminos por los que le llego (lista de contactos): el enlace de linkOf y, si alcanza, internet (buzón/FCM); sin repetir
   viasOf(nexoId) {
-    var nx = _normId(nexoId), out = [], v = BLE_LINK_METHODS._linkOf.call(this, nx);
+    var nx = _normId(nexoId), out = [], v = BLE_LINK_METHODS._linkOf.call(this, nx, 'text');
     if (v && v !== 'none') out.push(v === 'gw' ? 'internet' : v);
     try { if (out.indexOf('internet') < 0 && this.net && typeof this.net.alcanza === 'function' && this.net.alcanza(nx)) out.push('internet'); } catch (e) {}
     return out;
   },
 
-  _linkOf(nexoId) {
+  _linkOf(nexoId, tipo) {
     var nx = _normId(nexoId);
     if (this.lan && this.lan.canReach(nx)) return 'wifi';
-    var dev = this._resolveDeviceIdForNexoId(nx);
+    var dev = tipo ? this._resolveDeviceIdForNexoId(nx, false, tipo) : this._resolveDeviceIdForNexoId(nx);
     if (_netNx(dev)) {
       // 2976 (primer diagnóstico AUTOMÁTICO del dueño, 09-11 16:01, «pendiente viejo… enlace internet»): un contacto cuyo
       // identificador guardado es «net:…» (agregado por ID / solo internet) daba «internet» aunque estuviera APAGADO. Con eso
