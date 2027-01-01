@@ -285,4 +285,5 @@ export default {
   ap_pe_d: "Google Play schließt sie ab, sobald deine Zahlung eingeht. In Nexbeat musst du nichts weiter tun.",
   ap_carga: "Google Play wird abgefragt…",
   ap_vacio: "Noch nicht verfügbar. Versuche es später erneut.",
+  saluda_video: "Du hast {n} hinzugefügt. Sag per Video Hallo, wenn du magst.",
 };

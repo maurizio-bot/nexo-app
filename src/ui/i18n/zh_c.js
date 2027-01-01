@@ -285,4 +285,5 @@ export default {
   ap_pe_d: "Google Play 收到你的付款后会完成处理。你无需在 Nexbeat 中再做任何操作。",
   ap_carga: "正在查询 Google Play…",
   ap_vacio: "暂不可用。请稍后再试。",
+  saluda_video: "已添加 {n}。愿意的话，用视频打个招呼吧。",
 };

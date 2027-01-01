@@ -128,7 +128,7 @@ async function callHarness({ buildDir, names, shots, nativo, sinReles, reles }) 
   for (const n of names) P[n] = await boot(n, nat[n]);
   for (const n of names) id[n] = await P[n].evaluate(() => String(window.bleInterface.localNexoId).toLowerCase());
   // Contacto entre x e y (escaneo y primer mensaje, con los demás fuera de alcance)
-  async function pair(x, y) {
+  async function pair(x, y, sinTexto) {
     const others = names.filter((n) => n !== x && n !== y);
     others.forEach((o) => radio.block(nat[x], nat[o]));
     await P[x].evaluate(() => window.bleInterface.togglePanel());
@@ -138,7 +138,7 @@ async function callHarness({ buildDir, names, shots, nativo, sinReles, reles }) 
     await P[x].evaluate(() => window.bleInterface.togglePanel());
     await sleep(600);
     await clickRowNamed(P[x], '#main-contacts-list .ble-contact-row', y); await sleep(500);
-    await sendText(P[x], 'hola ' + y);
+    if (!sinTexto) await sendText(P[x], 'hola ' + y);
     const keyOf = (a, b) => P[a].evaluate((b) => !!((window.vaultLoadContacts() || []).find((c) => c.name === b) || {}).publicKey, b);
     await waitFor(() => keyOf(x, y), 20000); await waitFor(() => keyOf(y, x), 20000);
     await closeChat(P[x]); await sleep(300);

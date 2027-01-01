@@ -285,4 +285,5 @@ export default {
   ap_pe_d: "Google Play가 결제를 받으면 완료됩니다. Nexbeat에서 더 할 일은 없습니다.",
   ap_carga: "Google Play에 확인 중…",
   ap_vacio: "아직 사용할 수 없습니다. 나중에 다시 시도하세요.",
+  saluda_video: "{n}님을 추가했습니다. 원하면 영상으로 인사해 보세요.",
 };

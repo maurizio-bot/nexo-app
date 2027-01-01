@@ -277,4 +277,5 @@ export default {
   ap_pe_d: "Google Play ap fini l lè li resevwa peman ou. Ou pa bezwen fè anyen ankò nan Nexbeat.",
   ap_carga: "N ap mande Google Play…",
   ap_vacio: "Li poko disponib. Eseye ankò pita.",
+  saluda_video: "Ou ajoute {n}. Si ou vle, di bonjou sou videyo.",
 };

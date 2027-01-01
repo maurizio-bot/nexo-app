@@ -275,4 +275,5 @@ export default {
   ap_pe_d: "Google Play zai kammala shi idan ya karɓi biyanka. Ba sai ka yi wani abu ba a Nexbeat.",
   ap_carga: "Ana tambayar Google Play…",
   ap_vacio: "Babu shi tukuna. Sake gwadawa daga baya.",
+  saluda_video: "An ƙara {n}. In kana so, gaisa ta bidiyo.",
 };
