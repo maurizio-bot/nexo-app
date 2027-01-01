@@ -17,7 +17,7 @@ export var ESCALA = [
 export var ESC_EMPIEZA = 2;                      // gasta más o menos lo que la de antes (480 a 15): sube si sobra, baja si falta
 var ULT = ESCALA.length - 1;
 var LLENO = 0.7, SOBRA = 0.45;                   // parte del tiempo entre imágenes que se va en trabajarlas: por encima baja; si al subir quedaría por debajo, sube
-var MAL_MS = 2000, PRIMERA_MS = 5000, OTRA_MS = 30000, OTRA_MAX_MS = 240000, FALLO_MS = 60000, RED_MS = 6000, VENTANA_MS = 3000, MIN_MEDIDAS = 10;
+var MAL_MS = 2000, PRIMERA_MS = 5000, OTRA_MS = 30000, OTRA_MAX_MS = 240000, FALLO_MS = 60000, RED_MS = 6000, JUSTA_MS = 12000, RED_VUELVE_MS = 10000, RED_FALLO_MS = 15000, VENTANA_MS = 3000, MIN_MEDIDAS = 10;
 export var BATERIA_BAJA = 20;
 
 var TIBIO = [37, 39, 42], ENFRIA = 1.5;         // °C de la batería: de cada uno para arriba, un escalón menos; vuelve cuando baja 1,5 más (sin ir y venir)
@@ -57,7 +57,7 @@ export function crearReloj() {
 
 /** Sube y baja un escalón. o: { cambia(escalon|null, texto), avisa(tope) }: null = deja de mandar esto; avisa: lo que el otro no debe pasar. */
 export function crearEscala(o) {
-  var n = ESC_EMPIEZA, viva = false, energia = 0, tibio = 0, datos = 0, otro = 0, mal = -1, bien = -1, espera = PRIMERA_MS, subidaAt = -Infinity, redAt = -Infinity, redMin = 0, lleno = -1, pedidas = -1;
+  var n = ESC_EMPIEZA, viva = false, energia = 0, tibio = 0, datos = 0, otro = 0, mal = -1, bien = -1, espera = PRIMERA_MS, subidaAt = -Infinity, redAt = -Infinity, redMin = 0, lleno = -1, pedidas = -1, malaAt = -Infinity, muestra = null;
   var mio = 0, rMal = -1, rBien = -1, rEspera = OTRA_MS, rSubidaAt = -Infinity;
   var tx = crearReloj(), rx = crearReloj();
   function piso() { return Math.min(ULT, Math.max(energia, tibio, datos, otro)); }
@@ -66,15 +66,18 @@ export function crearEscala(o) {
     n = i; mal = bien = -1; tx.limpia();
     o.cambia(ESCALA[n], 'lado ' + ESCALA[n].lado + ' a ' + ESCALA[n].fps + ' fps (' + por + ')');
   }
-  /** ¿La conexión se está llenando? red: { rtt, lleno, pedidas } (los dos últimos, cuentas que solo crecen) */
+  /** ¿La conexión se está llenando? red: { rtt, n, lleno, pedidas } (n: cuántas medidas van; los dos últimos, cuentas que solo crecen).
+   *  F-279: la ida y vuelta se mide cada ~5 s y un solo tropiezo de un segundo ya bajaba un escalón; con uno cada medio minuto, la imagen acababa en 180x240
+   *  y ahí se quedaba, con la conexión buena. Una cola llena baja al momento; lo demás, solo si se repite. */
   function redMal(now, red) {
-    var r = Number(red.rtt), m = false;
-    if (r > 0) { redMin = redMin ? Math.min(redMin, r) : r; m = r > Math.max(redMin * 3, redMin + 200); }
-    if (lleno >= 0 && red.lleno > lleno) m = true;
-    if (pedidas >= 0 && red.pedidas - pedidas > 5) m = true;
-    if (now - redAt < RED_MS) return m; // una bajada necesita unos segundos para notarse
-    lleno = red.lleno || 0; pedidas = red.pedidas || 0;
-    return m;
+    var r = Number(red.rtt), m = false, otra = false, k = red.n === undefined ? r : red.n;
+    if (r > 0) { redMin = redMin ? Math.min(redMin, r) : r; if (r > Math.max(redMin * 3, redMin + 200)) { m = true; otra = k !== muestra; } }
+    muestra = k;
+    var llena = lleno >= 0 && red.lleno > lleno;
+    if (pedidas >= 0 && red.pedidas - pedidas > 5) { m = otra = true; pedidas = red.pedidas; }
+    if (otra) { if (now - malaAt <= JUSTA_MS && now - malaAt >= 500) llena = true; malaAt = now; }
+    if (now - redAt >= RED_MS) { lleno = red.lleno || 0; pedidas = red.pedidas || 0; } // una bajada necesita unos segundos para notarse
+    return llena ? 2 : m ? 1 : 0;
   }
   var e = {
     activa: function() { return viva; },
@@ -85,12 +88,13 @@ export function crearEscala(o) {
     delOtro: function(i) { i = Math.floor(Number(i)); otro = i > 0 ? Math.min(ULT, i) : 0; },
     /** red: null = por aquí no manda; red.datos: alguno de los dos va con datos móviles. x: { cola, quieta } (codificador atascado; en miniatura: no se sube) */
     tick: function(now, red, x) {
-      if (!red) { if (viva) { viva = false; mal = bien = -1; tx.limpia(); lleno = pedidas = -1; redMin = 0; o.cambia(null, 'como siempre'); } return; }
+      if (!red) { if (viva) { viva = false; mal = bien = -1; tx.limpia(); lleno = pedidas = -1; redMin = 0; malaAt = -Infinity; muestra = null; o.cambia(null, 'como siempre'); } return; }
       datos = red.datos ? 1 : 0; // con datos móviles de uno de los dos, 480 como mucho (dueño 28-12: la nítida, solo por Wi-Fi)
       if (!viva) { viva = true; n = Math.max(ESC_EMPIEZA, piso()); espera = PRIMERA_MS; tx.limpia(); o.cambia(ESCALA[n], 'lado ' + ESCALA[n].lado + ' a ' + ESCALA[n].fps + ' fps (empieza)'); return; }
       if (n < piso()) { pon(piso(), otro >= piso() ? 'el otro no puede con más' : datos >= piso() ? 'datos móviles' : 'calor o batería'); return; } // al momento // i18n-ok: registro
       var c = tx.carga(now, ESCALA[n].fps), enRed = redMal(now, red), falta = x.cola || c > LLENO;
-      if (enRed && now - redAt >= RED_MS && n < ULT) { redAt = now; if (now - subidaAt < FALLO_MS) espera = Math.min(OTRA_MAX_MS, espera * 2); pon(n + 1, 'conexión justa'); return; }
+      // recién subido y no cupo: la próxima vez tarda más; si llevaba rato bien, se vuelve a probar pronto (F-279: la espera se doblaba sin fin)
+      if (enRed === 2 && now - redAt >= RED_MS && n < ULT) { redAt = now; malaAt = -Infinity; espera = now - subidaAt < RED_FALLO_MS ? Math.min(OTRA_MAX_MS, Math.max(RED_VUELVE_MS, espera) * 2) : RED_VUELVE_MS; pon(n + 1, 'conexión justa'); return; }
       if (falta) {
         bien = -1; if (mal < 0) mal = now;
         else if (now - mal >= MAL_MS && n < ULT) {

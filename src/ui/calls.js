@@ -554,7 +554,7 @@ export class Calls {
         wantCamSlides: function() { var l = self._link(c.nx); return self.call === c && (self._camSlidesLinkOk(l, c.nx) || (videoBtOn() && !!l && !/^(lan|net|p2p):/.test(l))); }, // con video_bt.js, por Bluetooth el codificador del Wi-Fi no trabaja (ni sale foto: _camSlideMs)
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
         // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
-        sube: function() { return self.call === c && c.state === 'active' && !c.held && /^(lan|p2p):/.test(String(self._link(c.nx))) ? { rtt: c.rttMs, lleno: c.vLleno || 0, pedidas: self.stats.vOtra || 0, datos: self._gastaDatos(c.nx) } : null; }, onTope: function(i) { c.vTope = i; if (self.call === c) self._sendState(c); }, chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
+        sube: function() { return self.call === c && c.state === 'active' && !c.held && /^(lan|p2p):/.test(String(self._link(c.nx))) ? { rtt: c.rttMs, n: c.rttN || 0, lleno: c.vLleno || 0, pedidas: self.stats.vOtra || 0, datos: self._gastaDatos(c.nx) } : null; }, onTope: function(i) { c.vTope = i; if (self.call === c) self._sendState(c); }, chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
           aviso: function() { c.sinChip = true; var di = function() { if (self.call === c) self._sendState(c); }; di(); setTimeout(di, 400); } },
         // Ronda 2769: la imagen del otro se paró: que mande una completa ('k'); estado de mi cámara y micrófono ('c')
         onNeedKey: function() { if (self.call === c) self._sendPacket(new Uint8Array([1]), 'k'); },
@@ -816,7 +816,7 @@ export class Calls {
       if (k === 'p') { if (pt.byteLength === 8) self._sendPacket(new Uint8Array(pt), 'q'); return; } // P1·F1a: eco tal cual
       if (k === 'q') {
         var t0 = pt.byteLength === 8 ? new DataView(pt).getFloat64(0) : NaN;
-        if (cc.vpSent && cc.vpSent.has(t0)) { cc.vpSent.delete(t0); cc.rttMs = Math.round(Date.now() - t0); } // solo un eco de lo que mandé
+        if (cc.vpSent && cc.vpSent.has(t0)) { cc.vpSent.delete(t0); cc.rttMs = Math.round(Date.now() - t0); cc.rttN = (cc.rttN || 0) + 1; cc.rttMin = Math.min(cc.rttMin || cc.rttMs, cc.rttMs); if (cc.rttMs > cc.rttMin * 3 + 200) setTimeout(function() { if (self.call === cc) self._vpTick(cc); }, 1000); } // solo un eco de lo que mandé
         return;
       }
       if (k === 'c') {
