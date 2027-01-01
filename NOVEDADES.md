@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Los mensajes de grupo llegan también a quien está usando internet prestado de otro teléfono.
+</es-419>
+<it-IT>
+- I messaggi di gruppo arrivano anche a chi usa internet prestato da un altro telefono.
+</it-IT>
+<en-US>
+- Group messages also reach anyone using internet shared by another phone.
+</en-US>
+<pt-BR>
+- As mensagens de grupo chegam também a quem usa internet emprestada de outro celular.
+</pt-BR>
+<fr-FR>
+- Les messages de groupe arrivent aussi à ceux qui utilisent internet partagé par un autre téléphone.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4051 (primera conexión más rápida e internet prestado; 1-01-2027)
+
+<es-419>
 - Recién instalada, Nexbeat se conecta a internet mucho antes, y agregar a alguien por su enlace tarda la mitad.
 - Con internet prestado de otro teléfono: te llega lo de un contacto recién agregado y, si quien presta se va, encuentra a otro más rápido.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Juste après l’installation, Nexbeat se connecte à internet bien plus vite, et ajouter quelqu’un par son lien prend deux fois moins de temps.
 - Avec internet partagé par un autre téléphone : les messages d’un contact tout juste ajouté arrivent et, si ce téléphone s’éloigne, un autre est trouvé plus vite.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4046 (primera vez más simple, saludo por video, imagen nítida y avisos de grupo; 1-01-2027)
 

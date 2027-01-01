@@ -8,6 +8,7 @@
 //      (base: 12, uno por miembro y mensaje; se cuentan los sobres de mensaje —chat, reenvío, reintento—, no los de Jump que A pasa entre ellos);
 //  G4  D (build vieja) recibe por su sobre de siempre: ninguno de grupo le hace falta.
 //  G7  de un sobre de grupo solo vale el mensaje del grupo: lo demás que ponga su autor no se usa; G8 y el autor es quien lo firmó; G9 nombre, orden y hora con otro tipo no entran.
+//  G10 al miembro con internet prestado, su copia por miembro (el sobre del grupo va a dos relés y él oye uno).
 // Uso: node gruposobre.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -178,9 +179,14 @@ let relays = [];
     const oB = (await B.win.vaultLoadMessages(gid)).find((m) => vis(m.content).trim() === 'ocho') || {}; r.G8_de = [oB.senderNexoId, idA, idC]; r.G8_autor_de_verdad = r.G8_llega_s !== null && String(oB.senderNexoId).toLowerCase() === idA;
     const deB = (await B.win.vaultLoadMessages(gid)).find((m) => vis(m.content).trim() === 'siete') || {}, uno = JSON.stringify(await B.win.vaultLoadMessages(idA)), grupo7 = JSON.stringify(await B.win.vaultLoadMessages(gid));
     r.G7_por_sobre = puestos > 0 && etiquetas.length > en; r.G7_solo_el_mensaje = r.G7_llega_s !== null && uno.indexOf('fuera.png') < 0 && grupo7.indexOf('fuera.png') < 0 && !/fuera$/.test(String(deB.messageId || deB.msgId)); r.G9_tipos = [typeof deB.senderName, typeof deB.seq, typeof deB.timestamp]; r.G9_ok = r.G9_tipos.join() === 'string,number,number';
+    // G10 (F-290): C está con internet prestado: oye UN relé, que puede no ser el del sobre del grupo: no cuenta como cubierto y le va su copia, por todos
+    const pc = net.peers.get(idC.toLowerCase()); Object.defineProperty(pc, 'gw', { get: () => true, set() {}, configurable: true });
+    const antes10 = etiquetas.length; cuenta[idC] = 0; midiendo = true;
+    sendText(A, 'diez'); r.G10_llega_s = await waitFor(async () => (await has(B, gid, 'diez')) && (await has(C, gid, 'diez')), 20000); await sleep(1500); midiendo = false;
+    r.G10_prestado_con_su_copia = r.G10_llega_s !== null && etiquetas.length === antes10 && cuenta[idC] >= 1; delete pc.gw; pc.gw = false;
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.grupo && r.G1_llegan && r.G2_entregados && r.G3_un_sobre_por_mensaje && r.G4_vieja_por_miembro && r.G5_no_miembro_con_el_id_no_la_calcula && r.G5_miembros_la_escuchan && r.G6_el_que_sale_no_la_calcula && r.G7_por_sobre && r.G7_solo_el_mensaje && r.G8_autor_de_verdad && r.G9_ok && !r.errores.length;
+  const ok = r.grupo && r.G1_llegan && r.G2_entregados && r.G3_un_sobre_por_mensaje && r.G4_vieja_por_miembro && r.G5_no_miembro_con_el_id_no_la_calcula && r.G5_miembros_la_escuchan && r.G6_el_que_sale_no_la_calcula && r.G7_por_sobre && r.G7_solo_el_mensaje && r.G8_autor_de_verdad && r.G9_ok && r.G10_prestado_con_su_copia && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GRUPOSOBRE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_gruposobre.txt'), logs.join('\n'));

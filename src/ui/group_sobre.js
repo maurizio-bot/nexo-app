@@ -107,13 +107,13 @@ export var groupSobreMethods = {
     g.skOk = g.skOk || {};
     if (g.skOk[nx] !== kid) g.skOk[nx] = kid;
   },
-  // Los miembros de `to` que cubre un sobre de grupo ahora
+  // Los miembros de `to` que cubre un sobre de grupo ahora. F-290: quien está con internet prestado, no: oye un solo relé (net_publish._porPrestado)
   _sobreCubiertos(g, to) {
     var net = this.ble && this.ble.net;
     if (!this._sobreOn() || !net || typeof net.publishGroup !== 'function' || !hayNet(net)) return [];
     var sk = this._skMine(g), ok = g.skOk || {}, gv = g.gv || {};
     return (to || []).filter(function(nx) {
-      return gv[nx] && ok[nx] === sk.i && net.peerVisible(nx) && !!net.peerReads(nx) && (!net.pairs || net.pairs.has(nx));
+      return gv[nx] && ok[nx] === sk.i && net.peerVisible(nx) && !!net.peerReads(nx) && !(net._porPrestado && net._porPrestado(nx)) && (!net.pairs || net.pairs.has(nx));
     });
   },
   // Manda el sobre del grupo para los cubiertos y le dice a internet qué copias por miembro quedan cubiertas (antes de mandarlas)
