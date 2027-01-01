@@ -93,20 +93,23 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.llega_s = await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((m) => !m._own && String(m.content).trim() === 'por el puente'), 60000);
   // 3344: la sesión por el puente se cae enseguida dos veces seguidas (el relé no contesta lo mío) → la siguiente va a otro relé
   const url0 = brB() && brB().url;
-  let prev = null;
+  let prev = null, tCae = 0;
   for (let k = 0; k < 3 && brB(); k++) {
     await waitFor(() => { const b = brB(); return !!(b && b.sock && b.sock !== prev && b.sock._opened && !b.sock._closed); }, 60000);
     const b = brB(); if (!b) break;
     prev = b.sock;
     if (b.url !== url0) break;
     try { b.sock._end(); } catch (e) {}
+    tCae = Date.now();
     await sleep(500);
   }
   r.cambia_de_rele = await waitFor(() => { const b = brB(); return !!(b && b.url !== url0 && b.sock && b.sock._opened); }, 90000);
-  // por el relé nuevo A vuelve a oír a C (le contesta el saludo por internet)
-  const mark = logs.length;
+  // por el relé nuevo A vuelve a oír a C: algo de C RECIBIDO después de la última caída, y en línea. Antes se buscaba el renglón «contesta: listo
+  // por internet», que solo sale si C aún no estaba en línea al abrir el chat: al volver a suscribirse antes (F-290), C contesta antes de abrirlo
   await openChatWith(A, 'C');
-  r.c_en_linea_tras_cambio_s = await waitFor(() => logs.slice(mark).some((l) => /\[A\] log: \[RUTA\] .* contesta: listo por internet/.test(l)), 30000);
+  const pC = () => netA.peers.get(idC) || {};
+  r.c_en_linea_tras_cambio_s = await waitFor(() => !!tCae && !!pC().up && (pC().lastRx || 0) > tCae && !!(brB() && brB().url !== url0), 30000);
+  r.c_oido_tras_caida_ms = (pC().lastRx || 0) - tCae;
   r.otro_rele = logs.some((l) => /\[A\] log: \[GW\] Pruebo otro relé por el mismo puente/.test(l));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.rechazos === 1 && r.puente_listo_s !== null && r.puente_listo_s <= 15 && r.llega_s !== null && r.cambia_de_rele !== null && r.c_en_linea_tras_cambio_s !== null && !r.errores.length;
