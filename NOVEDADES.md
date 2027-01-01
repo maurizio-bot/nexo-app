@@ -14,56 +14,43 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al instalar Nexbeat solo sale un permiso; los demás se piden cuando hacen falta.
+- Cuando agregas a alguien, puedes saludarle por video desde un aviso en el chat.
+- La primera pantalla es más simple.
 - En las videollamadas la imagen se mantiene nítida aunque la conexión falle un instante.
 - Mientras escribes tu PIN o contraseña, ninguna otra app puede ponerse encima (Android 12 o posterior).
 </es-419>
 <it-IT>
+- All’installazione Nexbeat chiede un solo permesso; gli altri solo quando servono.
+- Quando aggiungi qualcuno, puoi salutarlo in video da un avviso nella chat.
+- La prima schermata è più semplice.
 - Nelle videochiamate l’immagine resta nitida anche se la connessione cede per un istante.
 - Mentre scrivi PIN o password, nessun’altra app può sovrapporsi (Android 12 o successivo).
 </it-IT>
 <en-US>
+- Installing Nexbeat asks for just one permission; the rest come when they’re needed.
+- When you add someone, you can say hi on video from a note in the chat.
+- The first screen is simpler.
 - In video calls the picture stays sharp even if the connection drops for a moment.
 - While you type your PIN or password, no other app can draw on top (Android 12 or later).
 </en-US>
 <pt-BR>
+- Ao instalar o Nexbeat, só aparece uma permissão; as outras, quando forem necessárias.
+- Ao adicionar alguém, você pode dar um oi por vídeo a partir de um aviso no chat.
+- A primeira tela ficou mais simples.
 - Nas videochamadas a imagem continua nítida mesmo se a conexão falhar por um instante.
 - Enquanto você digita o PIN ou a senha, nenhum outro app pode ficar por cima (Android 12 ou mais recente).
 </pt-BR>
 <fr-FR>
+- À l’installation, Nexbeat ne demande qu’une autorisation ; les autres viennent au besoin.
+- Quand vous ajoutez quelqu’un, vous pouvez le saluer en vidéo depuis un message dans le chat.
+- Le premier écran est plus simple.
 - En appel vidéo, l’image reste nette même si la connexion flanche un instant.
 - Pendant la saisie du PIN ou du mot de passe, aucune autre app ne peut s’afficher dessus (Android 12 ou plus).
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
-
-### APK 4043 (un solo permiso al empezar y saludo por video al agregar; 1-01-2027)
-
-<es-419>
-- Al instalar Nexbeat solo sale un permiso; los demás se piden cuando hacen falta.
-- Cuando agregas a alguien, puedes saludarle por video desde un aviso en el chat.
-- La primera pantalla es más simple.
-</es-419>
-<it-IT>
-- All’installazione Nexbeat chiede un solo permesso; gli altri solo quando servono.
-- Quando aggiungi qualcuno, puoi salutarlo in video da un avviso nella chat.
-- La prima schermata è più semplice.
-</it-IT>
-<en-US>
-- Installing Nexbeat asks for just one permission; the rest come when they’re needed.
-- When you add someone, you can say hi on video from a note in the chat.
-- The first screen is simpler.
-</en-US>
-<pt-BR>
-- Ao instalar o Nexbeat, só aparece uma permissão; as outras, quando forem necessárias.
-- Ao adicionar alguém, você pode dar um oi por vídeo a partir de um aviso no chat.
-- A primeira tela ficou mais simples.
-</pt-BR>
-<fr-FR>
-- À l’installation, Nexbeat ne demande qu’une autorisation ; les autres viennent au besoin.
-- Quand vous ajoutez quelqu’un, vous pouvez le saluer en vidéo depuis un message dans le chat.
-- Le premier écran est plus simple.
-</fr-FR>
 
 ### APK 4041 (diagnósticos sin falsas alarmas y bandeja que gasta menos; 1-01-2027)
 
