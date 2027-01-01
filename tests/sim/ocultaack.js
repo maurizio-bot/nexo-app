@@ -91,8 +91,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const notif0 = (nB.notifications && nB.notifications.size) || 0;
   const mark = logs.length;
   const sid = A.win.NEXO_addMyStatus('estado con B dormido');
-  await sleep(1500);
-  const copias = (await A.win.vaultLoadMessages(idB)).filter((m) => m._own && m.hidden).map((m) => m.msgId);
+  // F-273: se confirma en menos de 1 s y la copia oculta ya entregada se borra: se apunta en cuanto aparece
+  const copias = []; for (let i = 0; i < 30; i++) { (await A.win.vaultLoadMessages(idB)).forEach((m) => { if (m._own && m.hidden && copias.indexOf(m.msgId) < 0) copias.push(m.msgId); }); await sleep(50); }
   r.copias = copias.length;
   r.Q1_confirmada_s = await waitFor(async () => copias.length > 0 && copias.every((id) => delivered.has(id)), 30000);
   await sleep(Math.max(0, 50000 - (r.Q1_confirmada_s || 30) * 1000));
