@@ -174,7 +174,8 @@ export class NetLink {
     try { self._presInit(); } catch (e) {} // 06-12: llave de presencia nueva al borrar un contacto
     // Fase 1b (calendario): la ✓✓ o el «leído» de un mensaje cierra su calendario (llegue por el camino que llegue)
     try { if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !self._calEv) { self._calEv = true; window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId && (d.status === 'delivered' || d.status === 'read')) { try { self.calAcuse(d.msgId, d.status === 'read'); } catch (e2) {} } }); } } catch (e) {}
-    self._vueltaIni(); await self.tick();
+    self._vueltaIni(); for (var esp = 0; !self.me() && esp < 75; esp++) await new Promise(function(f) { setTimeout(f, 200); }); // F-269: en una cuenta nueva aún no se sabía mi NEXO ID y la siguiente vuelta era a los 15 s
+    await self.tick();
   }
 
   // Contactos con los que se puede ir por internet: lo anunciaron (nt) y su clave está aceptada

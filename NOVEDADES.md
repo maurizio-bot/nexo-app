@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Recién instalada, Nexbeat se conecta a internet mucho antes, y agregar a alguien por su enlace tarda la mitad.
+</es-419>
+<it-IT>
+- Appena installata, Nexbeat si collega a internet molto prima e aggiungere qualcuno dal suo link richiede la metà del tempo.
+</it-IT>
+<en-US>
+- Right after installing, Nexbeat connects to the internet much sooner, and adding someone from their link takes half the time.
+</en-US>
+<pt-BR>
+- Logo após instalar, o Nexbeat se conecta à internet bem mais rápido, e adicionar alguém pelo link leva metade do tempo.
+</pt-BR>
+<fr-FR>
+- Juste après l’installation, Nexbeat se connecte à internet bien plus vite, et ajouter quelqu’un par son lien prend deux fois moins de temps.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4046 (primera vez más simple, saludo por video, imagen nítida y avisos de grupo; 1-01-2027)
+
+<es-419>
 - Al instalar Nexbeat solo sale un permiso; los demás se piden cuando hacen falta.
 - Cuando agregas a alguien, puedes saludarle por video desde un aviso en el chat.
 - La primera pantalla es más simple.
@@ -53,9 +74,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Pendant la saisie du PIN ou du mot de passe, aucune autre app ne peut s’afficher dessus (Android 12 ou plus).
 - Plus de notifications d’un groupe quand il n’y a aucun nouveau message à voir.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4041 (diagnósticos sin falsas alarmas y bandeja que gasta menos; 1-01-2027)
 

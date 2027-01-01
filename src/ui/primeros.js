@@ -243,7 +243,7 @@ function _showEspera() {
     var attempt = function() {
       return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x, inv.name)).catch(function(err) {
         if (done || !(err && err.code === 'NET_DOWN') || ++tries > 20) throw err;
-        return new Promise(function(res) { setTimeout(res, 3000); }).then(attempt);
+        return new Promise(function(res) { var t0 = Date.now(); (function mira() { if (done || Date.now() - t0 >= 3000 || (bi.net && bi.net.online())) res(); else setTimeout(mira, 200); })(); }).then(attempt); // F-269: en cuanto hay internet, no a los 3 s
       });
     };
     attempt().then(function(res) {

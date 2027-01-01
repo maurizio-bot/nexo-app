@@ -522,7 +522,7 @@ async function initializeNexoApp() {
         var sigue = function() { trasElNombre(); _guiaVista(); };
         if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue();
       }).catch(function() {});
-    }, 4000);
+    }, _nuevo ? 1200 : 4000); // F-269: recién instalada no hay nada más que esperar
     // 05-12 (bienvenida ≤ 40 s): la guía larga de 10 pantallas ya NO sale sola (la portada dice lo que ofrecemos en una); se ve en
     // Ajustes → Diagnóstico y ayuda → Guía de bienvenida
     function _guiaVista() { try { if (localStorage.getItem('nexo_welcome_done') !== '1') localStorage.setItem('nexo_welcome_done', '1'); } catch (e) {} }

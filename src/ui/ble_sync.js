@@ -745,13 +745,14 @@ export const ackSync = Object.assign({
   },
   // S3 — con las huellas del otro en un grupo (solo lo que escribimos él o yo): le mando lo MÍO que le falta; lo suyo me lo manda él
   _syncApplyGroup(nx, gid, S, dayList, theirs, cupo, alSaber) {
-    var self = this, mineByDay = _groupBy(S.items, _day), send = [], want = 0, now = Date.now();
+    var self = this, mineByDay = _groupBy(S.items, _day), send = [], want = 0, dias = [], now = Date.now();
     var recent = self._syncResentMap();
     dayList.forEach(function(d) {
-      var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
+      var have = {}, antes = want; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
       (mineByDay[d] || []).forEach(function(x) { mineFps[x.fp] = 1; if (!have[x.fp] && x.m && groupSyncMio(x.m) && !(_isAtt(x.m) && now - x.ts >= DAY)) send.push(x); });
       (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) want++; });
+      if (want > antes) dias.push(new Date(d * DAY).toISOString().substring(5, 10)); // F-289: de qué día es lo que nunca llegó (UTC)
     });
     send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= r.wait; });
     var ns = send.length, el = eligeCupo(send, cupo == null ? CUPO : cupo, _isAtt); send = el.send;
@@ -759,7 +760,7 @@ export const ackSync = Object.assign({
     send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
     while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
     if (send.length) self._syncResentSave();
-    console.log('[SYNC] ' + nx + ': grupo ' + gid + ', ' + dayList.length + ' día(s) distintos; le mando ' + send.length + ' que le faltan; me faltan ' + want);
+    console.log('[SYNC] ' + nx + ': grupo ' + gid + ', ' + dayList.length + ' día(s) distintos; le mando ' + send.length + ' que le faltan; me faltan ' + want + (dias.length ? ' (del ' + dias.slice(-4).join(', ') + ')' : ''));
     return send.length ? groupSyncSend(nx, gid, send) : Promise.resolve(0);
   },
   // Lo que me falta solo se conoce por su huella: al llegar un mensaje con esa huella, su hora es la de su id (la del autor)
