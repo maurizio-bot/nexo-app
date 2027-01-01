@@ -97,6 +97,7 @@ function _enLlamada() { var b = window.bleInterface; return !!(b && ((b.calls &&
 export function navidadIntentar(d) {
   var s = navidadTemporada(d || new Date());
   if (!s || _vista(s) || document.getElementById('nx-navidad')) return false;
+  try { var nueva = Number(localStorage.getItem('nexbeat_bienvenida')) || 0; if (nueva && Date.now() - nueva < 86400000) return false; } catch (e) {} // F-269: recién instalada, primero su primer mensaje
   if (_enLlamada()) return false; // también minimizada: taparía la barra, la miniatura y sus botones
   if (document.body.classList.contains('chat-view-active') || document.querySelector('#ble-panel.active, #ble-overlay.active, .nx-est-vis') || pistaTapada()) return false; // «Agregar» y Estados abiertos: saldría debajo
   if (!_marca(s)) return false;

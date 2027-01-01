@@ -1,6 +1,6 @@
 
 // F-94 + F-95 (dueño 23-12, recorrido en simulador): lo que ve quien acaba de instalar y espera a que lo acepten.
-//  L1  la solicitud enviada SE VE en la lista («Ana · esperando que acepte») y ya no dice «Eres de los primeros» como si no hubiera nada
+//  L1  la solicitud enviada SE VE en la lista («Ana · esperando que acepte») y ya no dice «Empieza por alguien cercano» como si no hubiera nada
 //  L2  Ana acepta con la pantalla de espera ya cerrada: la fila se quita, y al abrir su chat sale el saludo sugerido (una sola vez)
 //  C1  F-176: a los 3 días la solicitud caduca en los dos lados: quien la recibió ya no la ve y a quien la mandó la fila se lo dice; al tocarla sale
 //      otra vez y el otro la ve. A los 6 la fila se quita sola, y un «sí» tardío ya no vale
@@ -68,7 +68,7 @@ const PROMESA = ["بمجرد أن ينقر الرابط، ستكونان متص�
   const atras = () => { try { return L.win.__nexoHandleBack(); } catch (e) { return 'error ' + e; } };
   const lista = () => ($(L, 'main-contacts-list') || {}).textContent || '';
   const visible = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentNode) if (e.style && e.style.display === 'none') return false; return !!el; };
-  const primeros = () => { const e = L.win.document.querySelector('#main-contacts-empty-msg .eh'); return !!e && visible(e) && /Eres de los primeros/.test(e.textContent); };
+  const primeros = () => { const e = L.win.document.querySelector('#main-contacts-empty-msg .eh'); return !!e && visible(e) && /Empieza por alguien cercano/.test(e.textContent); };
 
   await waitFor(() => !!$(L, 'nx-guia-fila'), 15000);
   r.sin_solicitud_primeros = primeros();

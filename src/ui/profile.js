@@ -607,7 +607,8 @@ export function refreshMyHeader() {
   var bi = window.bleInterface || {};
   var name = String(bi.localDeviceName || '').trim();
   var nm = document.getElementById('nexo-hdr-name');
-  if (nm && nm.textContent !== name) nm.textContent = name;
+  var ver = name || (bi.localNexoId ? t('hdr_pon_nombre', 'Pon tu nombre') : ''); // F-269: una letra suelta no decía nada
+  if (nm && nm.textContent !== ver) nm.textContent = ver;
   b.classList.toggle('nx-me-noname', !name);
   var av = document.getElementById('nexo-hdr-av');
   _paintMyCircle(av, 'ble-contact-avatar nx-person-av', name, bi.localNexoId);

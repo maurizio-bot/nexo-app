@@ -1,10 +1,10 @@
 // F-132 (dueño 23-12): los permisos que hacen falta para recibir mensajes y llamadas se piden UNA sola vez, en fila y con su explicación
 // corta: al instalar (tras la portada y el Bluetooth) y, a quien ya la tiene, una vez al abrir la versión nueva; solo lo que falte de verdad,
 // mirado en el momento. No van como ajustes de Nexbeat. Sustituye a los avisos sueltos de antes (uno por arranque, el de la batería cada 7 días).
-//   N  nuevo, le falta todo (Samsung; dueño 27-12, PANTALLA ÚNICA): la portada trae los términos, la política, los 16 años como recomendación y
-//      TODO lo que Android va a preguntar; con «Aceptar y continuar» sale lo de Android seguido, sin otra pantalla que contestar; ni «Ana te está
-//      esperando» ni el diagnóstico encima; al volver a abrir, nada
-//   D  nuevo que en Android dice que no a la batería (el diálogo no avisa) y deja «sobre otras apps» en gris: no se queda parado, y ve cómo quitar el gris
+//   N  nuevo, le falta todo (F-269, dueño 29-12: «que no salgan todos de golpe»): la portada es una frase y «Empezar», con los términos y los 16 años como
+//      recomendación; hasta la lista, UN solo permiso, el del Bluetooth, diciendo para qué. Los avisos salen con la primera solicitud o mensaje; segundo
+//      plano, cuando ya hubo ida y vuelta; los de la llamada, tras la primera contestada. Nunca dentro de un chat, y cada uno una sola vez
+//   D  nuevo al que no le pasó nada: los avisos, al abrir la app por segunda vez, y nada más
 //   U  cámara, micrófono y ubicación no se piden al arrancar
 //   V  ya instalada, con las marcas de antes (batería pospuesta 3 veces, pantalla completa ya pedida): solo los dos que faltan; «Ahora no» en
 //      uno; al volver a abrir no se repite aunque siga faltando, y no queda ningún otro aviso
@@ -76,28 +76,41 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
     let N = boot('N', nN);
     await wait(() => $(N, 'nx-portada'), 10);
     const pt = txtDe(N, 'nx-portada');
-    r.N_portada = /Términos de uso/.test(pt) && /Política de privacidad/.test(pt) && /recomendada: 16/.test(pt) && !/al menos 16|mayor de 16/.test(pt) && (($(N, 'nx-portada-ok') || {}).textContent === 'Aceptar y continuar');
-    r.N_portada_dice_todo = await wait(() => ['Dispositivos cercanos', 'Notificaciones', 'pantalla completa', 'sobre otras aplicaciones', 'segundo plano'].every((x) => txtDe(N, 'nx-portada').includes(x)) && /cámara.*micrófono.*cuando/.test(txtDe(N, 'nx-portada')), 3);
-    r.N_nada_antes_de_la_portada = !$(N, 'nexo-permisos') && !nN.notifPermAsked;
-    click(N, 'nx-portada-ok'); await ready(N);
+    r.N_portada = /Términos de uso/.test(pt) && /Política de privacidad/.test(pt) && /recomendada: 16/.test(pt) && !/al menos 16|mayor de 16/.test(pt) && (($(N, 'nx-portada-ok') || {}).textContent === 'Empezar') && /con internet o sin internet/.test(pt);
+    r.N_portada_sin_lista = !/Notificaciones|segundo plano|pantalla completa|sobre otras/.test(pt);
+    r.N_nada_antes_de_la_portada = !$(N, 'nexo-permisos') && !nN.notifPermAsked && !nN.bleAsked;
+    click(N, 'nx-portada-ok'); r.N_dice_para_que = await wait(() => /Dispositivos cercanos/.test(txtDe(N, 'nx-cerca')) && /Bluetooth/.test(txtDe(N, 'nx-cerca')), 2); await ready(N);
     nN.emit('onInviteLink', { id: 'nx12345678', code: 'ABCDEFGH', name: 'Ana', x: '', play: true });
     r.N_aceptado = !!N.win.localStorage.getItem('nexbeat_terminos');
-    let boton = false, encima = false; const visto = []; // sin tocar nada más: todo seguido
-    await wait(() => { const o = $(N, 'nexo-permisos'), k = paso(N); if (k && visto.indexOf(k) < 0) visto.push(k); if (o && o.querySelector('button')) boton = true; if (o && ($(N, 'nx-espera') || $(N, 'nexo-diag-ask'))) encima = true; return visto.length && !o; }, 25);
-    r.N_orden = visto; r.N_sin_otra_pantalla = !boton; r.N_nada_encima = !encima;
-    r.N_abre = (nN.alertOpened || []).slice(); r.N_dialogo_avisos = nN.notifPermAsked || 0;
-    r.N_luego_la_invitacion = await wait(() => /Ana/.test(($(N, 'nx-espera') || {}).textContent || ''), 10);
+    r.N_luego_la_invitacion = await wait(() => /Ana/.test(txtDe(N, 'nx-espera')), 12); r.N_sin_tapar = !$(N, 'nx-cerca');
+    // hasta aquí, un solo permiso
+    const abrio = () => (nN.alertOpened || []).slice(), ev = (n, d) => N.win.dispatchEvent(new N.win.CustomEvent(n, { detail: d })), chat = (si) => N.win.document.body.classList.toggle('chat-view-active', si);
+    r.N_uno_solo = nN.bleAsked === 1 && !nN.notifPermAsked && !abrio().length && !$(N, 'nexo-permisos');
+    click(N, 'nx-espera-no'); await sleep(300);
+    // avisos: al salir la primera solicitud, con su explicación; nunca dentro de un chat
+    chat(true); ev('nexo:ble:reqSent', { id: 'nx12345678' }); await sleep(4500); r.N_no_en_el_chat = !$(N, 'nexo-permisos'); chat(false);
+    r.N_avisos = await wait(() => paso(N) === 'notifications', 15) && /avisarte/.test(txt(N)) && !/Permiso 1 de/.test(txt(N)) && !!$(N, 'nexo-perm-no') && !nN.notifPermAsked;
+    click(N, 'nexo-perm-si'); await wait(() => !$(N, 'nexo-permisos'), 5); r.N_dialogo_avisos = nN.notifPermAsked || 0;
+    // segundo plano: con ida y vuelta, no antes
+    ev('nexo:ble:ackStatus', { msgId: 'msg1798000000000abcdefghi', status: 'sent' }); await sleep(4000); r.N_solo_ida_no = !$(N, 'nexo-permisos');
+    ev('nexo:ble:messageReceived', { senderNexoId: 'nx12345678', content: 'hola' }); r.N_fondo = await wait(() => paso(N) === 'battery', 15); click(N, 'nexo-perm-no'); await sleep(300);
+    // llamada: después de la primera que se contestó
+    N.win.bleInterface.calls.lastEnded = { id: 'x', nx: 'nx12345678', at: Date.now(), active: false }; ev('nexo:call', { state: 'ended' }); await sleep(3500); r.N_sin_contestar_no = !$(N, 'nexo-permisos');
+    N.win.bleInterface.calls.lastEnded.active = true; ev('nexo:call', { state: 'ended' }); r.N_llamada = await wait(() => paso(N) === 'fullScreen', 15); click(N, 'nexo-perm-si'); r.N_llamada2 = await wait(() => paso(N) === 'overlay', 15); click(N, 'nexo-perm-si'); await wait(() => !$(N, 'nexo-permisos'), 5);
+    r.N_abre = abrio();
+    ['nexo:ble:reqSent', 'nexo:ble:messageReceived', 'nexo:call'].forEach((x) => ev(x, { senderNexoId: 'nx12345678', content: 'otra' })); await sleep(4000); r.N_una_vez = !$(N, 'nexo-permisos');
     const caja = guarda(N); N.win.close();
     N = boot('N', nN, caja); await ready(N); await sleep(6500);
     r.N_no_se_repite = !$(N, 'nexo-permisos') && !otros(N).length; N.win.close();
   };
 
   const casoD = async () => {
-    const nD = tel({ alerts: { overlay: false, battery: false }, alertSticky: ['overlay', 'battery'], bleUngranted: true });
-    const D = boot('D', nD); await wait(() => $(D, 'nx-portada'), 10); click(D, 'nx-portada-ok'); await ready(D);
-    await wait(() => paso(D) === 'overlay', 10); await sleep(400); vuelve(D);
-    r.D_gris = await wait(() => $(D, 'nexo-perm-ficha') && /restringidos/.test(txt(D)), 5); click(D, 'nexo-perm-no');
-    r.D_no_se_para = await wait(() => paso(D) === 'battery', 3) && await wait(() => !$(D, 'nexo-permisos'), 12);
+    // D: nuevo al que no le pasó nada: la segunda vez que abre, los avisos y nada más
+    const nD = tel({ alerts: NADA, bleUngranted: true });
+    let D = boot('D', nD); await wait(() => $(D, 'nx-portada'), 10); click(D, 'nx-portada-ok'); await ready(D); await sleep(6000);
+    r.D_primera_nada = !$(D, 'nexo-permisos') && !nD.notifPermAsked; const caja = guarda(D); D.win.close();
+    D = boot('D', nD, caja); await ready(D); r.D_segunda = await wait(() => paso(D) === 'notifications', 12); click(D, 'nexo-perm-no'); await sleep(4000);
+    r.D_solo_avisos = !$(D, 'nexo-permisos') && !(nD.alertOpened || []).length;
     r.U_nada_mas = !['CAMERA', 'camera', 'location', 'microphone'].some((x) => (nD.alertOpened || []).includes(x)) && !pidioMic.D; D.win.close();
   };
 
@@ -147,8 +160,10 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
   await Promise.all([casoN(), casoD(), casoV(), casoG(), casoC(), casoEL()]);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ig = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const ok = r.N_portada && r.N_portada_dice_todo && r.N_nada_antes_de_la_portada && r.N_aceptado && r.N_sin_otra_pantalla && r.N_nada_encima && r.D_gris && r.D_no_se_para && r.U_nada_mas && ig(r.N_orden.filter((k) => k !== 'notifications'), ['fullScreen', 'overlay', 'battery']) &&
-    ig(r.N_abre, ['fullScreen', 'overlay', 'battery']) && r.N_dialogo_avisos === 1 && r.N_luego_la_invitacion && r.N_no_se_repite &&
+  const si = ['N_portada', 'N_portada_sin_lista', 'N_nada_antes_de_la_portada', 'N_dice_para_que', 'N_aceptado', 'N_luego_la_invitacion', 'N_sin_tapar', 'N_uno_solo', 'N_no_en_el_chat', 'N_avisos', 'N_solo_ida_no', 'N_fondo', 'N_sin_contestar_no', 'N_llamada', 'N_llamada2', 'N_una_vez', 'N_no_se_repite',
+    'D_primera_nada', 'D_segunda', 'D_solo_avisos', 'U_nada_mas'];
+  r.fallan = si.filter((k) => r[k] !== true);
+  const ok = !r.fallan.length && ig(r.N_abre, ['fullScreen', 'overlay']) && r.N_dialogo_avisos === 1 &&
     ig(r.V_orden, ['overlay', 'battery']) && ig(r.V_abre, ['overlay']) && r.V_no_se_repite && ig(r.Ajustes, ['serviceNotice']) && r.Ajustes_filas === 1 &&
     r.G_sin_pista_aun && r.G_pista && r.G_abre_ficha && r.G_sigue && r.C_sigue_por === 'overlay' && r.E_nada && r.L_espera_oculta && r.L_espera_llamada && r.L_sale && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

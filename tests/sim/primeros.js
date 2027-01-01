@@ -1,7 +1,7 @@
 // DOC2 #12 (29-11, «los primeros 10 minutos»; dueño: «el momento más importante… fluido, fácil y rápido»): el recorrido COMPLETO de un
 // teléfono nuevo, por internet (relés), con la invitación de una amiga. Teléfonos: A (Ana, ya usa Nexbeat), L (Luis, instalación nueva
 // que llega por el enlace de Ana) y M (instalación nueva sin enlace).
-//  P1  L arranca: sale la PORTADA («Una app, todos los caminos.») ANTES de cualquier diálogo de Android (Bluetooth sin pedir, avisos
+//  P1  L arranca: sale la PORTADA («Habla con los tuyos, con internet o sin internet.») ANTES de cualquier diálogo de Android (Bluetooth sin pedir, avisos
 //      sin pedir); «Empezar» pide el Bluetooth (initializeBLE) y la app sigue.
 //  P2  05-12 (dueño, bienvenida ≤ 40 s, §1.9 l): identidad AUTOMÁTICA: sin «¿Cómo te llamas?» (lo ven con el nombre del teléfono hasta que
 //      se ponga el suyo en Perfil) y sin la guía larga de 10 pantallas.
@@ -9,11 +9,10 @@
 //      MANDA UNA SOLICITUD, no es pase directo): «Solicitud enviada a Ana», nadie se agrega solo; Ana la acepta a mano → conectados, se
 //      abre el chat con Ana y el saludo listo en la caja. Toques de Luis hasta el chat: ≤ 3, sin escribir nada.
 //  P4  Ana la ve en «Solicitudes para ti» como «te mandó su solicitud con tu enlace»; ya no sale «se agregó con tu enlace · Deshacer».
-//  P5  F-132 (dueño 23-12): los permisos que faltan, una sola vez y en fila, tras la portada y el Bluetooth y antes de «Ana te está
-//      esperando» (permisosfila.js); con el primer contacto ya no se pide nada.
+//  P5  F-269 (dueño 29-12): hasta el primer chat solo se pide el Bluetooth; los demás salen en su momento y fuera del chat (permisosfila.js).
 //  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
 //  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo
-//      y «Eres de los primeros»; ni avisos ni la pregunta del diagnóstico (versión que pregunta) antes del primer chat.
+//      y «Empieza por alguien cercano a ti»; ni avisos ni la pregunta del diagnóstico (versión que pregunta) antes del primer chat.
 //  P11 (05-12) el chat de prueba pasó a ser la guía interactiva: la fila «Nexbeat» arriba abre el chat de la guía, que responde (✓ → ✓✓)
 //      sin mandar nada por ningún camino (el recorrido entero, en guia.js).
 //  P12 (dueño 05-12, seguro del nombre) sin nombre puesto no se habla con nadie: «Hablar con Ana» y «Invitar con un enlace» piden antes
@@ -80,7 +79,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   // P1: portada antes de cualquier diálogo
   const L = boot('L', nL), M = boot('M', nM, { __diagAsk: '1' });
   r.P1_portada = await waitFor(() => !!$(L, 'nx-portada'), 8000);
-  r.P1_frase = /todos los caminos/.test(txt(L, 'nx-portada'));
+  r.P1_frase = /con internet o sin internet/.test(txt(L, 'nx-portada'));
   r.P1_sin_dialogos = !nL.bleAsked && !nL.notifPermAsked;
   const toques = [];
   toques.push('Empezar'); click(L, $(L, 'nx-portada-ok'));
@@ -92,7 +91,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', x: m[4] || '', play: true });
 
   await permisos(A);
-  r.P5_fila = await permisos(L); r.P5_pide = nL.notifPermAsked === 1; // los toques de los permisos no cuentan en los de llegar al chat
+  r.P5_pide = !nL.notifPermAsked && !$(L, 'nexo-permisos'); // F-269: hasta el chat, solo el del Bluetooth
   // P2: identidad automática, sin pantalla del nombre ni guía larga
   await sleep(4800); // la cadena de la bienvenida corre a los 4 s del arranque
   r.P2_sin_nombre = !$(L, 'nexo-name-overlay');
@@ -133,7 +132,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
 
   // P5: con el primer contacto ya no se pide nada
   await sleep(2000);
-  r.P5_ok = String(nL.alertOpened) === 'battery' && r.P5_pide && !$(L, 'nx-pri-ask') && !$(L, 'nexo-permisos') && nL.notifPermAsked === 1;
+  r.P5_ok = !(nL.alertOpened || []).length && r.P5_pide && !$(L, 'nx-pri-ask') && !$(L, 'nexo-permisos') && !nL.notifPermAsked; // los avisos esperan a que salga del chat
   click(L, $(L, 'send-btn'));
 
   // P6: nada encima del primer chat (batería, versión nueva)
@@ -149,9 +148,9 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
 
   // P7: M sin enlace: portada → lista vacía con las cuatro tarjetas, sin pedir nada más
   click(M, $(M, 'nx-portada-ok'));
-  await ready(M); await permisos(M);
+  await ready(M);
   r.P7_tarjetas = await waitFor(() => ['nx-pri-link', 'nx-pri-id', 'nx-pri-near', 'nx-guia-fila'].every((id) => !!$(M, id)), 8000);
-  r.P7_pionero = /Eres de los primeros/.test(txt(M, 'main-contacts-empty-msg'));
+  r.P7_pionero = /Empieza por alguien cercano/.test(txt(M, 'main-contacts-empty-msg'));
   r.P7_cerca_positivo = /Cerca de ti/.test(txt(M, 'nx-pri-near')) && /En cuanto llegue alguien/.test(txt(M, 'nx-pri-near'));
   await sleep(7000); // pasan el arranque (4 s) y la pregunta del diagnóstico (6 s) de autodiag.js
   r.P7_sin_guia_larga = !$(M, 'nexo-welcome-overlay');

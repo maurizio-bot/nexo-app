@@ -29,7 +29,7 @@ import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05
 import { saludoPendiente, saludoToca } from './enviadas.js'; // F-94
 import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
-import { permisosQueFaltan, terminosAcepta } from './permisos_fila.js';
+import { permisosPorMomentos, terminosAcepta } from './permisos_fila.js';
 import { ponLetrero } from './toast.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
@@ -67,20 +67,21 @@ function _styles() {
   if (document.getElementById('nx-pri-styles')) return;
   var s = document.createElement('style'); s.id = 'nx-pri-styles';
   s.textContent = [
-    '#nx-portada{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}',
-    '#nx-portada .pi{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;text-align:center;}',
-    '#nx-portada .pm{width:92px;height:92px;border-radius:26px;background:#fff url(assets/nexo_logo.png) center/cover no-repeat;margin-bottom:18px;}',
-    '#nx-portada .pn{font-size:34px;font-weight:800;letter-spacing:-.5px;}',
-    '#nx-portada .pf{font-size:18px;color:rgba(255,255,255,.8);margin:4px 0 22px;}',
-    '#nx-portada .pf b{background:linear-gradient(90deg,#5fd8ff,#c58bff);-webkit-background-clip:text;background-clip:text;color:transparent;}',
-    '#nx-portada ul{list-style:none;padding:0;margin:0 0 18px;text-align:left;width:100%;}',
-    '#nx-portada li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45;color:rgba(255,255,255,.86);margin:0 0 10px;}',
-    '#nx-portada li span:first-child{font-size:18px;line-height:1.2;}',
-    '#nx-portada{align-items:flex-start;overflow-y:auto;}#nx-portada .pi{margin:auto;}#nx-portada .pm{width:64px;height:64px;border-radius:18px;margin-bottom:10px;}#nx-portada .pn{font-size:28px;}#nx-portada .pf{font-size:16px;margin:2px 0 14px;}',
-    '#nx-portada .pp{font-size:13px;line-height:1.5;color:rgba(255,255,255,.72);margin:0 0 12px;}#nx-portada .pp.pq{align-self:flex-start;text-align:left;font-size:15px;font-weight:700;color:#fff;margin:0 0 8px;}',
-    '#nx-portada li b{display:block;font-size:14.5px;color:#fff;}#nx-portada li small{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.72);}#nx-portada ul{margin:0 0 6px;}',
-    '@media (max-height:760px){#nx-portada{padding-top:14px;padding-bottom:10px;}#nx-portada .pm{width:44px;height:44px;border-radius:12px;margin-bottom:6px;}#nx-portada .pn{font-size:22px;}#nx-portada .pf{font-size:14px;margin-bottom:8px;}#nx-portada li{margin-bottom:6px;}#nx-portada li b{font-size:14px;}#nx-portada li small{font-size:12px;line-height:1.3;}#nx-portada .pp{font-size:12px;line-height:1.4;margin-bottom:8px;}#nx-portada .nx-pri-btn{padding:12px;}#nx-portada .nx-pri-ghost{margin-top:4px;}}',
-    '#nx-portada .pp a{color:#5fd8ff;text-decoration:underline;padding:15px 0 14px;position:relative;}',
+    '.nx-pri-p{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}',
+    '.nx-pri-p .pi{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;text-align:center;}',
+    '.nx-pri-p .pm{width:92px;height:92px;border-radius:26px;background:#fff url(assets/nexo_logo.png) center/cover no-repeat;margin-bottom:18px;}',
+    '.nx-pri-p .pn{font-size:34px;font-weight:800;letter-spacing:-.5px;}',
+    '.nx-pri-p .pf{font-size:18px;color:rgba(255,255,255,.8);margin:4px 0 22px;}',
+    '.nx-pri-p .pf b{background:linear-gradient(90deg,#5fd8ff,#c58bff);-webkit-background-clip:text;background-clip:text;color:transparent;}',
+    '.nx-pri-p ul{list-style:none;padding:0;margin:0 0 18px;text-align:left;width:100%;}',
+    '.nx-pri-p li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45;color:rgba(255,255,255,.86);margin:0 0 10px;}',
+    '.nx-pri-p li span:first-child{font-size:18px;line-height:1.2;}',
+    '.nx-pri-p{align-items:flex-start;overflow-y:auto;}.nx-pri-p .pi{margin:auto;}.nx-pri-p .pm{width:64px;height:64px;border-radius:18px;margin-bottom:10px;}.nx-pri-p .pn{font-size:28px;}.nx-pri-p .pf{font-size:16px;margin:2px 0 14px;}',
+    '.nx-pri-p .pp{font-size:13px;line-height:1.5;color:rgba(255,255,255,.72);margin:0 0 12px;}.nx-pri-p .pp.pq{align-self:flex-start;text-align:left;font-size:15px;font-weight:700;color:#fff;margin:0 0 8px;}',
+    '.nx-pri-p li b{display:block;font-size:14.5px;color:#fff;}.nx-pri-p li small{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.72);}.nx-pri-p ul{margin:0 0 6px;}',
+    '@media (max-height:760px){.nx-pri-p{padding-top:14px;padding-bottom:10px;}.nx-pri-p .pm{width:44px;height:44px;border-radius:12px;margin-bottom:6px;}.nx-pri-p .pn{font-size:22px;}.nx-pri-p .pf{font-size:14px;margin-bottom:8px;}.nx-pri-p li{margin-bottom:6px;}.nx-pri-p li b{font-size:14px;}.nx-pri-p li small{font-size:12px;line-height:1.3;}.nx-pri-p .pp{font-size:12px;line-height:1.4;margin-bottom:8px;}.nx-pri-p .nx-pri-btn{padding:12px;}.nx-pri-p .nx-pri-ghost{margin-top:4px;}}',
+    '.nx-pri-p .pp a{color:#5fd8ff;text-decoration:underline;padding:15px 0 14px;position:relative;}',
+    '.nx-pri-p .pc{width:92px;height:92px;border-radius:50%;margin-bottom:20px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00c8ff,#a855f7);}.nx-pri-p .nx-pri-btn{margin-top:26px;}.nx-pri-p .pp{margin-top:20px;}.nx-pri-p .pf{text-wrap:balance;}',
     '.nx-pri-btn{display:block;width:100%;padding:15px;border:none;border-radius:16px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);box-shadow:0 10px 30px rgba(0,200,255,.3),0 4px 14px rgba(168,85,247,.32);font-family:inherit;}',
     '.nx-pri-ghost{display:block;width:100%;margin-top:10px;padding:11px;border:none;background:transparent;color:rgba(255,255,255,.66);font-size:14px;cursor:pointer;font-family:inherit;}',
     '#nx-espera{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px;box-sizing:border-box;}',
@@ -120,42 +121,49 @@ export function portada() {
   return new Promise(function(resolve) {
     if (typeof document === 'undefined') { resolve(); return; }
     _styles();
-    var ov = _el('div'); ov.id = 'nx-portada'; ov.setAttribute('role', 'dialog');
+    var ov = _el('div'); ov.id = 'nx-portada'; ov.className = 'nx-pri-p'; ov.setAttribute('role', 'dialog');
     var box = _el('div', 'pi'); ov.appendChild(box);
     box.appendChild(_el('div', 'pm'));
     box.appendChild(_el('div', 'pn', 'Nexbeat'));
-    var f = _el('div', 'pf'); f.innerHTML = t('pri_frase', 'Una app, <b>todos los caminos.</b>'); box.appendChild(f); // texto fijo de la app
-    // Dueño 27-12: PANTALLA ÚNICA: los términos y todo lo que Android va a preguntar, aquí; al aceptar sale seguido (permisos_fila.js)
-    var viejo = /Android (?:[5-9]|1[01])(?!\d)/.test(navigator.userAgent || ''), ul = _el('ul'); // hasta Android 11, el Bluetooth pide la ubicación
-    box.appendChild(_el('div', 'pp pq', t('in_pide', 'Android te va a preguntar por:')));
-    var pon = function(d) { var li = _el('li'), x = _el('span'); x.append(_el('b', '', d.t), _el('small', '', d.p)); li.append(_el('span', '', d.ic), x); ul.appendChild(li); };
-    pon(viejo ? { ic: '📶', t: t('in_ubic_t', 'Ubicación'), p: t('in_ubic_p', 'Tu versión de Android la exige para usar el Bluetooth y hablar sin internet.') }
-      : { ic: '📶', t: t('in_cerca_t', 'Dispositivos cercanos'), p: t('in_cerca_p', 'Para hablar por Bluetooth aunque no haya internet.') });
-    permisosQueFaltan().then(function(l) { l.forEach(pon); }, function() {});
-    box.appendChild(ul);
-    box.appendChild(_el('div', 'pp', viejo ? t('in_luego_v', 'La cámara, el micrófono y lo demás se piden cuando los uses.') : t('in_luego', 'La ubicación, la cámara, el micrófono y lo demás se piden cuando los uses.')));
-    box.appendChild(_legal());
+    var f = _el('div', 'pf'); f.innerHTML = t('pri_frase2', 'Habla con los tuyos, <b>con internet o sin internet.</b>'); box.appendChild(f); // texto fijo de la app
+    // F-269 (dueño 29-12): una frase y un botón; el único permiso antes de la lista es el del Bluetooth, y los demás salen cuando hacen falta (permisos_fila.js)
     // «Aceptar y continuar» crea la cuenta, como antes «Crear cuenta»; debajo, «Ya tengo cuenta» (cuenta_inicio.js)
-    var go = _el('button', 'nx-pri-btn', t('in_aceptar', 'Aceptar y continuar')); go.id = 'nx-portada-ok';
+    var go = _el('button', 'nx-pri-btn', t('in_empezar', 'Empezar')); go.id = 'nx-portada-ok';
     box.appendChild(go);
     var fin = function(modo) {
       _set(K_PORTADA, '1'); _set(WELCOME_DONE, '1'); terminosAcepta();
       // una cuenta recuperada (o que se está recuperando con Fénix) no es «la primera vez»: ni guía ni bienvenida
-      if (modo === 'nueva') { _set(K_FIRST, '1'); _set(K_BIEN, String(Date.now())); guiaEmpieza(); }
+      if (modo === 'nueva') { _set(K_FIRST, '1'); _set(K_BIEN, String(Date.now())); permisosPorMomentos(); guiaEmpieza(); }
       console.log('[PRIMEROS] Portada vista (' + modo + '): ahora el permiso del Bluetooth');
       // La cuenta recuperada ya está escrita, pero la identidad y el protocolo 2 se cargan al abrir la app (main.js, antes de la
       // portada) con una llave nueva: se reinicia para arrancar con las suyas (como Fénix)
       if (modo === 'recuperada') { try { window.location.reload(); } catch (e) {} return; }
-      if (ov.parentNode) ov.parentNode.removeChild(ov);
-      resolve();
+      _cerca(box, ov); resolve();
     };
-    cuentaPortada(box, go, fin);
+    cuentaPortada(box, go, fin); box.appendChild(_legal());
     document.body.appendChild(ov);
   });
 }
 
+// Detrás de lo que pregunta Android, para qué es. Se quita al contestar (permiso dado, o la pantalla vuelve a ser de Nexbeat)
+var _dado = null, CERCA_MIN_MS = 900, CERCA_MAX_MS = 15000;
+function _cerca(box, ov) {
+  var viejo = /Android (?:[5-9]|1[01])(?!\d)/.test(navigator.userAgent || ''), t0 = Date.now(), perdio = false, reloj = null, fuera = function() { clearInterval(reloj); ov.remove(); }; // hasta Android 11, el Bluetooth pide la ubicación
+  ov.id = 'nx-cerca'; box.textContent = '';
+  var ico = _el('div', 'pc'); ico.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5 17 16.5 12 21V3l5 4.5L7 16.5"/></svg>'; // dibujo fijo
+  box.append(ico, _el('div', 'pn', viejo ? t('in_ubic_t', 'Ubicación') : t('in_cerca_t', 'Dispositivos cercanos')),
+    _el('div', 'pf', viejo ? t('in_ubic_p', 'Tu versión de Android la exige para usar el Bluetooth y hablar sin internet.') : t('in_cerca_p', 'Para hablar por Bluetooth aunque no haya internet.')));
+  reloj = setInterval(function() {
+    if (!document.hasFocus()) perdio = true;
+    var ms = Date.now() - t0; if (ms < CERCA_MIN_MS) return;
+    if (ms > CERCA_MAX_MS || (perdio && document.hasFocus())) { fuera(); return; }
+    Promise.resolve(_dado ? _dado() : true).then(function(si) { if (si) fuera(); }, fuera);
+  }, 300);
+}
+
 /** Al arrancar (main.js): si hace falta, la portada antes del diálogo del Bluetooth. */
 export function portadaGate(checkGranted) {
+  _dado = typeof checkGranted === 'function' ? checkGranted : null;
   if (typeof document === 'undefined') return Promise.resolve();
   var welcome = _get(WELCOME_DONE) === '1', seen = _get(K_PORTADA) === '1';
   if (seen || welcome) return Promise.resolve();
@@ -271,7 +279,7 @@ export function listaVacia(el) {
   el.setAttribute('data-pri', '1');
   el.textContent = '';
   var w = _el('div', 'nx-pri-empty');
-  w.appendChild(_el('div', 'eh', t('pri_vacia_t', 'Eres de los primeros en Nexbeat')));
+  w.appendChild(_el('div', 'eh', t('pri_vacia_t2', 'Empieza por alguien cercano a ti')));
   w.appendChild(_el('div', 'eb', t('pri_vacia_s', 'Invita a quien más te escribe: en cuanto toque el enlace te llega su solicitud. La aceptas y ya pueden hablar.')));
   var card = function(id, cls, ico, tt, ts, fn) {
     var b = _el('button', 'nx-pri-card' + (cls ? ' ' + cls : '')); b.id = id;

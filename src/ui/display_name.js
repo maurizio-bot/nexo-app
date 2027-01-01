@@ -111,7 +111,7 @@ function _injectStyles() {
     + ' #nexo-name-overlay input.nm-input { width: 100%; padding: 14px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: #fff; font-size: 17px; text-align: center; box-sizing: border-box; outline: none; }'
     + ' #nexo-name-overlay input.nm-input:focus { border-color: rgba(255,255,255,0.22); }'
     + ' #nexo-name-overlay .nm-warn { font-size: 13px; line-height: 1.5; color: var(--nx-text); margin: 12px auto 16px; max-width: 330px; padding: 10px 12px; border-radius: 14px; background: var(--nx-surface); border: 1px solid var(--nx-line); box-sizing: border-box; }'
-    + ' #nexo-name-overlay .nm-warn b { color: #ff8a80; }'
+    + ' #nexo-name-overlay .nm-warn b { color: #fff; }'
     + ' #nexo-name-overlay .nm-primary { display: block; width: 100%; padding: 15px; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; background: var(--nx-grad); box-shadow: 0 10px 30px rgba(0,200,255,0.35), 0 4px 12px rgba(168,85,247,0.35); }'
     + ' #nexo-name-overlay .nm-primary:disabled { opacity: 0.45; box-shadow: none; cursor: default; }'
     + '';

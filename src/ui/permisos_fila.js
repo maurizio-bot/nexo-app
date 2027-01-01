@@ -16,11 +16,6 @@ var KEY = 'nexbeat_permisos_fila'; // { paso: 1 } = ya contestado
 var K_TERM = 'nexbeat_terminos', TERMINOS = '2026-12-27', DIALOGO_MS = 3000;
 export function terminosAcepta() { try { localStorage.setItem(K_TERM, TERMINOS); } catch (e) {} }
 function _seguido() { try { return !!localStorage.getItem(K_TERM); } catch (e) { return false; } }
-/** Lo que falta por pedir, con su explicación (para la pantalla única). */
-export function permisosQueFaltan() {
-  var pl = _plugin(); if (!pl || typeof pl.alertSettings !== 'function') return Promise.resolve([]);
-  return _mira(pl).then(function(r) { return r ? ORDEN.filter(function(k) { return r[k] === false; }).map(function(k) { return _paso(k); }) : []; });
-}
 var RAPIDO_MS = 400;               // «denegado» antes de esto: Android ya no deja preguntar, se abren sus ajustes
 var ORDEN = ['notifications', 'fullScreen', 'overlay', 'battery'];
 
@@ -75,8 +70,10 @@ function _fila(pl, pasos, vendor, seguido, fin) {
       c.appendChild(_el('div', 'pf-i', d.ic)); c.appendChild(_el('h2', '', d.t)); if (d.como) c.appendChild(_el('p', 'pf-c', d.como));
       o.appendChild(c); pide(); return;
     }
-    c.appendChild(_el('div', 'pf-n', t('perm_paso', 'Permiso {n} de {m}').replace('{n}', i + 1).replace('{m}', pasos.length)));
-    var b = _el('div', 'pf-b'); pasos.forEach(function(x, j) { b.appendChild(_el('i', j <= i ? 'on' : '')); }); c.appendChild(b);
+    if (pasos.length > 1) { // uno solo no se cuenta
+      c.appendChild(_el('div', 'pf-n', t('perm_paso', 'Permiso {n} de {m}').replace('{n}', i + 1).replace('{m}', pasos.length)));
+      var b = _el('div', 'pf-b'); pasos.forEach(function(x, j) { b.appendChild(_el('i', j <= i ? 'on' : '')); }); c.appendChild(b);
+    }
     c.appendChild(_el('div', 'pf-i', d.ic)); c.appendChild(_el('h2', '', d.t)); c.appendChild(_el('p', '', d.p));
     if (d.como) c.appendChild(_el('p', 'pf-c', d.como));
     var si = _el('button', '', d.si || t('perm_si', 'Permitir')); si.id = 'nexo-perm-si'; si.onclick = pide;
@@ -125,22 +122,56 @@ function _fila(pl, pasos, vendor, seguido, fin) {
   sigue();
 }
 
+// F-269 (dueño 29-12: «que no salgan todos de golpe»): en una cuenta nueva, al arrancar solo sale el del Bluetooth; cada uno de los demás, en el momento
+// en que se entiende para qué es, y una sola vez. A quien ya tenía la app no le cambia nada.
+//   avisos: al mandar la primera solicitud o el primer mensaje, o si alguien escribe antes; si no pasó nada, al abrir la app por segunda vez
+//   segundo plano: cuando ya hubo mensajes de ida y vuelta
+//   pantalla completa y sobre otras apps: después de la primera llamada que se contestó
+var K_MOMENTOS = 'nexbeat_permisos_momentos', CUANDO = { avisos: ['notifications'], fondo: ['battery'], llamada: ['fullScreen', 'overlay'] }, TRAS_MS = 1500;
+function _momentos() { try { return JSON.parse(localStorage.getItem(K_MOMENTOS)) || null; } catch (e) { return null; } } // null = cuenta de antes: todo en fila
+function _momPon(o) { try { localStorage.setItem(K_MOMENTOS, JSON.stringify(o)); } catch (e) {} }
+export function permisosPorMomentos() { if (!_momentos()) _momPon({ abierta: 0 }); }
+var _pidiendo = null;
+/** Llegó el momento de pedir [cual] (avisos, fondo o llamada). Uno a la vez, nunca dentro de un chat ni encima de otra pantalla. */
+export function permisoMomento(cual) {
+  var m = _momentos(); if (!m || m[cual]) return Promise.resolve(false);
+  m[cual] = 1; _momPon(m);
+  _pidiendo = (_pidiendo || Promise.resolve()).then(function() { return _enFila(CUANDO[cual], false); }).catch(function() {});
+  return _pidiendo;
+}
+var _puestos = false;
+export function permisosMomentosInstall() {
+  if (_puestos || typeof window === 'undefined' || !_momentos()) return; _puestos = true;
+  var on = function(ev, f) { window.addEventListener(ev, function(e) { try { f((e && e.detail) || {}); } catch (er) {} }); }, luego = function(c) { setTimeout(function() { permisoMomento(c); }, TRAS_MS); };
+  var vio = function(que) { var m = _momentos(); if (!m || m[que]) return; m[que] = 1; _momPon(m); if (m.escribi && m.meEscribieron) luego('fondo'); };
+  on('nexo:ble:reqSent', function() { luego('avisos'); }); on('nexo:ble:reqIncoming', function() { luego('avisos'); }); on('nexo:ble:contactAdded', function() { luego('avisos'); });
+  on('nexo:ble:messageReceived', function(d) { if (d.groupId) return; luego('avisos'); vio('meEscribieron'); });
+  on('nexo:ble:ackStatus', function(d) { if (/^msg/.test(String(d.msgId || '')) && (d.status === 'sent' || d.status === 'delivered')) { luego('avisos'); vio('escribi'); } });
+  on('nexo:call', function() { var c = window.bleInterface && window.bleInterface.calls; if (c && !c.call && c.lastEnded && c.lastEnded.active) luego('llamada'); });
+}
+
 /** Pide lo que falte y no se haya pedido ya. Se resuelve al terminar (al momento si no falta nada). */
 export function permisosEnFila() {
+  var m = _momentos(); if (!m) return _enFila(ORDEN, _seguido());
+  permisosMomentosInstall(); m.abierta = (m.abierta || 0) + 1; _momPon(m);
+  if (m.abierta > 1) permisoMomento('avisos'); // no pasó nada en la primera vez
+  return Promise.resolve(); // nada que esperar: la bienvenida sigue
+}
+function _enFila(cuales, seguido) {
   var pl = _plugin();
   if (!pl || typeof pl.alertSettings !== 'function') return Promise.resolve();
-  var faltan = function(r) { var h = _hechos(); return r ? ORDEN.filter(function(k) { return r[k] === false && !h[k]; }) : []; };
+  var faltan = function(r) { var h = _hechos(); return r ? cuales.filter(function(k) { return r[k] === false && !h[k]; }) : []; };
   return _mira(pl).then(function(r0) {
     if (!faltan(r0).length) return;
     return new Promise(function(res) {
       // Nunca encima de otra pantalla, con la app detrás, bloqueada o en una llamada: espera
       (function espera() {
-        if (_enLlamada() || pistaTapada() || document.getElementById('nexo-lock')) { setTimeout(espera, 700); return; }
+        if (_enLlamada() || pistaTapada() || document.getElementById('nexo-lock') || (_momentos() && document.body.classList.contains('chat-view-active'))) { setTimeout(espera, _momentos() ? 2000 : 700); return; }
         _mira(pl).then(function(r) {
           var p = faltan(r); if (!p.length) { res(); return; }
           var v = vendorKey(r.vendor); if (v && p.indexOf('battery') >= 0 && !_seguido()) p.push('vendor'); // lo que el fabricante esconde aparte
           console.log('[PERMISOS] Se piden una sola vez: ' + p.join(', ')); // i18n-ok: registro
-          _fila(pl, p, v, _seguido(), res);
+          _fila(pl, p, v, seguido, res);
         });
       })();
     });

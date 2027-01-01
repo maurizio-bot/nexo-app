@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al instalar Nexbeat solo sale un permiso; los demás se piden cuando hacen falta.
+- Cuando agregas a alguien, puedes saludarle por video desde un aviso en el chat.
+- La primera pantalla es más simple.
+</es-419>
+<it-IT>
+- All’installazione Nexbeat chiede un solo permesso; gli altri solo quando servono.
+- Quando aggiungi qualcuno, puoi salutarlo in video da un avviso nella chat.
+- La prima schermata è più semplice.
+</it-IT>
+<en-US>
+- Installing Nexbeat asks for just one permission; the rest come when they’re needed.
+- When you add someone, you can say hi on video from a note in the chat.
+- The first screen is simpler.
+</en-US>
+<pt-BR>
+- Ao instalar o Nexbeat, só aparece uma permissão; as outras, quando forem necessárias.
+- Ao adicionar alguém, você pode dar um oi por vídeo a partir de um aviso no chat.
+- A primeira tela ficou mais simples.
+</pt-BR>
+<fr-FR>
+- À l’installation, Nexbeat ne demande qu’une autorisation ; les autres viennent au besoin.
+- Quand vous ajoutez quelqu’un, vous pouvez le saluer en vidéo depuis un message dans le chat.
+- Le premier écran est plus simple.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4041 (diagnósticos sin falsas alarmas y bandeja que gasta menos; 1-01-2027)
+
+<es-419>
 - Gasta menos batería con la app en segundo plano cuando un mensaje no puede salir todavía.
 - Cambiar de Wi-Fi a Bluetooth ya no manda avisos de falla si tus mensajes llegaron.
 - El diagnóstico es más corto: enseña lo que falla y resume lo que va bien.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Passer du Wi-Fi au Bluetooth n’envoie plus d’alerte de panne si vos messages sont arrivés.
 - Le diagnostic est plus court : il montre ce qui échoue et résume le reste.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4038 (chats en memoria, diagnósticos más claros y sin avisos al llamar; 1-01-2027)
 
