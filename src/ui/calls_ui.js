@@ -88,6 +88,7 @@ function _stopTone() {
 // en silencio o en "No molestar"); con vibración, solo vibra. Con la app oculta ya suena el aviso del sistema (que lo
 // respeta): no se suma el de la app (antes sonaban los dos).
 function _startIncomingTone() {
+  if (_telSuena) return; // F-291
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && _callNotif) return;
   var pl = _plugin();
   var ringing = function() { return suenaEntrante() && !_ring; }; // F-132: también la segunda y la de grupo
@@ -812,20 +813,20 @@ function _render(st) {
 
 // Llamada entrante con la app en segundo plano: aviso del teléfono (ronda 2763: como una llamada, con tono y
 // Contestar / Rechazar; builds anteriores del nativo: aviso de mensaje)
-export function notifyIncoming(st, texto) { // texto: el del aviso de mensaje (nativo sin avisos de llamada)
+export function notifyIncoming(st, texto, salio) { // salio (F-291): sonaba dentro y se salió de la app: la barra de arriba, sin abrirla otra vez · texto: el del aviso de mensaje (nativo sin avisos de llamada)
   if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
   var pl = _plugin();
-  if (pl && typeof pl.notifyCall === 'function') { pl.notifyCall({ chatId: st.nx, name: _name(st.nx), video: !!st.video, offerId: st.offerMid || '' }).catch(function() {}); _callNotif = true; return; }
+  if (pl && typeof pl.notifyCall === 'function') { pl.notifyCall({ chatId: st.nx, name: _name(st.nx), video: !!st.video, offerId: st.offerMid || '', salio: !!salio }).catch(function() {}); _callNotif = true; return; }
   if (pl && typeof pl.notifyMessage === 'function') pl.notifyMessage({ chatId: st.nx, name: _name(st.nx), msgId: st.id, text: texto || t('call_incoming_notif', '📞 Llamada entrante'), count: 1 }).catch(function() {});
 }
-var _callNotif = false, _tonoSuelto = false;
+var _callNotif = false, _tonoSuelto = false, _telSuena = false;
 function _lockScreenDone() { var pl = _plugin(); if (pl && typeof pl.callScreenDone === 'function') pl.callScreenDone().catch(function() {}); }
 // ¿Sigue la llamada con la app abierta sobre el bloqueo? (la otra de las dos, F-29)
 function _enLlamada() { var b = _bi(); return !!(b && b.gcall && b.gcall.gc) || [_calls(), _calls2()].some(function(c) { return c && c.call && c.call.state !== 'ended'; }); } // F-132: también la de grupo
 // lost (F-67): {nx, video, offerMid} de una entrante que nadie atendió → el nativo deja «Llamada perdida»
 // nx (F-29): solo el aviso de ese contacto: con dos llamadas, la otra puede seguir sonando
 export function clearCallNotif(lost, nx) {
-  var pl = _plugin(); _callNotif = false;
+  var pl = _plugin(); _callNotif = false; _telSuena = false;
   if (pl && typeof pl.clearCall === 'function') pl.clearCall(lost ? { missed: true, chatId: lost.nx, name: _name(lost.nx), video: !!lost.video, offerId: lost.offerMid || '', hidden: document.visibilityState === 'hidden' } : nx ? { chatId: _normId(nx) } : {}).catch(function() {});
 }
 
@@ -944,7 +945,7 @@ function _onCountChange() {
 
 export function installCallsUi() {
   _installButton();
-  installCallFull(function() { _callNotif = false; if (!_ring) { _tonoSuelto = true; _startIncomingTone(); } }); // F-132
+  installCallFull(function(suena) { if (suena) { _telSuena = true; _stopTone(); return; } _callNotif = false; if (!_ring) { _tonoSuelto = true; _startIncomingTone(); } }); // F-132
   ['nexo:call2', 'nexo:gcall', 'nexo:gcallEnded'].forEach(function(n) { window.addEventListener(n, function() { setTimeout(function() { // la segunda y la de grupo no paran ese tono ni sueltan el bloqueo
     if (_tonoSuelto && !suenaEntrante()) { _tonoSuelto = false; _stopTone(); } if (n === 'nexo:gcallEnded' && !_enLlamada()) _lockScreenDone(); }, 0); }); });
     // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
@@ -985,7 +986,7 @@ export function installCallsUi() {
   // Ronda 2768: abierta por un aviso de llamada que ya no existe: a los 15 s sin llamada, detrás del bloqueo y se descarta
   // lo que quedara de "Contestar"/"Rechazar" (si no, la siguiente llamada de ese contacto se contestaba sola)
   var _orphanCheck = function() { setTimeout(function() { if (_enLlamada()) return; _lockScreenDone(); _tocado = []; var pl = _plugin(); if (pl && typeof pl.callAction === 'function') pl.callAction().catch(function() {}); }, 15000); };
-  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') _orphanCheck(); });
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') { _orphanCheck(); return; } [_calls(), _calls2()].forEach(function(c) { var s = c && c.state(); if (s && s.dir === 'in' && s.state === 'ringing') { _stopTone(); notifyIncoming(s, '', true); } }); });
   try { var pl = _plugin(); if (pl && typeof pl.addListener === 'function') pl.addListener('onCallAction', function(r) { setTimeout(function() { _applyCallAction(r); }, 300); _orphanCheck(); }); } catch (e) {}
   lineaInstala(); // F-283
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(_refreshButton, 0); });

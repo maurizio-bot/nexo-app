@@ -25,6 +25,9 @@ object CallFrontPlan {
 
     /** ¿Encender ya la pantalla? Solo si nada más la va a encender: encenderla antes puede dejar la llamada en un aviso pequeño. */
     fun enciendeYa(modo: Modo, completa: Boolean, sobreOtras: Boolean): Boolean = modo == Modo.SOBRE_BLOQUEO && !completa && !sobreOtras
+    /** F-291: la app ya está delante pero su página aún no puso la llamada: se espera antes de poner la barra de arriba. */
+    const val ABRIENDO_MS = 4000L
+    fun esperaMas(visible: Boolean, queda: Long): Boolean = visible && queda > 0
     /** El sistema no la abrió (permiso quitado, fabricante): al rato se abre desde aquí si se puede. */
     fun reintenta(modo: Modo, visible: Boolean, sobreOtras: Boolean): Boolean = modo == Modo.SOBRE_BLOQUEO && !visible && sobreOtras
 }
@@ -56,4 +59,29 @@ class CallFrontState {
     /** La ventana es otra (se cerró o se rehízo): lo que dijo la página de antes ya no vale. */
     @Synchronized fun ventanaNueva() { aLaVista = false }
     @Synchronized fun desbloqueado() { tapada = false }
+}
+
+/**
+ * F-291 (dueño 1-01: «cuando entra una llamada tiene que ser solo pantalla entera. Y solo en caso de que alguien saliera de esa pantalla… se le
+ * dejaría la barra arriba… o es una o es otra»). Aquí, qué avisos van puestos y cuáles esperan con la pantalla de llamada a la vista (sin Android:
+ * CallFrontTest en JVM); quien los pone y los quita es MsgNotifier.
+ */
+class CallBarra {
+    data class Aviso(val from: String, val name: String, val video: Boolean, val offer: String, val callado: Boolean)
+    private val puestos = LinkedHashMap<String, Aviso>()
+    private val esperan = LinkedHashMap<String, Aviso>()
+    private fun k(a: Aviso) = a.from.lowercase()
+
+    /** Toca poner el aviso. false: la pantalla de llamada está a la vista; queda esperando por si se sale de ella. */
+    @Synchronized fun pone(a: Aviso, pantalla: Boolean): Boolean {
+        if (pantalla) { puestos.remove(k(a)); esperan[k(a)] = a; return false }
+        esperan.remove(k(a)); puestos[k(a)] = a; return true
+    }
+    /** La pantalla de llamada ya se ve: los avisos que hay que quitar de arriba. */
+    @Synchronized fun abre(): List<Aviso> { val l = puestos.values.toList(); l.forEach { esperan[k(it)] = it }; puestos.clear(); return l }
+    /** Se salió de la pantalla con la llamada sonando: los que vuelven arriba. */
+    @Synchronized fun sale(): List<Aviso> { val l = esperan.values.toList(); esperan.clear(); return l }
+    /** Contestada, rechazada o perdida (sin [from], todas). */
+    @Synchronized fun quita(from: String) { if (from.isEmpty()) { puestos.clear(); esperan.clear() } else { puestos.remove(from.lowercase()); esperan.remove(from.lowercase()) } }
+    @Synchronized fun espera(): Boolean = esperan.isNotEmpty()
 }

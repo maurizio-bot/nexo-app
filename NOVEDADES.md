@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En las videollamadas, si la conexión se para un momento, la imagen ya no pierde detalle por minutos.
+- Cuando te llaman sale solo la pantalla completa. Si sales sin contestar, queda la barra de arriba.
+</es-419>
+<it-IT>
+- Nelle videochiamate, se la connessione si ferma un attimo, l’immagine non perde più dettaglio per minuti.
+- Quando ti chiamano appare solo lo schermo intero. Se esci senza rispondere, resta la barra in alto.
+</it-IT>
+<en-US>
+- In video calls, a brief connection hiccup no longer leaves the picture with less detail for minutes.
+- Incoming calls now show only the full screen. If you leave without answering, the top bar stays.
+</en-US>
+<pt-BR>
+- Nas videochamadas, se a conexão para por um momento, a imagem não perde mais detalhe por minutos.
+- Ao receber uma chamada, aparece só a tela cheia. Se você sair sem atender, fica a barra de cima.
+</pt-BR>
+<fr-FR>
+- En appel vidéo, une brève coupure de connexion ne fait plus perdre du détail à l’image pendant des minutes.
+- Un appel entrant n’affiche que le plein écran. Si tu quittes sans répondre, la barre du haut reste.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4061 (primeros 60 segundos: chat limpio y consejos abajo; 1-01-2027)
+
+<es-419>
 - Al agregar a alguien, la app te dice que ya le avisó.
 - El primer chat empieza limpio, con el saludo ya escrito.
 - Los consejos ya no tapan los mensajes: salen abajo y cuando ya tienen conversación.
@@ -38,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - La première discussion s’ouvre sans encombrement, avec un bonjour déjà écrit.
 - Les conseils ne cachent plus les messages : ils s’affichent en bas, une fois la conversation lancée.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4059 (audio normal en llamadas y notas de voz atoradas; 1-01-2027)
 

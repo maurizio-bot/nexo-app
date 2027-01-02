@@ -76,7 +76,7 @@ internal fun NexoBlePlugin.checkNotificationIntent(given: Intent? = null) {
 internal fun NexoBlePlugin.notifyCallImpl(call: PluginCall) {
     val from = (call.getString("chatId") ?: "").lowercase()
     if (from.isEmpty()) { call.reject("chatId requerido"); return }
-    MsgNotifier.get(context).incomingCall(from, call.getString("name") ?: "Nexbeat", call.getBoolean("video", false) == true, call.getString("offerId") ?: "", call.getString("grupo") ?: "")
+    MsgNotifier.get(context).incomingCall(from, call.getString("name") ?: "Nexbeat", call.getBoolean("video", false) == true, call.getString("offerId") ?: "", call.getString("grupo") ?: "", call.getBoolean("salio", false) == true)
     call.resolve()
 }
 // Fuera el aviso que suena. missed (F-67): nadie la atendió → queda «Llamada perdida» (hidden: la app está oculta)

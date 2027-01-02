@@ -8,6 +8,8 @@
 //  E6  quien recibe contesta con la app detrás: lo que se amontona ahí no cuenta, y no pide bajar
 //  E7  pidió bajar de verdad y ya no le cuesta (25 ms por imagen, sin cola): en menos de 3 min vuelve a dejar 24 por segundo o más; no se queda abajo toda la llamada
 //  E8  imágenes que el decodificador o el codificador se saltan no inflan la medida de las demás;  E9  uno que de verdad no puede no va y viene: 6 pruebas o menos en 15 min
+// F-279, parte 3 (S24 y S23 1-01, 4059, 25 min por el mismo Wi-Fi: 8 min con menos detalle sin que faltara teléfono ni conexión):
+//  E10  la conexión se para y lo atrasado llega junto: no se pide bajar;  E11  tras bajar de verdad, con tropiezos sueltos, vuelve arriba en unos 2 min
 // Uso: node escalared.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -49,5 +51,20 @@ const { importSrc } = require('./srcmod');
   let k8 = 0; const x8 = llega(120, () => (++k8 % 50 === 0 ? { salta: true } : { ms: 8 })); ok('E8_saltadas_al_recibir', x8.avisos.length === 0, x8.avisos);
   const e8 = M.crearReloj(); let t8 = 1e9; for (let k = 0; k < 200; k++) { t8 += 42; e8.entra(t8, k); if (k % 40 !== 39) e8.sale(t8 + 8, k); } const c8 = e8.carga(t8 + 8, 24); ok('E8_saltadas_al_mandar', c8 > 0 && c8 < 0.3, Math.round(c8 * 100) / 100);
   const x9 = llega(900, (s, tope) => (tope >= 4 ? { ms: 40 } : { ms: 60, cola: 5 })); ok('E9_sin_vaiven', x9.avisos.filter((a) => a[1] < 4).length <= 6, x9.avisos.length);
+  // Una ráfaga: la conexión se para y lo atrasado llega junto; cada imagen se abre en 10 ms, pero las últimas esperaron su turno. corre(seg, paradas: [[segundo, dura s]], lento(s) → ms por imagen)
+  const rafagas = (seg, paradas, lento) => {
+    let t = 1e9, tope = 0, id = 0, libre = 0; const t0 = t, avisos = [], cola = [], e = M.crearEscala({ cambia: () => {}, avisa: (i) => { tope = i; avisos.push([Math.round((t - t0) / 100) / 10, i]); } });
+    let sig = t, llegan = [];
+    for (; t - t0 < seg * 1000; t += 2) {
+      const s = (t - t0) / 1000; if (t >= sig) { sig += 1000 / M.ESCALA[tope].fps; llegan.push(++id); }
+      if (!paradas.some((p) => s >= p[0] && s < p[0] + p[1])) { llegan.forEach((i) => { e.rx.entra(t, i); cola.push(i); }); llegan = []; }
+      if (cola.length && t >= libre) { if (libre && cola.enCurso) { const i = cola.shift(); cola.enCurso = false; e.rx.sale(t, i); e.recibe(t, M.ESCALA[tope].lado, cola.length, false); } if (cola.length) { cola.enCurso = true; libre = t + (lento ? lento(s, tope) : 10); } }
+    }
+    return { avisos, tope };
+  };
+  const x10 = [1, 3, 6].map((d) => rafagas(60, [[20, d]]).avisos); ok('E10_rafaga_no_baja', x10.every((a) => a.length === 0), x10);
+  // pidió bajar de verdad y ya puede; cada 15 s, un tropiezo de medio segundo: en menos de 2 min por escalón ya no pide nada (S24 y S23 1-01: 6 min 22 s en 360)
+  const x11 = rafagas(400, Array.from({ length: 25 }, (_, k) => [22 + k * 15, 0.5]), (s) => (s < 9 ? 55 : 10)), v11 = x11.avisos.find((a) => a[1] === 0);
+  ok('E11_vuelve_con_tropiezos', x11.avisos.length > 0 && !!v11 && v11[0] <= 140, x11.avisos);
   r.mal = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; console.log('ESCALARED ' + JSON.stringify(r)); process.exit(mal.length ? 1 : 0);
 })();

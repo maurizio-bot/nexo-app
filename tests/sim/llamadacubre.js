@@ -70,6 +70,12 @@ const tapado = (page, id) => page.evaluate((sid) => {
     c.suena_s = await suena(P.B); await sleep(700);
     c.sonando = await tapado(P.B, 'nexo-call-screen');
     if (SHOTS) await P.B.screenshot({ path: path.join(SHOTS, 'dentro_' + caso + '.png') });
+    if (caso === 'chat') { // F-291: con la pantalla de llamada a la vista, sin barra arriba; al salir de la app mientras suena, la barra (una); al volver, la pantalla
+      const avisos = () => H.nat.B.calls.filter((x) => x.name === 'notifyCall'), ve = (v) => P.B.evaluate((x) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+      c.sin_barra = avisos().length === 0;
+      await ve('hidden'); await sleep(400); c.sale_barra = avisos().length === 1 && avisos()[0].args.salio === true;
+      H.nat.B.callShown = false; await ve('visible'); await sleep(600); c.vuelve = avisos().length === 1 && H.nat.B.callShown === true;
+    }
     await click(P.B, '#nexo-call-screen .call-accept');
     c.activa_s = await waitFor(async () => (await calls(P.B)).uno === 'active', 20000); await sleep(700);
     c.en_curso = await tapado(P.B, 'nexo-call-screen');
@@ -103,7 +109,7 @@ const tapado = (page, id) => page.evaluate((sid) => {
   r.errores = logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 5);
   const limpio = (t) => !!t && t.puntos >= 15 && t.ajenos === 0;
   const rp = r.permisos, permisosOk = rp.fin && ['notifications', 'fullScreen', 'overlay', 'battery', 'vendor'].every((k) => rp[k] && rp[k].sale && rp[k].cabe) && rp.overlay.suena && limpio(rp.overlay.llamada) && rp.overlay.sigue && rp.overlay.gris;
-  const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.bloqueado_sin_contactos && c.sigue_abierto) && permisosOk && limpio(r.grupo) && r.grupo_tono && r.grupo_tono_para && r.grupo_fin && !r.errores.length;
+  const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.bloqueado_sin_contactos && c.sigue_abierto) && r.casos.chat.sin_barra && r.casos.chat.sale_barra && r.casos.chat.vuelve && permisosOk && limpio(r.grupo) && r.grupo_tono && r.grupo_tono_para && r.grupo_fin && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   require('fs').writeFileSync(path.join(__dirname, 'last_logs_llamadacubre.txt'), logs.join('\n'));
   console.log('LLAMADACUBRE ' + JSON.stringify(r));
