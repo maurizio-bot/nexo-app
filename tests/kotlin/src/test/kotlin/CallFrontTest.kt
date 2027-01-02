@@ -1,3 +1,4 @@
+import com.nexo.ble.CallBarra
 import com.nexo.ble.CallFrontPlan
 import com.nexo.ble.CallFrontPlan.Modo
 import com.nexo.ble.CallFrontState
@@ -60,5 +61,27 @@ class CallFrontTest {
         assertTrue(n.indexOf("CallFront.alSonar(") in 0 until n.indexOf("postCallNotification("), "primero la ventana, luego el aviso")
         assertTrue(src("NexoConnection.kt").contains("postCallFromTelecom("), "el sistema no repone el aviso ya puesto")
         assertFalse(src("MsgNotifier.kt").substringAfter("fun postCallNotification(").substringBefore("fun cancelCallFor(").contains("wakeScreen("), "poner el aviso no enciende la pantalla")
+    }
+    // F-291 (dueño 1-01): o la pantalla entera o la barra de arriba, nunca las dos
+    private fun av(f: String, callado: Boolean = false) = CallBarra.Aviso(f, f, true, "o$f", callado)
+    @Test fun conLaPantallaDeLlamadaNoHayBarra() {
+        val b = CallBarra()
+        assertTrue(b.pone(av("ana"), false), "sin pantalla, la barra")
+        assertEquals(listOf("ana"), b.abre().map { it.from }, "se abre la pantalla: esa barra se quita")
+        assertTrue(b.abre().isEmpty(), "una vez")
+        assertFalse(b.pone(av("ana"), true), "con la pantalla puesta nadie la repone")
+        assertEquals(listOf("ana"), b.sale().map { it.from }, "se sale sin contestar: vuelve la barra"); assertTrue(b.sale().isEmpty())
+    }
+    @Test fun contestadaORechazadaNoVuelveLaBarra() {
+        val b = CallBarra(); b.pone(av("Ana"), false); b.pone(av("beto"), false); b.abre(); b.quita("ana")
+        assertTrue(b.espera()); assertEquals(listOf("beto"), b.sale().map { it.from }); b.pone(av("ana"), true); b.quita(""); assertTrue(b.sale().isEmpty()); assertFalse(b.espera())
+    }
+    @Test fun siLaAppSeAbreSolaNoSaleLaBarraEncima() {
+        val n = src("MsgNotifier.kt").substringAfter("fun incomingCall(").substringBefore("\n    }\n")
+        assertTrue(n.contains("barra.pone(CallBarra.Aviso(from, name, video, offerId, true), true) } else postCallNotification("), "se abre sola: la barra espera por si se sale")
+        assertTrue(CallFrontPlan.esperaMas(true, 500), "abriéndose: espera"); assertFalse(CallFrontPlan.esperaMas(false, 500), "no se abrió: la barra ya"); assertFalse(CallFrontPlan.esperaMas(true, 0))
+        assertTrue(src("CallFront.kt").substringAfter("fun vista(").substringBefore("\n    }\n").contains("pantallaPuesta()"), "al ponerse la pantalla se quita la barra")
+        assertTrue(src("NexoBlePlugin.kt").substringAfter("private fun goBackground()").substringBefore("bgSinceMs").contains("CallFront.seOculta("), "al salir vuelve")
+        assertFalse(src("NexoConnectionService.kt").contains(".postCallNotification("), "el sistema tampoco la pone encima")
     }
 }

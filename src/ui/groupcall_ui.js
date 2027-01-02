@@ -358,13 +358,14 @@ function _clearCallNotif() {
 // #dueño 31-10: una llamada de grupo entrante con la app en segundo plano/pantalla apagada tiene que SONAR y salir a
 // pantalla completa (contestar/rechazar), igual que la 1-a-1. Antes la pantalla de grupo solo aparecía con la app abierta.
 // Con la app oculta, se posta el aviso nativo de LLAMADA (CallStyle, full-screen intent que enciende la pantalla).
-function _notifyGroupIncoming(ring) {
+function _notifyGroupIncoming(ring, salio) {
   if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
   var pl = _plugin(), gc = _gcall(), st = gc && gc.state ? gc.state() : null;
   if (!pl || !st || st.state !== 'ringing' || typeof pl.notifyCall !== 'function') return;
   var host = (ring && ring.from) || st.host || '';
-  pl.notifyCall({ chatId: host, name: (esOculto(host) && _nombreFuera(host, st)) || _memberName(host), video: !!st.video, offerId: (ring && ring.gid) || st.gid || '', grupo: st.cg || '' }).catch(function() {});
+  pl.notifyCall({ chatId: host, name: (esOculto(host) && _nombreFuera(host, st)) || _memberName(host), video: !!st.video, offerId: (ring && ring.gid) || st.gid || '', grupo: st.cg || '', salio: !!salio }).catch(function() {});
 }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { _notifyGroupIncoming(null, true); }); // F-291: se salió de la app mientras sonaba
 
 // «Contestar»/«Rechazar» tocados en el aviso nativo (pantalla de bloqueo): solo si hay una llamada de GRUPO sonando.
 function _applyGroupCallAction(r) {

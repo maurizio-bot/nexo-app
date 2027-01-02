@@ -450,7 +450,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     }
     private fun goBackground() {
         remLog("INFO", "LIFECYCLE", "handleOnPause")
-        appInBackground = true; NetBgPres.oculta = true; LinkHost.visible(false, linkNow()); relevoSeOculta()
+        appInBackground = true; NetBgPres.oculta = true; LinkHost.visible(false, linkNow()); relevoSeOculta(); CallFront.seOculta(context)
         bgSinceMs = System.currentTimeMillis() // 3086: desde cuándo (BgNotifyPolicy)
         energyLog("En segundo plano")
         // La app deja de estar a la vista: la escucha nativa de internet toma el relevo (la app la reconfigura al
@@ -732,7 +732,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     // se ven los chats)
     @PluginMethod fun callScreenDone(call: PluginCall) { CallFront.fin(context); call.resolve() }
     @PluginMethod fun callUnlock(call: PluginCall) = CallFront.desbloquea(activity) { ok -> call.resolve(JSObject().put("ok", ok)) } // F-132
-    @PluginMethod fun callScreenShown(call: PluginCall) = call.resolve(JSObject().put("ring", CallFront.vista(context, call.getBoolean("on", false) == true))) // F-132
+    @PluginMethod fun callScreenShown(call: PluginCall) = call.resolve(JSObject().put("ring", CallFront.vista(context, call.getBoolean("on", false) == true)).put("suena", CallTimbre.suena())) // F-132
 
     @PluginMethod fun getCallRingtone(call: PluginCall) = getCallRingtoneImpl(call)
 
