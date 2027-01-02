@@ -60,7 +60,7 @@ class BuscaTratoTest {
         a.f.clear(); val otra = pide(); assertTrue(a.nueva().aceptacion(otra, si, h())); assertTrue(a.avisos.isEmpty() && a.nueva().llegadas(h()).isEmpty())
     }
     @Test fun `T4 se manda hasta que un rele la tiene, espaciado, y caduca a los 3 dias`() {
-        r.hay = false; val ref = pide(); assertTrue(r.l.isEmpty()); r.hay = true; r.van = emptySet(); val x = a.nueva(); x.publica(h()); x.publica(h(T + 30_000)); assertEquals(1, a.por.size); x.publica(h(T + 61_000)); assertEquals(2, a.por.size)
+        r.hay = false; val ref = pide(); assertTrue(r.l.isEmpty()); r.hay = true; r.van = emptySet(); val x = a.nueva(); x.publica(h()); x.publica(h(T + 4_000)); assertEquals(1, a.por.size); x.publica(h(T + 6_000)); assertEquals(2, a.por.size)
         r.van = setOf("wss://a"); x.publica(h(T + D)); assertEquals(1, r.l.size); assertEquals(setOf((T + 3 * D) / 1000), a.hastas.toSet()); a.por.clear(); a.nueva().publica(h(T + 3 * D)); assertTrue(a.por.isEmpty())
         a.nueva().limpia(h(T + 8 * D)); assertEquals(listOf(ref), a.nueva().buzones(h(T + 8 * D)).map { it.que }); for (d in 9..10) a.nueva().limpia(h(T + d * D)); assertTrue(a.f.isEmpty())
     }
@@ -80,7 +80,7 @@ class BuscaTratoTest {
     private fun acepto(clase: String): String { val ref = pide(clase); b.nueva().solicitud(r.l.last().second, clase, DIA, h()); acepta(h()); return ref }
     @Test fun `T7 por correo no se avisa de que acepto hasta que Google dice que es suyo`() {
         val ref = acepto("correo"); a.suyo = null; assertTrue(a.nueva().aceptacion(ref, r.l.last().second, h())); assertTrue(a.avisos.isEmpty()); val x = a.nueva(); a.miro = 0
-        repeat(120) { x.avisos(h(T + it * 60_000L)) }; assertTrue(a.miro in 3..10, "cada vez más espaciado: ${a.miro}"); assertTrue(a.avisos.isEmpty()); a.suyo = true; repeat(2) { a.nueva().avisos(h(T + D)) }; assertEquals(listOf("true ${beto.id} Beto"), a.avisos)
+        repeat(120) { x.avisos(h(T + it * 60_000L)) }; assertTrue(a.miro in 3..12, "cada vez más espaciado: ${a.miro}"); assertTrue(a.avisos.isEmpty()); a.suyo = true; repeat(2) { a.nueva().avisos(h(T + D)) }; assertEquals(listOf("true ${beto.id} Beto"), a.avisos)
         a.avisos.clear(); a.f.clear(); b.f.clear(); val otra = acepto("correo"); a.suyo = false; a.nueva().aceptacion(otra, r.l.last().second, h()); a.suyo = true; a.nueva().avisos(h(T + D)); assertTrue(a.avisos.isEmpty(), "ya dijo que no"); assertTrue(a.nueva().llegadas(h()).single().acepta, "la app lo cuenta")
         a.f.clear(); b.f.clear(); val num = acepto("numero"); a.miro = 0; a.nueva().aceptacion(num, r.l.last().second, h()); assertEquals(1, a.avisos.size); assertEquals(0, a.miro)
     }

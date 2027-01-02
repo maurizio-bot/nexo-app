@@ -40,13 +40,17 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         /** Hay algo nuevo que enseñar. */
         fun cambio()
         fun nota(t: String)
+        /** En qué paso va, para el diagnóstico (dueño 2-01: no se encontraban y nada decía dónde). Nunca el correo, el número, la base ni el nombre. */
+        fun traza(t: String) {}
+        /** Que vuelva a mirar dentro de esto. Sin reloj aquí. */
+        fun otraVez(ms: Long) {}
     }
     private val caja = BuscaCaja(disco) { tel.hora().el }
     private val cuenta = BuscaContesta({ caja.lee(BuscaCaja.CONTESTA) }, { caja.guarda(BuscaCaja.CONTESTA, it) })
     private val pideTopes = BuscaPide({ caja.lee(BuscaCaja.PIDE) }, { caja.guarda(BuscaCaja.PIDE, it) })
     private val recibe = BuscaRecibe(cuenta, this); private val mia = BuscaMia(this, pideTopes); private val trato = BuscaTrato(this)
     private val redes = HashMap<String, BuscaRed>(); private var parada = false // las dos, con redes cogido
-    private var cambia = 0L; private var oidas = emptyList<BuscaEscucha.Etiqueta>(); private var repaso = 0L; private var listaAt = 0L; private var lista: Pair<Long, Set<String>>? = null
+    private var cambia = 0L; private var oidas = emptyList<BuscaEscucha.Etiqueta>(); private var repaso = 0L; private var listaAt = 0L; private var listaNo = 0; private var listaMal = 0L; private var dicho = ""; private var lista: Pair<Long, Set<String>>? = null
     @Volatile private var buzonesAt = 0L
     private val puertas = HashMap<Pair<String, String>, BuscaRed.Oye>()
 
@@ -92,10 +96,15 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         paso("relés") { synchronized(redes) { redes.values.toList() }.forEach { it.mantiene() } }
         val si = encendidas().isNotEmpty()
         if (si || tel.busca) paso("contesta") { val nueva = synchronized(redes) { redes.isNotEmpty() } && bajaLista(t); if (nueva || repaso == 0L || t.el - repaso >= HORA_MS) { repaso = t.el; if (si) recibe.repasa(t); trato.limpia(t) }
-            if (si && recibe.contesta(t, ajustes().optInt("en") == 1) > 0) escucha(t) } // la puerta que se abrió al contestar
+            if (si) recibe.contesta(t, ajustes().optInt("en") == 1).let { n -> if (n > 0) { tel.traza("búsquedas: contesté $n"); escucha(t) } } } // la puerta que se abrió al contestar
         if (tel.busca) paso("busca") { mia.publica(t) }
         paso("trato") { salidas(t); trato.publica(t) }
         paso("avisos") { trato.avisos(t) }
+        val como = "búsquedas: me encuentran por ${encendidas().joinToString(" y ").ifEmpty { "nada" }}, relés abiertos " + synchronized(redes) { redes.map { (k, r) -> "$k ${r.cuantos()}" } }.joinToString().ifEmpty { "0" } + (if (guardada() == null) ", sin la lista de Google" else "")
+        if (como != dicho) { dicho = como; tel.traza(como) }
+        // Dueño 2-01: quien busca está mirando la pantalla; lo que falló, a los 5 segundos y no al siguiente minuto
+        val el = tel.hora().el; val faltan = listOfNotNull(if (listaNo > 0) listaAt + BuscaRed.otra(listaAt - listaMal) - el else null, mia.falta(el), trato.falta(el)) + synchronized(redes) { redes.values.mapNotNull { it.falta() } }
+        tel.otraVez(faltan.fold(60_000L) { a, b -> minOf(a, b) }.coerceAtLeast(1_000L))
     }
     /** Un fallo en uno no deja sordo a lo demás. */
     private fun paso(que: String, f: () -> Unit) = try { f() } catch (e: Exception) { tel.nota("búsquedas, $que: ${e.javaClass.simpleName}") }
@@ -107,7 +116,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         for (c in CLASES) {
             val oye = oidas.filter { it.clase == c && c in van }.map { BuscaRed.Oye(it.dia, it.pub, it.sk) } +
                 ps.filter { it.first == c }.map { p -> puertas.getOrPut(p) { BuscaFormato.puerta(secreto(), c, p.second).let { BuscaRed.Oye(PUERTA + p.second, Secp256k1.hex(it.pb), it.skB) } } }
-            pon(c, oye) { que, x -> if (que.startsWith(PUERTA)) trato.solicitud(x, c, que.substring(PUERTA.length), tel.hora()) else recibe.llega(x, c, que, tel.hora()) != BuscaRecibe.LUEGO }
+            pon(c, oye) { que, x -> if (que.startsWith(PUERTA)) trato.solicitud(x, c, que.substring(PUERTA.length), tel.hora()) else recibe.llega(x, c, que, tel.hora()).let { r -> tel.traza("búsquedas: llegó una pregunta por $c: $r"); if (r == BuscaRecibe.PENDIENTE) mira(); r != BuscaRecibe.LUEGO } } // se contesta ya: antes, al minuto
         }
     }
     /** Los buzones de mis búsquedas y de mis solicitudes. Al cambiar algo, y cada hora. */
@@ -127,15 +136,15 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         val hace = c in faltan && synchronized(redes) { c !in redes }
         if (!hace) pon(SOLO + c, emptyList()) { _, _ -> true } else if (synchronized(redes) { SOLO + c !in redes }) NetBg.randomSk().let { sk -> pon(SOLO + c, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk))) { _, _ -> true } } } }
     private fun pon(k: String, oye: List<BuscaRed.Oye>, llega: (String, String) -> Boolean) {
-        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, ::mira) } }
+        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, { mia.abrio(); trato.abrio(); mira() }, ::mira) } }
         if (oye.isEmpty()) r?.cierra() else r?.escucha(oye)
     }
-    private fun respondio(rid: String, contenido: String): Boolean { val x = mia.llega(Secp256k1.unhex(rid), contenido, tel.hora()); if (x.como == BuscaMia.ENCONTRADA) tel.cambio(); return x.como != BuscaMia.LUEGO }
+    private fun respondio(rid: String, contenido: String): Boolean { val x = mia.llega(Secp256k1.unhex(rid), contenido, tel.hora()); tel.traza("búsquedas: llegó una respuesta: ${x.como}"); if (x.como == BuscaMia.ENCONTRADA) tel.cambio(); return x.como != BuscaMia.LUEGO }
 
     /** Una vez al día. true = hay una nueva. */
     private fun bajaLista(t: BuscaHora): Boolean {
-        val ya = guardada(); if ((ya != null && t.ms - ya.first in 0 until DIA_MS) || (listaAt != 0L && t.el - listaAt < HORA_MS)) return false
-        listaAt = t.el; val l = tel.bajaRetiradas() ?: return false
+        val ya = guardada(); if ((ya != null && t.ms - ya.first in 0 until DIA_MS) || (listaAt != 0L && t.el - listaAt < (if (listaNo == 0) HORA_MS else BuscaRed.otra(t.el - listaMal)))) return false // sin ella no se contesta a nadie
+        listaAt = t.el; val l = tel.bajaRetiradas(); if (l == null) { if (listaNo == 0) listaMal = t.el; tel.traza("búsquedas: la lista de Google: no se pudo bajar (${++listaNo})"); return false }; listaNo = 0
         return caja.guarda(BuscaCaja.RETIRADAS, "${t.ms}\n" + l.joinToString("\n")).also { if (it) lista = Pair(t.ms, l) }
     }
     private fun guardada(): Pair<Long, Set<String>>? = lista ?: caja.lee(BuscaCaja.RETIRADAS).split('\n').let { l -> l[0].toLongOrNull()?.let { Pair(it, l.drop(1).toSet()) } }?.also { lista = it }
@@ -174,8 +183,8 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     override fun base(clase: String, dia: String): ByteArray? = if (clase in encendidas()) bases(ajustes(), clase).optString(dia.substring(0, 7)).takeIf { BASE.matches(it) }?.let { Secp256k1.unhex(it) } else null
     override fun ficha(clase: String): BuscaRecibe.Ficha? = if (clase !in encendidas()) null else (ajustes().optJSONObject("ficha") ?: JSONObject()).let { f -> val l = f.optJSONArray("fotos") ?: JSONArray(); BuscaRecibe.Ficha(f.optString("nombre"), (0 until l.length()).map { un(l.getString(it)) }, "", "") } // nunca el correo ni el número (dueño 26-12)
     override fun retiradas(): Set<String>? = guardada()?.takeIf { tel.hora().ms - it.first in -DIA_MS until 7 * DIA_MS }?.second
-    override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = tel.comprueba(cert, reto, cuando, retiradas, tope)
-    override fun certifica(reto: ByteArray) = tel.certifica(reto)
+    override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = tel.comprueba(cert, reto, cuando, retiradas, tope).also { if (it.isNotEmpty()) tel.traza("búsquedas: el comprobante del otro teléfono: $it") }
+    override fun certifica(reto: ByteArray) = tel.certifica(reto).also { if (it.isNullOrEmpty()) tel.traza("búsquedas: el chip no dio su comprobante") }
     override fun azar(n: Int) = tel.azar(n)
     override fun secreto() = caja.secreto(tel::azar)
     override fun guarda(id: String, contenido: String) = caja.pon(id, contenido)
@@ -190,7 +199,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     override fun lee(rid: ByteArray) = caja.llaves(rid)
     override fun guardaHalladas(rid: ByteArray, t: String) = caja.ponHalladas(rid, t)
     override fun halladas(rid: ByteArray) = caja.halladas(rid)
-    override fun publica(clase: String, buzon: ByteArray, contenido: String, ya: Set<String>, hasta: Long) = red(MIAS + clase)?.publicaEn(buzon, contenido, NetBg.randomSk(), ya, hasta)
+    override fun publica(clase: String, buzon: ByteArray, contenido: String, ya: Set<String>, hasta: Long) = red(MIAS + clase)?.publicaEn(buzon, contenido, NetBg.randomSk(), ya, hasta).also { tel.traza("búsquedas: mi pregunta por $clase: " + (it?.let { l -> "la tienen ${(ya + l).size} relé(s)" } ?: "aún sin relés")) }
     override fun guardaTrato(id: String, t: String) = caja.ponTrato(id, t)
     override fun trato(id: String) = caja.trato(id)
     override fun tiraTrato(id: String) = caja.tiraTrato(id)

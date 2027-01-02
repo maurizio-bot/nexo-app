@@ -48,7 +48,7 @@ class BuscaTrato(private val tel: Telefono) {
     private fun s(t: BuscaHora) = Math.floorDiv(t.ms, 1000L)
     private fun borra(ref: String) { for (x in listOf(ref, AVISO + ref)) { luego.remove(x); nadas.remove(x) }; notas.remove(ref); tel.tiraTrato(ref) }
     /** Cada vez más tarde, hasta una hora. */
-    private fun espera(x: String, t: BuscaHora) { luego[x] = t.el + minOf(OTROS_MS, NADIE_MS shl minOf(nadas.merge(x, 1, Int::plus)!! - 1, 6)) }
+    private fun espera(x: String, t: BuscaHora) { luego[x] = t.el + minOf(OTROS_MS, NADIE_MS shl minOf(nadas.merge(x, 1, Int::plus)!! - 1, 10)) }
     private fun borrador(ref: String, b: Borrador): Firma { while (borradores.size >= 20) borradores.remove(borradores.keys.first()); borradores[ref] = b; return Firma(ref, b.dato) }
 
     // ---------- quien busca ----------
@@ -104,6 +104,7 @@ class BuscaTrato(private val tel: Telefono) {
     }
     /** Lo firmado, hasta que algún relé lo tenga y como mucho 3 días. La misma siempre. Tarda: fuera del candado. */
     fun publica(t: BuscaHora) {
+        if (pronto) { pronto = false; synchronized(candado) { luego.clear() } }
         val l = synchronized(candado) { con { ref, n -> s(t) < n.hasta && t.el >= (luego[ref] ?: 0L) }.map { it.first } }
         for (ref in l) try {
             val o = synchronized(candado) { de(ref) } ?: continue; val c = o.optString("contenido"); val hasta = o.getLong("ts") + VIVE_S; if (c.isEmpty() || s(t) >= hasta) continue
@@ -115,6 +116,10 @@ class BuscaTrato(private val tel: Telefono) {
             }
         } catch (_: Exception) {}
     }
+    /** Como BuscaMia.abrio. */
+    fun abrio() { pronto = true }
+    @Volatile private var pronto = false
+    fun falta(el: Long): Long? = synchronized(candado) { nadas.keys.mapNotNull { luego[it] }.minOrNull()?.let { it - el } }
     /** Dónde se espera el sí de cada solicitud mía. */
     fun buzones(t: BuscaHora): List<Buzon> = synchronized(candado) { tel.tratos().filter { it.startsWith("m-") }.mapNotNull { ref ->
         val o = de(ref)?.takeIf { it.has("skB") && s(t) - it.getLong("ts") < ESPERA_S } ?: return@mapNotNull null; val sk = un(o.getString("skB")); Buzon(o.getString("clase"), ref, Secp256k1.xOnly(sk), sk) } }
@@ -170,7 +175,7 @@ class BuscaTrato(private val tel: Telefono) {
     companion object {
         /** Lo que tarda como mucho: 3 días en llegar, 3 en pantalla y 3 en volver. */
         const val ESPERA_S = 9 * 86_400L; const val PANTALLA_MS = 3 * 86_400_000L
-        private const val DIA_MS = 86_400_000L; private const val AVISO = "aviso "; private const val VIVE_S = 3 * 86_400L; private const val GASTADO_MS = 10 * 86_400_000L; private const val OTROS = 1000; private const val NADIE_MS = 60_000L; private const val OTROS_MS = 3_600_000L
+        private const val DIA_MS = 86_400_000L; private const val AVISO = "aviso "; private const val VIVE_S = 3 * 86_400L; private const val GASTADO_MS = 10 * 86_400_000L; private const val OTROS = 1000; private const val NADIE_MS = 5_000L; private const val OTROS_MS = 3_600_000L
         private val N_K1 = java.math.BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16)
         private fun a64(x: ByteArray) = Base64.getEncoder().encodeToString(x)
         private fun un(s: String) = Base64.getDecoder().decode(s)

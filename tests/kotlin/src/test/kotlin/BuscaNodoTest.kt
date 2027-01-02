@@ -27,7 +27,7 @@ class BuscaNodoTest {
                 "EVENT" -> { val e = JSONObject(j.getJSONObject(1).toString()); mando++; evs.add(e); texto(JSONArray(listOf("OK", e.getString("id"), true, "")).toString()); cs.toList().forEach { it.da(e) } } }; return true }
             var lista: ((Boolean) -> Unit)? = null; override fun conecta(lista: (Boolean) -> Unit) { if (gota) this.lista = lista else lista(true) }
             override fun close() { cerrado = true } } }
-    private val rele = Rele()
+    private val rele = Rele(); private val otro = Rele()
     private val rsa = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair(); private val rsaP = rsa.public as java.security.interfaces.RSAPublicKey
     private fun b64u(x: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(x)
     private fun testigoDe(correo: String, k: ByteArray): String { val nonce = b64u(Secp256k1.sha256(("NEXBEAT-CORREO-NONCE-v1|" + a64(k)).toByteArray()))
@@ -41,20 +41,20 @@ class BuscaNodoTest {
         override fun azar(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
         override fun certifica(reto: ByteArray) = listOf(reto)
         override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = if (!cert[0].contentEquals(reto)) "no" else if (tope()) "" else GwPrueba.ESPERA
-        override fun bajaRetiradas() = emptySet<String>()
+        var fallaLista = 0; override fun bajaRetiradas(): Set<String>? = if (fallaLista-- > 0) null else emptySet()
         /** "suyo" = el de verdad para esa llave. */
         var dado = ""; override fun testigo(correo: String, k: ByteArray) = if (jwt == "suyo") testigoDe(correo, k).also { dado = it } else jwt
         /** Las llaves de Google que hay guardadas, y las que da al bajarlas otra vez. */
         var guardadas = "k1"; var bajo = 0; var hayGoogle = true; override fun google(nuevas: Boolean): JSONObject? { bajo++; if (!hayGoogle) return null; if (nuevas) guardadas = "k1"; return JSONObject().put("aud", "x").put("keys", JSONArray(listOf(JSONObject().put("kid", guardadas).put("kty", "RSA").put("n", b64u(rsaP.modulus.toByteArray().let { if (it[0] == 0.toByte()) it.drop(1).toByteArray() else it })).put("e", b64u(rsaP.publicExponent.toByteArray()))))) }
         override fun elige(clase: String) = elegido[clase]
-        override fun reles() = listOf("wss://a")
-        override fun abre(url: String, texto: (String) -> Unit, cierra: () -> Unit) = if (rele.va) rele.C(yo, texto, cierra).also { rele.cs.add(it) } else null
+        var usa = listOf("wss://a"); override fun reles() = usa; var otra = 0L; override fun otraVez(ms: Long) { otra = ms }
+        override fun abre(url: String, texto: (String) -> Unit, cierra: () -> Unit) = (if (url == "wss://b") otro else rele).let { r -> if (r.va) r.C(yo, texto, cierra).also { r.cs.add(it) } else null }
         override fun chip() = chipVale; override fun pais() = "MX";
         override fun lento(f: () -> Unit): Boolean { cola.add(f); return true }
         override fun rapido(f: () -> Unit): Boolean { f(); return true }
         override fun aviso(acepta: Boolean, id: String, nombre: String) { avisos.add("$acepta $id $nombre") }
         override fun cambio() { cambios++ }
-        override fun nota(t: String) { notas.add(t) }
+        override fun nota(t: String) { notas.add(t) }; val trazas = ArrayList<String>(); override fun traza(t: String) { trazas.add(t) }
         fun corre() { if (!parada) while (cola.isNotEmpty()) cola.removeFirst()() }
         /** El proceso muere: queda solo el disco. */
         fun muere() { n.para(); cola.clear(); n = BuscaNodo(this, this) }
@@ -138,5 +138,24 @@ class BuscaNodoTest {
     }
     @Test fun `N15 lo que se pidio y no llego a hacerse tambien contesta, una vez`() {
         var n = 0; var r: JSONObject? = null; ana.n.pide("busca", JSONObject()) { n++; r = it }; assertEquals(0, n); ana.n.para(); assertEquals(1, n); assertFalse(r!!.getBoolean("ok")); ana.corre(); assertEquals(1, n); ana.n.pide("busca", JSONObject()) { n++ }; assertEquals(2, n)
+    }
+    /** El reloj del teléfono: mira cuando el nodo dijo, sin pasar de [s] segundos. */
+    private fun segundos(s: Int) = repeat(s) { ms += 1000; for (x in listOf(ana, beto)) { x.otra -= 1000; if (x.otra <= 0) { x.n.mira(); x.corre() } }; repeat(3) { ana.corre(); beto.corre() } }
+    @Test fun `N18 la pregunta sale a cada rele en cuanto se abre, no a la hora`() {
+        ana.usa = listOf("wss://a", "wss://b"); beto.usa = listOf("wss://b"); aparece("numero"); beto.corre(); otro.gota = true; busca("numero"); ana.corre(); assertEquals(1, rele.evs.size); assertEquals(0, otro.evs.size)
+        otro.cs.single { it.de == "ana" }.lista!!(true); llegan(); assertEquals(1, hay().length())
+    }
+    @Test fun `N19 lo que falla se vuelve a intentar a los 5 segundos, en los dos lados`() {
+        beto.fallaLista = 1; ana.fallaLista = 1; aparece("numero"); beto.corre(); assertTrue(beto.otra in 1..5_000, "${beto.otra}"); busca("numero"); llegan(); segundos(7); assertEquals(1, hay().length(), ana.trazas.joinToString("\n") + beto.trazas.joinToString("\n"))
+    }
+    @Test fun `N20 sin nada que falle mira al minuto, y tras 5 minutos fallando se espacia`() {
+        aparece("numero"); pasa(2); assertEquals(60_000L, beto.otra); beto.muere(); beto.disco.keys.removeAll { "retiradas" in it }; beto.fallaLista = 10_000; beto.n.mira(); beto.corre(); segundos(290); val n = 10_000 - beto.fallaLista; assertTrue(n in 50..62, "$n"); segundos(900); assertTrue(10_000 - beto.fallaLista - n < 20, "${10_000 - beto.fallaLista - n}")
+    }
+    /** Los dos sin mirar: solo lo que traen las conexiones. */
+    private fun llegan() = repeat(4) { ana.corre(); beto.corre() }
+    @Test fun `N16 contesta en cuanto le llega, sin aguardar al minuto`() { aparece("numero"); pasa(2); busca("numero"); llegan(); assertEquals(1, hay().length()) }
+    @Test fun `N17 si no pudo bajar la lista de Google, vuelve a probar al minuto y no a la hora`() {
+        beto.fallaLista = 2; ana.fallaLista = 1; aparece("numero"); busca("numero"); pasa(6); assertEquals(1, hay().length()); val t = beto.trazas.joinToString("\n") + ana.trazas.joinToString("\n")
+        assertTrue("lista de Google: no se pudo" in t && "llegó una pregunta" in t && "respuesta: encontrada" in t, t); assertFalse("gmail" in t || base in t, "lo que se busca no va al registro")
     }
 }

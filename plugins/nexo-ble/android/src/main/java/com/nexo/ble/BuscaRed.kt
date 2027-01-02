@@ -9,7 +9,7 @@ import org.json.JSONObject
  * por el de cada conexión. false = no cabe: volverá a llegar.
  */
 class BuscaRed(private val urls: () -> List<String>, private val abre: (String, (String) -> Unit, () -> Unit) -> Sock?, private val ms: () -> Long, private val el: () -> Long,
-               private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean, private val alAbrir: () -> Unit = {}) {
+               private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean, private val alAbrir: () -> Unit = {}, private val alCerrar: () -> Unit = {}) {
     /** Al crearla no toca la red: eso es [Sock.conecta]. */
     interface Sock { fun send(t: String): Boolean
         /** Y avisa cuando de verdad salió: con cola, el true solo dice que cabe. */
@@ -75,6 +75,9 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
             } else s.close()
     }
     /** Desde cuándo hay alguno abierto (elapsedRealtime); null = ninguno. */
+    fun cuantos(): Int = abiertos().size
+    /** Cuánto falta para el siguiente intento de abrir o de volver a pedir; null = nada pendiente. */
+    fun falta(): Long? = synchronized(candado) { rs.values.mapNotNull { r -> if (r.s != null) r.otra.takeIf { it != 0L } else if (r.va == null) r.luego else null }.minOrNull()?.let { it - el() } }
     fun conectado(): Long? = synchronized(candado) { desde }
     /** Para siempre: la cuenta se borró o la clase se apagó. */
     fun cierra() { synchronized(candado) { parada = true; oye = emptyList() }; suelta() }
@@ -121,9 +124,9 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     private fun sinNadie() { if (rs.values.none { it.s != null }) desde = null }
     private fun cerro(r: R, vez: Int) { var s: Sock? = null; synchronized(candado) {
         if (r.vez != vez) return; s = r.s ?: r.va; r.va = null // también el que cortó el relé: tiene su hilo
-        r.fallos = NetBgBackoff.failsAfterClose(r.fallos, if (r.s == null) 0L else el() - r.abierto); r.vez++; r.s = null; r.luego = el() + minOf(MAX_ESPERA_MS, NetBgBackoff.retryDelayMs(r.fallos))
+        r.fallos = NetBgBackoff.failsAfterClose(r.fallos, if (r.s == null) 0L else el() - r.abierto); r.vez++; r.s = null; r.luego = el() + minOf(MAX_ESPERA_MS, NetBgBackoff.retryDelayMs(r.fallos - 1))
         salen.values.forEach { if (it.faltan.remove(r)) it.callo = true }; candado.notifyAll(); sinNadie()
-    }; s?.close() }
+    }; s?.close(); alCerrar() }
     /** De las etiquetas que ya se bajaron enteras de ese relé, lo de después (con un margen); de las demás, 5 días: más atrás ya no guarda nada. */
     private fun pide(r: R) {
         val (s, t) = synchronized(candado) {
@@ -159,12 +162,15 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     }
     /** Por lo que lleva dentro: el id lo dice el relé, y con el de la buena en otra la taparía. */
     private fun clave(o: Oye, c: String) = o.pub + " " + Secp256k1.hex(Secp256k1.sha256(c.toByteArray()))
-    /** Ahora no se pudo: esa etiqueta se vuelve a pedir entera, pero no enseguida (son 33 KB cada una). */
-    private fun debe(o: Oye, c: String) = synchronized(candado) { vistos.remove(clave(o, c)); rs.values.forEach { r -> r.hechas.remove(o.pub); r.debe.add(o.pub); if (r.otra == 0L) r.otra = el() + REPIDE_MS } }
+    /** Ahora no se pudo: esa etiqueta se vuelve a pedir entera, pero no enseguida (son 33 KB cada una): ver [otra]. */
+    private var debe0 = 0L; private var debe1 = 0L
+    private fun debe(o: Oye, c: String) = synchronized(candado) { if (debe1 == 0L || el() - debe1 > 1_200_000L) debe0 = el(); debe1 = el(); vistos.remove(clave(o, c)); rs.values.forEach { r -> r.hechas.remove(o.pub); r.debe.add(o.pub); if (r.otra == 0L) r.otra = el() + otra(el() - debe0) } }
 
     companion object {
+        /** Cuánto esperar tras un fallo, según lo que se lleva fallando: 5 segundos; pasados 5 minutos, cada vez más, hasta 15 minutos (dueño 2-01). */
+        fun otra(lleva: Long): Long = if (lleva < 300_000L) 5_000L else (lleva / 5).coerceIn(60_000L, 900_000L)
         const val SUB = "nxb"; const val KIND = 1059; const val ESPERA_MS = 4000L
-        private const val LARGO = 60_000; private const val COLA = 32; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val REPIDE_MS = 3_600_000L; private const val MAX_ESPERA_MS = 300_000L
+        private const val LARGO = 60_000; private const val COLA = 32; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val MAX_ESPERA_MS = 300_000L
         private const val RELES = 4; private const val ABRE_MS = 20_000L; private const val CONECTA_MS = 45_000L; private const val VISTOS = 2000
         private const val DIA_MS = 86_400_000L; private const val ATRAS_S = 3600L; private const val VIVE_S = 3 * 86_400L // regla del dueño: en el relé, 3 días
     }

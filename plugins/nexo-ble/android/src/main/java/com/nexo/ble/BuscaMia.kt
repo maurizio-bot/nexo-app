@@ -57,6 +57,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
 
     /** La MISMA pregunta, cada día y en todos los relés que se pueda, hasta los 3 días: quien sepa el correo puede pedir que la borren. true = hoy cada una la tiene ya alguno. */
     fun publica(t: BuscaHora): Boolean {
+        if (pronto) { pronto = false; luego.clear() }
         var faltan = 0; var van = 0; val hoy = BuscaPide.utc(t.ms); if (luegoDe != hoy) { luego.clear(); nadas.clear(); luegoDe = hoy }
         // La que espera menos, primero: si no, una que ningún relé quiere no dejaría salir a las demás
         for (rid in pide.publicables(t).sortedBy { luego[Secp256k1.hex(it)] ?: 0L }) try {
@@ -66,13 +67,18 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
             if (van >= TANDA) continue
             val si = tel.publica(u.clase, u.et, u.pregunta, ya, u.ts + BuscaPide.PUBLICA_MS / 1000) ?: continue // sin relés: ni cuenta ni espera
             van++; val nadie = ya.isEmpty() && si.isEmpty(); if (nadie) nadas.merge(k, 1, Int::plus) else nadas.remove(k)
-            luego[k] = t.el + minOf(OTROS_MS, nadas[k]?.let { NADIE_MS shl minOf(it - 1, 6) } ?: OTROS_MS)
+            luego[k] = t.el + minOf(OTROS_MS, nadas[k]?.let { NADIE_MS shl minOf(it - 1, 10) } ?: OTROS_MS)
             if (nadie) { van = TANDA; continue } // cada una puede tardar segundos: las demás, a la siguiente
             if (si.isNotEmpty() && !tel.guarda(rid, Una(u.clase, u.ts, u.et, u.skR, u.skB, u.pregunta, u.valor, hoy, ya + si).texto())) continue
             if (ya.isEmpty()) faltan--
         } catch (_: Exception) { faltan++ }
         return faltan == 0
     }
+
+    /** Se abrió un relé: lo que no tiene le sale ya; antes esperaba una hora, y si quien se busca solo lee ahí no se encontraban (dueño 2-01). */
+    fun abrio() { pronto = true }
+    @Volatile private var pronto = false
+    fun falta(el: Long): Long? = nadas.keys.mapNotNull { luego[it] }.minOrNull()?.let { it - el }
 
     /** Los buzones que se escuchan, cada uno por la conexión de su clase. [faltan]: de alguna no se pudo leer la llave ahora; volver a mirar pronto. */
     fun buzones(t: BuscaHora, faltan: () -> Unit = {}): List<Buzon> = pide.abiertas(t).mapNotNull { rid ->
@@ -128,7 +134,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
         const val ENCONTRADA = "encontrada"; const val LUEGO = "luego"; const val FUERA = "fuera"; const val HAY = 5
         private const val DIA_MS = 86_400_000L; private const val DIAS = 13; private const val MALAS = 500
         /** Preguntas por vuelta; cuánto se espera si ningún relé la quiso (cada vez el doble), y para probar en los que faltan. */
-        private const val TANDA = 5; private const val NADIE_MS = 60_000L; private const val OTROS_MS = 3_600_000L
+        private const val TANDA = 5; private const val NADIE_MS = 5_000L; private const val OTROS_MS = 3_600_000L
         private val N_K1 = java.math.BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16)
         private fun a64(x: ByteArray) = Base64.getEncoder().encodeToString(x)
         private fun un(s: String) = Base64.getDecoder().decode(s)

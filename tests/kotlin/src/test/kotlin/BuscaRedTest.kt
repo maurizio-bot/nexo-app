@@ -71,10 +71,10 @@ class BuscaRedTest {
         red.escucha(listOf(oye(1))); val e = ev(oye(1).pub, "buena"); ss[0].manda(JSONObject(e.toString()).put("content", "basura")); ss[1].manda(e); assertEquals(listOf("dia1:basura", "dia1:buena"), llego)
         ss[0].manda(ev(oye(1).pub, "x".repeat(60_001))); assertEquals(2, llego.size)
     }
-    @Test fun `R9 lo que ahora no cabe se vuelve a pedir a la hora, entero, aunque el rele diga que ya acabo`() {
+    @Test fun `R9 lo que ahora no cabe se vuelve a pedir a los 5 segundos, entero, aunque el rele diga que ya acabo`() {
         for (como in listOf("cola", "luego")) { ss.clear(); llego.clear(); val red = BuscaRed({ listOf("wss://a") }, { u, t, c -> S(u, t, c).also { ss.add(it) } }, { ms }, { el }, { f -> if (cabe) f(); cabe }, { d, c -> llego.add("$d:$c"); !luego })
             red.escucha(listOf(oye(1))); if (como == "cola") cabe = false else luego = true; val s = ss[0]; val f = ev(oye(1).pub, "llena"); s.manda(f); s.texto("[\"EOSE\",\"nxb\"]"); cabe = true; luego = false; llego.clear()
-            el += 3_000_000; s.mudo = 0; red.mantiene(); assertEquals(1, s.de("REQ").size, como); el += 700_000; red.mantiene(); assertEquals(2, s.de("REQ").size, como); assertTrue(s.todo, como); s.manda(f); assertEquals(listOf("dia1:llena"), llego, como)
+            el += 4_000; s.mudo = 0; red.mantiene(); assertEquals(1, s.de("REQ").size, como); el += 2_000; red.mantiene(); assertEquals(2, s.de("REQ").size, como); assertTrue(s.todo, como); s.manda(f); assertEquals(listOf("dia1:llena"), llego, como)
             s.texto("[\"EOSE\",\"nxb\"]"); el += 7_200_000; red.mantiene(); assertEquals(2, s.de("REQ").size, "una vez") }
     }
     @Test fun `R10 un acabe antes de identificarse no cuenta`() {

@@ -66,11 +66,13 @@ internal object BuscaHome {
 
         override fun hora() = BuscaHora(GwRecipHome.hoy(app), GwRecipHome.ahora(app), android.os.SystemClock.elapsedRealtime(), android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1))
         private val principal = android.os.Handler(android.os.Looper.getMainLooper()); private val rato = Runnable { BuscaHome.mira(app); cadaRato() }; @Volatile private var parada = false
-        /** Cada minuto, mientras el proceso viva; con el teléfono dormido no lo despierta. */
-        fun cadaRato() { principal.removeCallbacks(rato); if (!parada) principal.postDelayed(rato, 60_000L) }
+        /** Cada minuto (o antes, si algo falló: BuscaNodo), mientras el proceso viva; con el teléfono dormido no lo despierta. */
+        fun cadaRato() = otraVez(60_000L)
+        override fun otraVez(ms: Long) { principal.removeCallbacks(rato); if (!parada) principal.postDelayed(rato, ms) }
         fun para() { parada = true; principal.removeCallbacks(rato); nodo.para(); lento.shutdownNow(); rapido.shutdownNow() }
 
-        override fun nota(t: String) { Log.w(TAG, t) }
+        override fun nota(t: String) = NetBgHome.log(app, t, "WARN") // al diagnóstico: antes solo a logcat, y no se veía
+        override fun traza(t: String) = NetBgHome.log(app, t)
         override fun azar(n: Int) = ByteArray(n).also { java.security.SecureRandom().nextBytes(it) }
         /** Se mira solo cada cierto tiempo (GwPruebaHome.prepara). */
         override fun chip(): Boolean? = GwRecipHome.propio(app).let { if (it.isEmpty()) null else it == "sí" }
