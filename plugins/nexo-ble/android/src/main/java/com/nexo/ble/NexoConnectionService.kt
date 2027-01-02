@@ -66,7 +66,7 @@ class NexoConnectionService : ConnectionService() {
         try {
             val inner = request?.extras?.getBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS) ?: return
             val from = inner.getString(CallTelecom.EX_FROM) ?: return
-            MsgNotifier.get(applicationContext).postCallNotification(
+            MsgNotifier.get(applicationContext).postCallFromTelecom(
                 from, inner.getString(CallTelecom.EX_NAME) ?: "Nexbeat",
                 inner.getBoolean(CallTelecom.EX_VIDEO), inner.getString(CallTelecom.EX_OFFER) ?: ""
             )

@@ -52,7 +52,7 @@ function _tell(on) {
   var hidden = document.visibilityState === 'hidden', k = on + '|' + hidden + '|' + _ringing();
   if (k === _last) return; _last = k;
   var pl = _plugin(); if (!pl || typeof pl.callScreenShown !== 'function' || (on && hidden)) return;
-  Promise.resolve(pl.callScreenShown({ on: on })).then(function(r) { if (on && r && r.ring && _ringing() && _onRing) _onRing(); }).catch(function() {});
+  Promise.resolve(pl.callScreenShown({ on: on })).then(function(r) { if (on && r && _ringing() && _onRing && (r.ring || r.suena)) _onRing(!!r.suena); }).catch(function() {});
 }
 export function callFullSync() {
   if (typeof document === 'undefined' || !document.body) return;
@@ -75,7 +75,7 @@ export function trasDesbloquear(fn) {
   var pl = _plugin(); if (!pl || typeof pl.callUnlock !== 'function') { fn(); return; }
   Promise.resolve(pl.callUnlock()).then(function(r) { if (!r || r.ok !== false) fn(); }).catch(fn);
 }
-/** onRing: pone el tono de la entrante (calls_ui.js) */
+/** onRing(suena): pone el tono de la entrante (calls_ui.js); suena (F-291): ya lo pone el teléfono, el de la app sobra */
 export function installCallFull(onRing) {
   _onRing = onRing;
   var later = function() { setTimeout(callFullSync, 0); };

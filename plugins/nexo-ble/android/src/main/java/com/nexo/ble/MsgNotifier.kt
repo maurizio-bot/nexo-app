@@ -261,7 +261,7 @@ class MsgNotifier(internal val ctx: Context) {
         val quien = MutedChats.mandaLlamada(from, grupo, NetBgHome.groupNameOf(ctx, grupo) != null)
         return quien.isNotEmpty() && callaOculto(quien, from)
     }
-    fun incomingCall(from: String, nombre: String, video: Boolean, offerId: String = "", grupo: String = "") {
+    fun incomingCall(from: String, nombre: String, video: Boolean, offerId: String = "", grupo: String = "", salio: Boolean = false) { // salio (F-291): sonaba dentro de la app y se salió de ella
         NetBgHome.loadMuted(ctx)
         val g = grupo.lowercase().ifEmpty { MutedChats.grupoDeLlamada(offerId, SobreOculto.claveDe(from), NetBgHome.gruposMios(ctx)) }
         if (callaLlamada(from, g)) return
@@ -278,8 +278,9 @@ class MsgNotifier(internal val ctx: Context) {
         // fabricante). La dedup por oferta (CallDedupe) ya se aplicó arriba, así que postCallNotification no la repite.
         // F-132: a toda la pantalla. Antes del aviso, la ventana queda lista para verse sobre el bloqueo; en otra app se abre sola (con permiso)
         // y el aviso va callado: el tono lo pone la app, y si no llega a abrirse, el aviso suena como siempre
-        val modo = CallFront.alSonar(ctx, from, name, NativeLang.t(ctx, if (video) "vcall_in_nexo" else "call_in_nexo"), avisos)
-        postCallNotification(from, name, video, offerId, callado = modo == CallFrontPlan.Modo.ABRE)
+        val modo = if (salio) CallFrontPlan.Modo.AVISO else CallFront.alSonar(ctx, from, name, NativeLang.t(ctx, if (video) "vcall_in_nexo" else "call_in_nexo"), avisos)
+        // F-291: si la app se abre sola no hay barra arriba (solo si al rato no se abrió: trasAviso)
+        if (modo == CallFrontPlan.Modo.ABRE) { puesto[from.lowercase()] = offerId; barra.pone(CallBarra.Aviso(from, name, video, offerId, true), true) } else postCallNotification(from, name, video, offerId, sale = salio)
         CallFront.trasAviso(ctx, modo, { ringing.offerOf(from) == offerId }, { callIntent(from, offerId)?.let { ctx.startActivity(it) } },
             { postCallNotification(from, name, video, offerId) })
         // Build 2880 (#dueño: ConnectionService «tipo WhatsApp»). ADEMÁS, best-effort, registrar la llamada en Telecom
@@ -293,15 +294,30 @@ class MsgNotifier(internal val ctx: Context) {
     // NexoConnection.onShowIncomingCallUi (camino Telecom). NO aplica la dedup (quien llama ya decidió mostrarlo).
     // F-132: el sistema (Telecom) pide el aviso de una llamada que ya lo tiene: reponerlo no abre la pantalla y corta la que se está abriendo
     fun postCallFromTelecom(from: String, name: String, video: Boolean, offerId: String) { if (puesto[from.lowercase()] != offerId) postCallNotification(from, name, video, offerId) }
+    private val barra = CallBarra()
+    /** F-291: la pantalla de llamada ya se ve: fuera la barra de arriba; el tono sigue. true: suena aquí (la app no pone el suyo). */
+    fun pantallaPuesta(): Boolean {
+        val l = barra.abre()
+        if (l.any { !it.callado && suena(it.from) }) CallTimbre.toca(ctx)
+        l.forEach { try { NotificationManagerCompat.from(ctx).cancel(it.from.lowercase(), CALL_NOTIF_ID) } catch (e: Exception) { } }
+        return CallTimbre.suena()
+    }
+    /** F-291: se salió de la app con la llamada aún sonando: la barra de arriba, con sus dos botones. */
+    fun pantallaFuera() {
+        val l = barra.sale().filter { suena(it.from) }
+        CallTimbre.para()
+        l.forEach { postCallNotification(it.from, it.name, it.video, it.offer, sale = true) }
+    }
     private val puesto = java.util.concurrent.ConcurrentHashMap<String, String>() // contacto → oferta con su aviso puesto
     private fun callIntent(from: String, offerId: String): Intent? = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.putExtra(EXTRA_CALL_FROM, from)
         ?.putExtra(EXTRA_CALL_OFFER, offerId)?.putExtra(EXTRA_CALL_TOKEN, callIntentToken)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     fun suenaAlguna(): Boolean = ringing.alguna(android.os.SystemClock.elapsedRealtime())
 
-    fun postCallNotification(from: String, name: String, video: Boolean, offerId: String = "", callado: Boolean = false) {
+    fun postCallNotification(from: String, name: String, video: Boolean, offerId: String = "", callado: Boolean = false, sale: Boolean = false) {
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
         if (!suena(from)) return // F-29: ya contestada, rechazada o cortada (el sistema lo pide después de incomingCall): no vuelve a sonar
+        if (!barra.pone(CallBarra.Aviso(from, name, video, offerId, callado), CallFront.pantallaVista())) { puesto[from.lowercase()] = offerId; if (!callado) CallTimbre.toca(ctx); return } // F-291
         val pc = CallMiss.botones(from) // cada contacto, sus botones: los de otro aviso que siga puesto no cambian de llamada
         val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
         val fl = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -319,7 +335,10 @@ class MsgNotifier(internal val ctx: Context) {
         // completa concedido (Perfil → Avisos lo pide, #81), sale a pantalla completa. androidx.core 1.12 lo admite.
         // Si por lo que sea CallStyle fallara en algún teléfono, se cae a un aviso de llamada normal con los dos botones
         // (no se pierde la llamada ni se cierra el hilo de fondo).
+        // F-291: salió de la pantalla apagando el teléfono: la barra se queda en el bloqueo, sin sonido y sin volver a encenderlo ni abrir la app
+        val quieta = sale && !CallFront.encendida(ctx); val sinTono = callado || quieta
         val n: Notification = try {
+            if (quieta) throw IllegalStateException("pantalla apagada: la barra, sin abrir la app")
             val person = androidx.core.app.Person.Builder().setName(name.ifBlank { "Nexbeat" }).setImportant(true).build()
             NotificationCompat.Builder(ctx, CALL_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_phone_call)
@@ -348,13 +367,13 @@ class MsgNotifier(internal val ctx: Context) {
                 .setTimeoutAfter(CallMiss.RING_MS)
                 .setDeleteIntent(missPi)
                 .setContentIntent(openPi)
-                .setFullScreenIntent(openPi, true)
-                .setSilent(callado)
+                .also { if (!quieta) it.setFullScreenIntent(openPi, true) }
+                .setSilent(sinTono)
                 .addAction(0, NativeLang.t(ctx, "call_decline"), declinePi)
                 .addAction(0, NativeLang.t(ctx, "call_answer"), answerPi)
                 .build()
         }
-        if (!callado) n.flags = n.flags or Notification.FLAG_INSISTENT // el tono se repite hasta que se atiende
+        if (!sinTono) n.flags = n.flags or Notification.FLAG_INSISTENT // el tono se repite hasta que se atiende
         try { nm.notify(from.lowercase(), CALL_NOTIF_ID, n); puesto[from.lowercase()] = offerId } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
     }
 
@@ -378,7 +397,7 @@ class MsgNotifier(internal val ctx: Context) {
     // Se acabó el timbre: el sistema ya quitó el aviso (CallMissReceiver)
     fun callExpired(from: String, name: String, video: Boolean, offer: String, shownMs: Long, grupo: String = "") {
         if (grupo.isNotEmpty()) deGrupo["${from.lowercase()}|$offer"] = grupo
-        ringing.expired(from, name, video, offer, shownMs)?.let { postMissed(it) }; puesto.remove(from.lowercase()); CallFront.finSinApp(ctx)
+        ringing.expired(from, name, video, offer, shownMs)?.let { postMissed(it) }; puesto.remove(from.lowercase()); barra.quita(from); if (!barra.espera()) CallTimbre.para(); CallFront.finSinApp(ctx)
     }
 
     // Uno por contacto (etiqueta = su NEXO ID), callado: el teléfono ya sonó. En la pantalla de bloqueo, sin el nombre si el usuario oculta
@@ -432,6 +451,7 @@ class MsgNotifier(internal val ctx: Context) {
     fun suena(from: String): Boolean = ringing.slot(from) >= 0
     private fun quitaAviso(from: String) {
         if (from.isEmpty()) puesto.clear() else puesto.remove(from.lowercase())
+        barra.quita(from); if (!barra.espera()) CallTimbre.para() // F-291
         try {
             if (from.isNotEmpty()) NotificationManagerCompat.from(ctx).cancel(from.lowercase(), CALL_NOTIF_ID)
             else (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).let { nm -> nm.activeNotifications.filter { it.id == CALL_NOTIF_ID }.forEach { nm.cancel(it.tag, it.id) } }

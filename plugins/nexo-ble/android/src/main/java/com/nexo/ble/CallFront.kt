@@ -36,11 +36,16 @@ object CallFront {
     private const val ESPERA_MS = 1500L
 
     private fun bloqueado(ctx: Context) = try { (ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked } catch (e: Exception) { true }
-    private fun encendida(ctx: Context) = try { (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive } catch (e: Exception) { true }
+    internal fun encendida(ctx: Context) = try { (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive } catch (e: Exception) { true }
     private fun visible() = NexoBlePlugin.live?.let { !it.appInBackground } ?: false
     fun sobreOtras(ctx: Context): Boolean = try { Settings.canDrawOverlays(ctx) } catch (e: Exception) { false }
     fun completa(ctx: Context): Boolean = Build.VERSION.SDK_INT < 34 ||
         (try { ctx.getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() } catch (e: Exception) { null } ?: true)
+
+    /** F-291: ¿se ve ahora mismo la pantalla de llamada? (con ella, sin barra arriba) */
+    fun pantallaVista(): Boolean = st.aLaVista && visible()
+    /** F-291: la app se va detrás: si aún suena, la barra de arriba. */
+    fun seOculta(ctx: Context) { if (MsgNotifier.get(ctx).suenaAlguna()) onMain { MsgNotifier.get(ctx).pantallaFuera() } }
 
     /** Antes del aviso: deja lista la ventana. Devuelve cómo va a salir la llamada. */
     fun alSonar(ctx: Context, from: String, name: String, texto: String, avisos: Boolean = true): CallFrontPlan.Modo {
@@ -66,11 +71,17 @@ object CallFront {
         if (CallFrontPlan.enciendeYa(m, completa(ctx), sobreOtras(ctx))) n.wakeScreen(20000)
         main.postDelayed({
             if (!suena()) return@postDelayed
-            if (callado.isNotEmpty()) { callado = ""; sonoro(); n.logNative("WARN", "La app no se abrió sola con la llamada: queda el aviso con sonido") }
+            if (callado.isNotEmpty()) noSeAbrio(n, suena, sonoro, CallFrontPlan.ABRIENDO_MS)
             if (CallFrontPlan.reintenta(m, visible(), sobreOtras(ctx))) abre(n, abrir)
             if (m == CallFrontPlan.Modo.SOBRE_BLOQUEO) n.wakeScreen(20000) // ya encendida: no hace nada
             main.postDelayed({ if (suena()) n.logNative(if (visible()) "INFO" else "WARN", "Llamada entrante: la app ${if (visible()) "está" else "NO está"} a la vista") }, 1500)
         }, ESPERA_MS)
+    }
+    /** F-291: si la app ya se está abriendo se le da un poco más: el aviso saldría encima de la pantalla de llamada. */
+    private fun noSeAbrio(n: MsgNotifier, suena: () -> Boolean, sonoro: () -> Unit, queda: Long) {
+        if (!suena() || callado.isEmpty()) return
+        if (CallFrontPlan.esperaMas(visible(), queda)) { main.postDelayed({ noSeAbrio(n, suena, sonoro, queda - 500) }, 500); return }
+        callado = ""; sonoro(); n.logNative("WARN", "La app no se abrió sola con la llamada: queda el aviso con sonido")
     }
     private fun abre(n: MsgNotifier, abrir: () -> Unit) = try { abrir() } catch (e: Throwable) { n.logNative("WARN", "No se pudo abrir la app con la llamada: ${e.message}") }
 
@@ -84,6 +95,7 @@ object CallFront {
     fun vista(ctx: Context, on: Boolean): Boolean {
         val pone = on && callado.isNotEmpty()
         if (on) callado = ""
+        if (on) MsgNotifier.get(ctx).pantallaPuesta() // F-291
         val bl = bloqueado(ctx); vistaEn = NexoBlePlugin.live?.activity?.let { WeakReference(it) }
         onMain { val c = st.vista(on, bl); pinta(NexoBlePlugin.live?.activity); if (c != CallFrontState.Cambio.NADA) NexoBlePlugin.live?.showOverLock(c == CallFrontState.Cambio.ARMA) }
         return pone
