@@ -4,6 +4,7 @@
 //   N  nuevo, le falta todo (F-269, dueño 29-12: «que no salgan todos de golpe»): la portada es una frase y «Empezar», con los términos y los 16 años como
 //      recomendación; hasta la lista, UN solo permiso, el del Bluetooth, diciendo para qué. Los avisos salen con la primera solicitud o mensaje; segundo
 //      plano, cuando ya hubo ida y vuelta; los de la llamada, tras la primera contestada. Nunca dentro de un chat, y cada uno una sola vez
+//   P  se queda pensando ante el permiso del Bluetooth (dueño 2-01, Vivo): lo que dice para qué sigue detrás hasta que conteste; antes se quitaba solo a los 15 s
 //   I  nuevo que invita: los avisos salen al compartir la invitación, antes de irse a la otra app (si no, la solicitud de su amigo llegaba sin avisar); contestado, se comparte
 //   D  nuevo al que no le pasó nada: los avisos, al abrir la app por segunda vez, y nada más
 //   U  cámara, micrófono y ubicación no se piden al arrancar
@@ -105,6 +106,15 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
     r.N_no_se_repite = !$(N, 'nexo-permisos') && !otros(N).length; N.win.close();
   };
 
+  const casoP = async () => {
+    const nP = tel({ bleUngranted: true }), P = boot('P', nP, { nexo_display_name: 'Pia' }); await wait(() => $(P, 'nx-portada'), 10);
+    const pl = P.win.Capacitor.Plugins.NexoBLE, da = pl.initializeBLE; let contesto = false; P.win.document.hasFocus = () => contesto;
+    pl.initializeBLE = function (x) { return new Promise((si) => setTimeout(() => { contesto = true; si(da.call(pl, x)); }, 19000)); };
+    click(P, 'nx-portada-ok'); await sleep(17500);
+    r.P_sigue_para_que = !contesto && /Dispositivos cercanos/.test(txtDe(P, 'nx-pide-bt'));
+    r.P_contesta_y_se_quita = await wait(() => contesto && !$(P, 'nx-pide-bt'), 5) && await ready(P) && await wait(() => $(P, 'nx-pri-link'), 10); P.win.close();
+  };
+
   const casoI = async () => {
     const nI = tel({ alerts: NADA, bleUngranted: true }), I = boot('I', nI, { nexo_display_name: 'Iris' }); await wait(() => $(I, 'nx-portada'), 10); click(I, 'nx-portada-ok'); await ready(I);
     const pl = I.win.Capacitor.Plugins.NexoBLE; let salio = 0; pl.shareText = () => { salio++; return Promise.resolve({ via: 'menu' }); };
@@ -167,11 +177,11 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
     bi.calls.call = null; r.L_sale = await wait(() => paso(L) === 'battery', 5);
   };
 
-  await Promise.all([casoN(), casoI(), casoD(), casoV(), casoG(), casoC(), casoEL()]);
+  await Promise.all([casoN(), casoP(), casoI(), casoD(), casoV(), casoG(), casoC(), casoEL()]);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ig = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const si = ['N_portada', 'N_portada_sin_lista', 'N_nada_antes_de_la_portada', 'N_dice_para_que', 'N_aceptado', 'N_luego_la_invitacion', 'N_sin_tapar', 'N_uno_solo', 'N_no_en_el_chat', 'N_avisos', 'N_solo_ida_no', 'N_fondo', 'N_sin_contestar_no', 'N_llamada', 'N_llamada2', 'N_una_vez', 'N_no_se_repite',
-    'I_avisos', 'I_antes_de_compartir', 'I_comparte', 'I_la_segunda_directo', 'D_primera_nada', 'D_segunda', 'D_solo_avisos', 'U_nada_mas'];
+    'P_sigue_para_que', 'P_contesta_y_se_quita', 'I_avisos', 'I_antes_de_compartir', 'I_comparte', 'I_la_segunda_directo', 'D_primera_nada', 'D_segunda', 'D_solo_avisos', 'U_nada_mas'];
   r.fallan = si.filter((k) => r[k] !== true);
   const ok = !r.fallan.length && ig(r.N_abre, ['fullScreen', 'overlay']) && r.N_dialogo_avisos === 1 &&
     ig(r.V_orden, ['overlay', 'battery']) && ig(r.V_abre, ['overlay']) && r.V_no_se_repite && ig(r.Ajustes, ['serviceNotice']) && r.Ajustes_filas === 1 &&

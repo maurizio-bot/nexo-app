@@ -85,10 +85,12 @@ object ReqNotifyPolicy {
     }
 
     /** Texto del aviso en [lang]: acc = aceptó una solicitud MÍA; twin = nombre del contacto al que se parece (o ""). */
-    fun body(lang: String?, name: String, from: String, acc: Boolean, twin: String): String {
+    fun body(lang: String?, name: String, from: String, acc: Boolean, twin: String, kind: String = ""): String {
         val nuevo = NativeText.t(lang, "someone_new") // F-222 (dueño 27-12): el ID no se enseña; sin nombre, «Alguien nuevo»
         val who = cleanName(name).let { if (it.isEmpty() || it.equals(from.trim(), true)) nuevo else it }
         return when {
+            kind == "ya" -> NativeText.t(lang, "req_ya", "who" to who)
+            kind == "inv" && twin.isEmpty() -> NativeText.t(lang, "req_inv", "who" to who) // F-269: aceptó mi enlace
             acc -> NativeText.t(lang, "req_acc", "who" to who)
             twin.isNotEmpty() -> NativeText.t(lang, "req_in_twin", "id" to nuevo, "name" to twin)
             else -> NativeText.t(lang, "req_in", "who" to who)

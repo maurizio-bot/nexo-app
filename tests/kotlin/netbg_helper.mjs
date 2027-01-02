@@ -167,6 +167,19 @@ if (mode === 'reqvectors') {
   say(JSON.stringify(out));
   process.exit(0);
 }
+if (mode === 'selladas') { // F-269: el enlace de invitación de la app de verdad (invite.js), las solicitudes que trae y la identidad que las abre
+  const files = {}, ls = {}; globalThis.localStorage = { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: (k) => { delete ls[k]; } };
+  globalThis.window = { crypto: globalThis.crypto, localStorage: globalThis.localStorage, addEventListener() {}, dispatchEvent: () => true, Capacitor: { Plugins: { NexoBLE: { loadFromFile: async ({ filename }) => (filename in files ? { exists: true, content: files[filename] } : { exists: false }), saveToFile: async ({ filename, content }) => { files[filename] = content; return { success: true }; } } } } };
+  const { NetLink, pk } = await realNet(), src = path.resolve(here, '../sim/builds', process.env.NEXO_BUILD || 'wip', 'src');
+  const inv = await import(pathToFileURL(path.join(src, 'ui/invite.js')).href), { nexoIdFromPk } = await import(pathToFileURL(path.join(src, 'ui/ble_helpers.js')).href);
+  const from = String(await nexoIdFromPk(pk)).toLowerCase(), to = 'nxbbbbbbbb', I = inv.createInvite(to, 'Beto', pk), L = inv.parseInvite(I.link), sec = /\.(\d{39})$/.exec(I.link)[1];
+  const haz = async (t, name, extra, de = from, ago = 0, para = to) => { const nl = new NetLink({ localNexoId: de, _reqStore: () => [], _reqSave() {} }); nl.online = () => true; let ev = null; nl._publish = (e) => { ev = e; return Promise.resolve(); }; const n = Date.now; if (ago) Date.now = () => n() - ago; try { await nl.sendRequest(para, t, name, Object.assign({ sealTo: pk }, extra)); } finally { Date.now = n; } return ev.content; };
+  const con = { ic: I.code, is: sec }, out = { from, to, id: files['nexo_e2e_identity.json'], vigentes: inv.invitacionesVigentes(), leido: !!L };
+  out.enlace = await haz('req', 'Ana "la" <b>María\n', con); out.otroSecreto = await haz('req', 'Ana', { ic: I.code, is: '1'.repeat(39) }); out.porId = await haz('req', 'Ana', {});
+  out.acepta = await haz('acc', 'Dora', {}); out.aceptaEnlace = await haz('acc', 'Dora', { ic: 'ABCDEFGH' }); out.otroId = await haz('req', 'Ana', con, 'nxcccccccc'); out.vieja = await haz('req', 'Ana', con, from, 8 * 86400000); out.paraOtro = await haz('req', 'Ana', con, from, 0, 'nxdddddddd');
+  inv.takeInviteCode(I.code, true); out.usada = inv.invitacionesVigentes();
+  say(JSON.stringify(out)); process.exit(0);
+}
 if (mode === 'vectors') {
   const out = { sigs: [], tags: [], seals: [], ids: [] };
   for (let i = 0; i < 6; i++) {

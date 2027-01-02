@@ -64,7 +64,7 @@ class NetBg(
     // rep = le publico repartido (él escucha en el par de la etiqueta); rf = él me publica repartido (escucho sus etiquetas solo en su par)
     class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false, val gm: Boolean = false) // gm (F-84): miembro de un grupo mío que NO es contacto
     // 3190: solicitud de contacto. kind = "req" (me quieren agregar) o "acc" (aceptó una MÍA); twin = nombre de un contacto mío con otro NEXO ID (posible impostor), o ""; busca (F-165) = por una búsqueda: en el registro, sin su ID
-    class Req(val from: String, val name: String, val kind: String, val twin: String = "", val busca: Boolean = false) { val quien get() = if (busca) "una búsqueda" else from }
+    class Req(val from: String, val name: String, val kind: String, val twin: String = "", val busca: Boolean = false, val sellada: Boolean = false) { val quien get() = if (busca) "una búsqueda" else from }
     // 3204: lo que la política de escucha necesita saber de cada relé (en el orden de la lista): abierto, o se puede intentar ya (pasó su espera)
     class RelayView(val open: Boolean, val due: Boolean)
     // listen = los que se escuchan (abiertos o recién abiertos), park = los que se sueltan (con datos, de los 2 escuchados en adelante)
@@ -862,14 +862,14 @@ class NetBg(
     // Al registro: el NEXO ID, nunca el contenido.
     private fun onReqEvent(ev: JSONObject, ts: Long) {
         // Seguridad 07-12: una solicitud SELLADA con mi clave (enlace de invitación nuevo) solo la abre la app: se le guarda para cuando abra
-        if (ev.optString("content").startsWith("S1:")) { keepForApp(ev.toString()); log("Solicitud sellada: para la app"); return } // F-222, abajo: preguntan quién soy
+        if (ev.optString("content").startsWith("S1:")) { keepForApp(ev.toString()); log("Solicitud sellada: para la app"); if (ts >= reqSince) sellada?.invoke(me, ev.optString("content")) { avisaReq(it) }; return } // F-269: y su aviso. F-222, abajo: preguntan quién soy
         if (NetBgFicha.oye(me, ev.optString("content"), System.currentTimeMillis(), MutedChats::isBlocked, ::fichaSale)) return; val r = openReq(me, ev.optString("content")) ?: return oido.pierde(ts, ev.optString("id")); if (MutedChats.isBlocked(r.from) && !known.containsKey(r.from) && contacts.none { it.nx == r.from }) { log("Solicitud de ${r.from} (bloqueado): descartada"); return } // F-104: por si la app aún no lo mandó en known (si va ahí, se guarda sin aviso y la app la descarta)
         keepForApp(ev.toString())
-        if (ts < reqSince) return
-        if (known.containsKey(r.from) || contacts.any { !it.gm && it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
-        val mine = r.kind == "acc" && reqOut.contains(r.from)
-        val all = HashMap<String, String>(known); contacts.forEach { if (!it.gm && !all.containsKey(it.nx)) all[it.nx] = it.name }
-        onRequest(Req(r.from, r.name, if (mine) "acc" else "req", if (mine) "" else ReqNotifyPolicy.twinOf(r.name, r.from, all)))
+        if (ts >= reqSince) avisaReq(r) }
+    /** F-269: abre lo sellado para su aviso, fuera de este hilo (SolicitudSellada). */ @Volatile var sellada: ((String, String, (Req) -> Unit) -> Unit)? = null; private fun avisaReq(r: Req) {
+        if (known.containsKey(r.from) || contacts.any { !it.gm && it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }; if (MutedChats.isBlocked(r.from)) return
+        val si = r.kind == "acc" || r.kind == "ya"; val mine = si && reqOut.contains(r.from); if (si && !mine && r.sellada) { log("Aceptación de ${r.from} que no espero: sin aviso"); return }; val all = HashMap<String, String>(known); contacts.forEach { if (!it.gm && !all.containsKey(it.nx)) all[it.nx] = it.name }
+        onRequest(Req(r.from, r.name, if (mine || r.kind == "inv") r.kind else "req", if (mine) "" else ReqNotifyPolicy.twinOf(r.name, r.from, all)))
     }
 
     // #87 (entrega con la app CERRADA): al reconocer un sobre con un mensaje NUEVO de la pareja, devolvemos su

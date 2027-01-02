@@ -74,6 +74,15 @@ object AvisoLector {
         if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, MutedChats.firma(from, quien) + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, AvisoBotones.Viene.TELEFONO, from)
     }
 
+    /** F-269: una solicitud sellada, abierta en este hilo solo para su aviso (el freno y el texto, los de siempre: NetBgHome.requestNotify). */
+    fun sellada(app: Context, yo: String, sobre: String, pon: (NetBg.Req) -> Unit) {
+        val ahora = System.currentTimeMillis(); if (!SolicitudSellada.cabe(ahora)) { NetBgHome.log(app, "Solicitudes selladas: demasiadas en una hora: sin aviso, para la app"); return }
+        try { hilo.execute { try {
+            AvisoTexto.ensureLoaded { NetBgHome.lee(app, AvisoTexto.FILE) }
+            SolicitudSellada.abre(NetBgHome.lee(app, SolicitudSellada.FILE), yo, sobre, AvisoTexto.inv, ahora)?.let(pon)
+        } catch (e: Throwable) { NetBgHome.log(app, "Solicitud sellada sin aviso (${e.javaClass.simpleName})", "WARN") } } } catch (e: Throwable) { }
+    }
+
     internal fun aLaVista(): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
     // Lo que se miró antes de leer puede haber cambiado: la app ya está a la vista (lo enseña ella), o el chat se silenció o bloqueó
     // (el bloqueo de un contacto no toca lo de un grupo: BgInbox.classify)

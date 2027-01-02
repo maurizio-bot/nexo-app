@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con la app cerrada, te avisa cuando alguien acepta tu invitación.
+- La explicación del permiso de Bluetooth se queda hasta que contestes.
+</es-419>
+<it-IT>
+- Con l'app chiusa, ti avvisa quando qualcuno accetta il tuo invito.
+- La spiegazione del permesso Bluetooth resta finché non rispondi.
+</it-IT>
+<en-US>
+- With the app closed, it tells you when someone accepts your invitation.
+- The Bluetooth permission explanation stays until you answer.
+</en-US>
+<pt-BR>
+- Com o app fechado, avisa quando alguém aceita seu convite.
+- A explicação da permissão de Bluetooth fica até você responder.
+</pt-BR>
+<fr-FR>
+- App fermée, vous êtes prévenu quand quelqu'un accepte votre invitation.
+- L'explication de l'autorisation Bluetooth reste jusqu'à votre réponse.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4070 (las pantallas nuevas para agregar contactos; 2-01-2027)
+
+<es-419>
 - Aceptar una invitación ya los conecta: nadie tiene que aprobar después.
 - Si dejas una invitación para luego, se queda en tu lista.
 - La primera pantalla es más clara y corta.
@@ -48,9 +74,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sans internet, il te le dit et reprend tout seul.
 - Quand tu invites, il demande à pouvoir te prévenir.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4067 (la imagen sigue si el Wi-Fi se calla; 1-01-2027)
 

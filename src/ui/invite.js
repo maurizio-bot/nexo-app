@@ -36,7 +36,9 @@ function _load() {
     return v;
   } catch (e) { return {}; }
 }
-function _save(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} }
+function _save(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} try { window.dispatchEvent(new CustomEvent('nexo:invitaciones')); } catch (e) {} }
+/** F-269: mis enlaces que aún valen (huella del secreto → hasta cuándo), para el aviso del teléfono con la app cerrada. */
+export function invitacionesVigentes() { var m = _prune(_load()), o = {}; Object.keys(m).sort().forEach(function(c) { if (m[c].sh && !m[c].used) o[m[c].sh] = m[c].at + TTL_MS; }); return o; }
 function _prune(m) {
   var now = _now(), keys = Object.keys(m).filter(function(c) { return m[c] && now - (m[c].at || 0) < TTL_MS; });
   keys.sort(function(a, b) { return (m[b].at || 0) - (m[a].at || 0); });

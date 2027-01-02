@@ -155,10 +155,11 @@ function _cerca(box, ov) {
   var ico = _el('div', 'pc'); ico.innerHTML = btIcono(44); // dibujo fijo
   box.append(ico, _el('div', 'pn', viejo ? t('in_ubic_t', 'Ubicación') : t('in_cerca_t', 'Dispositivos cercanos')),
     _el('div', 'pf', viejo ? t('in_ubic_p', 'Tu versión de Android la exige para usar el Bluetooth y hablar sin internet.') : t('in_cerca_p', 'Para hablar por Bluetooth aunque no haya internet.')));
+  ov.onclick = function() { if (Date.now() - t0 > CERCA_MIN_MS) fuera(); }; // un toque aquí solo llega si Android ya no pregunta
   reloj = setInterval(function() {
     if (!document.hasFocus()) perdio = true;
     var ms = Date.now() - t0; if (ms < CERCA_MIN_MS) return;
-    if (ms > CERCA_MAX_MS || (perdio && document.hasFocus())) { fuera(); return; }
+    if (perdio ? document.hasFocus() : ms > CERCA_MAX_MS) { fuera(); return; } // mientras Android pregunta, se queda: quien lo piensa más de 15 s veía cambiar lo de atrás (dueño 2-01)
     Promise.resolve(_dado ? _dado() : true).then(function(si) { if (si) fuera(); }, fuera);
   }, 300);
 }

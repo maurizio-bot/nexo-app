@@ -2,6 +2,7 @@
 // («Mensaje nuevo», sin vista previa); los demás chats no cambian. Se guarda por NEXO ID en el mismo almacén que los fijados
 // (archivo del vault vía plugin). El interruptor global (bloqueo de la app) sigue mandando: ver main.js → hidePreview.
 import { storeGuard } from '../vault/carga_segura.js';
+import { invitacionesVigentes } from './invite.js';
 import { lockEnabled } from './app_lock.js';
 import { _getBLEContacts, _normId } from './ble_helpers.js';
 export var HIDE_PREVIEW_FILE = 'nexo_hide_preview.json';
@@ -31,14 +32,14 @@ function _pushNative(siCambio) {
   var p = _plugin();
   if (!p || typeof p.setMutedChats !== 'function' || !_bloqueoLeido || !_guard || !_guard.ok) return;
   try {
-    var bi = window.bleInterface, a = { all: lockEnabled(), hid: Array.from(_all()), yo: _n(bi && bi.localNexoId), k: _claves(), nr: _sinEscribir(bi && bi.groups) }, sig = JSON.stringify(a);
+    var bi = window.bleInterface, a = { all: lockEnabled(), hid: Array.from(_all()), yo: _n(bi && bi.localNexoId), k: _claves(), nr: _sinEscribir(bi && bi.groups), inv: invitacionesVigentes() }, sig = JSON.stringify(a);
     if (siCambio === true && sig === _dado) return;
     _dado = sig;
     Promise.resolve(p.setMutedChats({ avisos: a })).then(function(r) { if (r && r.avisos === false && _dado === sig) _dado = ''; }, function() { if (_dado === sig) _dado = ''; }); // sin guardar: otra vez en el próximo repaso
   } catch (e) {}
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:lock:prefs', function() { _bloqueoLeido = true; _pushNative(); });
-if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:groups', pushAvisosSiCambio);
+if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('nexo:groups', pushAvisosSiCambio); window.addEventListener('nexo:invitaciones', pushAvisosSiCambio); } // F-269: con la app cerrada, el aviso sabe cuáles son mis enlaces
 
 export function isPreviewHidden(chatId) { var id = _n(chatId); return !!id && _all().has(id); }
 
