@@ -39,13 +39,14 @@ function _peso(e) { return e.cuesta * e.fps; }
 /** Lo que cuesta cada imagen: entra() al darla, sale() al tenerla, con su marca de tiempo (id). F-279 (S24 y Vivo 1-01: 22 min en 180x240): sin ella, una
  *  que el codificador o el decodificador se salta dejaba a todas las siguientes emparejadas con la anterior: una de cada 50 ya parecía «no da para más». */
 export function crearReloj() {
-  var dentro = [], l = [];
+  var dentro = [], l = [], ult = 0; // ult: cuándo salió la última
   return {
     entra: function(now, id) { dentro.push({ at: now, id: id }); if (dentro.length > 60) dentro.shift(); },
     sale: function(now, id) {
-      var k = 0; if (id !== undefined) while (k < dentro.length && dentro[k].id !== id) k++;
+      var k = 0, antes = ult; ult = now; if (id !== undefined) while (k < dentro.length && dentro[k].id !== id) k++;
       if (k >= dentro.length) return; // de antes de limpiar
-      l.push({ at: now, ms: now - dentro[k].at }); dentro.splice(0, k + 1); if (l.length > 120) l.shift();
+      // parte 3 (S24 y S23 1-01): si la conexión se para, lo atrasado llega junto; esperar turno detrás de otra no es trabajo de esta
+      l.push({ at: now, ms: now - Math.max(dentro[k].at, antes) }); dentro.splice(0, k + 1); if (l.length > 120) l.shift();
     },
     limpia: function() { dentro = []; l = []; },
     esperan: function() { return dentro.length; },
@@ -63,7 +64,7 @@ export function crearReloj() {
 /** Sube y baja un escalón. o: { cambia(escalon|null, texto), avisa(tope) }: null = deja de mandar esto; avisa: lo que el otro no debe pasar. */
 export function crearEscala(o) {
   var n = ESC_EMPIEZA, viva = false, energia = 0, tibio = 0, datos = 0, otro = 0, mal = -1, bien = -1, espera = PRIMERA_MS, subidaAt = -Infinity, redAt = -Infinity, redMin = 0, lleno = -1, pedidas = -1, malaAt = -Infinity, muestra = null;
-  var mio = 0, rMal = -1, rBien = -1, rEspera = OTRA_MS, rSubidaAt = -Infinity, rAt = -Infinity;
+  var mio = 0, rMal = -1, rBien = -1, rEspera = OTRA_MS, rSubidaAt = -Infinity, rAt = -Infinity, rPone = 0;
   var tx = crearReloj(), rx = crearReloj();
   function piso() { return Math.min(ULT, Math.max(energia, tibio, datos, otro)); }
   function pon(i, por) {
@@ -116,10 +117,12 @@ export function crearEscala(o) {
     /** Lo que me cuesta abrir y pintar lo suyo. lado: el largo de lo que llega; cola: lo que espera el decodificador. oculta: la app está detrás. */
     recibe: function(now, lado, cola, oculta) {
       // F-279: detrás el sistema la frena y las imágenes se amontonan: eso no dice lo que este teléfono puede; tras un hueco, se mide de nuevo
-      var hueco = now - rAt > HUECO_MS; rAt = now; if (oculta || hueco) { rMal = rBien = -1; rx.limpia(); return; }
+      var falto = now - rAt, hueco = falto > HUECO_MS; rAt = now; if (hueco) rPone = now + Math.min(falto, RED_MS); // lo que se paró, para ponerse al día
+      if (oculta || hueco) { rMal = -1; if (oculta) rBien = -1; rx.limpia(); return; }
       var c = rx.carga(now, 0);
-      if (c > LLENO || cola > 3) {
-        rBien = -1; if (rMal < 0) { rMal = now; return; }
+      if (now >= rPone && (c > LLENO || cola > 3)) {
+        if (rMal < 0) { rMal = now; return; }
+        if (now - rMal >= MAL_MS / 2) rBien = -1; // un tropiezo más corto no borra lo que lleva bien (parte 3: 6 min en 360 por eso)
         if (now - rMal < MAL_MS || mio >= ULT) return;
         var i = 0; while (i < ULT && ESCALA[i].lado > lado) i++;
         if (now - rSubidaAt < FALLO_MS) rEspera = Math.min(OTRA_MAX_MS, rEspera * 2);
@@ -127,7 +130,8 @@ export function crearEscala(o) {
         return;
       }
       rMal = -1;
-      if (!mio || c < 0 || cola > 1) { rBien = -1; return; }
+      if (!mio) { rBien = -1; return; }
+      if (c < 0 || cola > 1) return;
       // F-279: si no está claro que lo siguiente cabe, se prueba igual, más tarde (si no puede, baja en 2 s y la próxima prueba tarda el doble): lo que tarda
       // una imagen es sobre todo espera, no tamaño, y con la cuenta sola se quedaba abajo toda la llamada
       if (rBien < 0) rBien = now;
