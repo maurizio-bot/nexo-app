@@ -43,7 +43,7 @@ const { importSrc, buildDir } = require('./srcmod');
       if (c !== viejo(f)) difs.push(JSON.stringify(f) + ' app=' + c + ' viejo=' + viejo(f));
     }
     ok('U1_llamada_igual', !difs.length, difs.slice(0, 3).join(' | '));
-    ok('U1_llamada_pregunta_a_elegir', /elegir\(/.test(cuerpo(src('ui/calls.js'), '_link(nx, preferBle) {', 1400)) && Array.isArray(E.ORDEN_LLAMADA) && E.ordenCaminos('call').join() === E.ORDEN_LLAMADA.join());
+    ok('U1_llamada_pregunta_a_elegir', /elegir\(/.test(cuerpo(src('ui/calls.js'), '_link(nx, preferBle, sinLan) {', 1400)) && Array.isArray(E.ORDEN_LLAMADA) && E.ordenCaminos('call').join() === E.ORDEN_LLAMADA.join());
   });
 
   // ---- U2: calidad.alternativa (antes: su propio bucle sobre ORDEN_ALT) ----

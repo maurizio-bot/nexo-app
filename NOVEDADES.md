@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En las videollamadas, si el Wi-Fi se queda callado un momento, la imagen sigue por la conexión directa en vez de congelarse.
+- Menos gasto de batería durante las llamadas: ya no busca caminos de más.
+</es-419>
+<it-IT>
+- Nelle videochiamate, se il Wi-Fi si blocca un attimo, l’immagine continua sulla connessione diretta invece di fermarsi.
+- Meno consumo di batteria durante le chiamate: niente più ricerche inutili.
+</it-IT>
+<en-US>
+- In video calls, if Wi-Fi goes quiet for a moment, the picture continues over the direct connection instead of freezing.
+- Less battery use during calls: no more unneeded searches.
+</en-US>
+<pt-BR>
+- Nas videochamadas, se o Wi-Fi trava por um momento, a imagem segue pela conexão direta em vez de congelar.
+- Menos gasto de bateria durante as chamadas: sem buscas desnecessárias.
+</pt-BR>
+<fr-FR>
+- En appel vidéo, si le Wi-Fi se bloque un instant, l’image continue par la connexion directe au lieu de se figer.
+- Moins de batterie utilisée pendant les appels : plus de recherches inutiles.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4065 (los mensajes ya están en el chat al abrirlo; 1-01-2027)
+
+<es-419>
 - Los mensajes que ya te avisó el teléfono están en el chat en cuanto lo abres, todos juntos.
 </es-419>
 <it-IT>
@@ -28,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Les messages déjà signalés par ton téléphone sont dans la discussion dès que tu l’ouvres, tous ensemble.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4063 (llamada a pantalla completa e imagen de la videollamada; 1-01-2027)
 

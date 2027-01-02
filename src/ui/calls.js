@@ -13,7 +13,7 @@
  * en paquetes { type:'vf', k:'v', … } solo por el mismo Wi-Fi (por Bluetooth no cabe); si el Wi-Fi se pierde en plena
  * videollamada, el vídeo se para y la voz sigue por Bluetooth.
  */
-import { porSat } from '../net/satelite.js'; import { t } from './i18n.js';
+import { porSat } from '../net/satelite.js'; import { t } from './i18n.js'; import { mudoLlega, mudoSale, mudoEmpieza } from './call_mudo.js';
 import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
@@ -163,7 +163,7 @@ export class Calls {
   // ¿Se puede llamar ahora? Devuelve el id del enlace directo (lan:nx o la dirección Bluetooth) o null
   // Wi-Fi solo si el enlace está arriba ahora (para los mensajes lan.js lo mantiene un rato tras un corte esperando a que
   // vuelva; en una llamada eso es silencio). preferBle: la voz del otro dejó de llegar por Wi-Fi → Bluetooth si está listo
-  _link(nx, preferBle) {
+  _link(nx, preferBle, sinLan) { // sinLan (call_mudo.js): el Wi-Fi está mudo y hay conexión directa
     var ble = this.ble;
     if (!ble) return null;
     var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; // conexión Bluetooth lista (no lan:/net:)
@@ -180,7 +180,7 @@ export class Calls {
     // cualquier camino. Lo de antes (preferBle: «la voz del otro dejó de llegar por Wi-Fi») sigue como red de seguridad.
     // F-255 (dueño 28-12): el enlace por Wi-Fi Aware o Wi-Fi Direct va como el Wi-Fi local; la directa por internet, solo si él va mal
     var malos = _malosDe(ble, nx), p2p = !!(this.p2p && this.p2p.ready(nx));
-    var e = elegir({ lan: !!wifi, p2p: p2p, ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: malos }, 'call'), c = e.orden[0];
+    var e = elegir({ lan: !!wifi, p2p: p2p, ble: !!bt, net: net, sin: sinLan || (preferBle && bt) ? 'lan' : undefined, malo: malos }, 'call'), c = e.orden[0];
     this._ultElegir = e;
     return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
   }
@@ -190,7 +190,7 @@ export class Calls {
     var k = /^lan:/.test(link) ? 'lan' : /^p2p:/.test(link) ? 'p2p' : /^net:/.test(link) ? 'net' : 'ble';
     if (c.camino === k) return;
     var antes = c.camino, e = this._ultElegir;
-    c.camino = k;
+    c.camino = k; if (k === 'lan') mudoEmpieza(c, Date.now());
     if (antes === 'lan') c.lanFueraAt = Date.now();
     if (!antes) return;
     c.cambiosCamino = (c.cambiosCamino || 0) + 1;
@@ -711,7 +711,7 @@ export class Calls {
     return (c.rttMs != null ? ', ida y vuelta de la voz ' + c.rttMs + ' ms' : '') + (partes.length ? ', mandado ' + partes.join(', ') : ''); // i18n-ok: texto del diagnóstico
   }
 
-  _sendPacket(bytes, kind, ya) {
+  _sendPacket(bytes, kind, ya, fijo) { // fijo: por ese enlace, sin contar como cambio de camino
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || !c.cryptoKey) return;
     // Ronda 2768: la voz del otro llega por Bluetooth → la mía también (su Wi-Fi pudo caerse sin cierre limpio). E4: salvo que el Wi-Fi
@@ -720,14 +720,14 @@ export class Calls {
     var now = Date.now(), rxBle = !!(c.rxBleAt && now - c.rxBleAt < 2000), cal = self.ble && self.ble.calidad;
     try { if (rxBle && cal && ((c.lanFueraAt && typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt)) || (typeof cal.sirve === 'function' && cal.sirve(c, now)))) rxBle = false; } catch (eB) {}
     if (rxBle && self._porAware(c.nx) && self.ble.caminos.enlace.nuevoDesde(c.lanFueraAt)) rxBle = false; // F-38: enlace recién abierto en la llamada: los dos pasan a él (si no, se seguían por Bluetooth)
-    var link = self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle);
+    var link = fijo || self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle, mudoSale(c, !!(self.p2p && self.p2p.ready(c.nx)), now, function() { var b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, now); self._sendPacket(b, 'p', false, 'lan:' + c.nx); }));
     if (!link) {
       // Se fue el Wi-Fi y aún no hay Bluetooth: buscarlo ya (sin esperar al margen de espera del Wi-Fi de lan.js)
       if (!c.seeking && self.ble && typeof self.ble._markPeerLost === 'function') { c.seeking = true; console.log('[CALL] Sin enlace: buscando por Bluetooth'); self.ble._markPeerLost(c.nx, { force: true, why: 'llamada' }); }
       return;
     }
     c.seeking = false;
-    if (kind !== 'v') self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
+    if (kind !== 'v' && !fijo) self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
     var porBt = !/^(lan|net|p2p):/.test(String(link)), vbt = porBt ? c.vozBt || (c.vozBt = crearVozBt()) : c.vozBt;
     if (kind === 'm' && !porBt) { var ml = mezclaLee(bytes); if (!ml || !ml.voz.length) return; bytes = ml.voz; kind = ''; ya = true; } // ya no va por Bluetooth: la voz que llevaba, sin perderla
     var mez = !kind && porBt ? self._mezcla(c, link) : null; if (!kind && !mez && c.vbt && c.vbt.activo()) { var rv = c.vbt.para(); if (rv) self._sendPacket(rv, '', true); } // otro camino, en espera o ya sin sitio: la voz que llevaba, primero
@@ -804,7 +804,7 @@ export class Calls {
       if (cc.seen.has(seenKey)) return;
       cc.seen.add(seenKey);
       if (cc.seen.size > 1000) cc.seen.delete(cc.seen.values().next().value);
-      cc.lastRx = Date.now();
+      cc.lastRx = Date.now(); mudoLlega(cc, via, k, cc.lastRx);
       // Ronda 2768: se sigue el camino por el que llega la voz del otro (si se le cayó el Wi-Fi sin cierre limpio, aquí
       // aún parecía arriba y la voz seguía saliendo por él: el otro dejaba de oír y cortaba a los 12 s)
       if (via && !/^(lan|net|p2p)/i.test(String(via))) cc.rxBleAt = Date.now(); else if (via) cc.rxBleAt = 0;

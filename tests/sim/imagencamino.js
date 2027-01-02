@@ -7,6 +7,8 @@
 // varios trozos: con uno que se pierda no llega entera, y con UNA que falte el decodificador de VP8 falla en la siguiente (medido en Chromium):
 //  I4  se pierde una suelta, seis veces: a B le llegan todas, en orden y sin parones, y no hace falta ninguna completa;
 //  I5  se pierde una y también las veces que se vuelve a mandar: a B no le llega ninguna que se apoye en ella hasta la completa, en ≤ 1 s.
+//  I7  (S24 y S23 1-01: la imagen parada 3 s, dos veces) el Wi-Fi deja de pasar sin cerrarse y hay conexión directa lista: la imagen sigue por ella en ≤ 1,9 s,
+//      y con el Wi-Fi bien y tropiezos de 800 ms no cambia de camino ni una vez.
 //  I6  llega un número de imagen disparatado (o que no es un número): no congela la app ni un momento.
 // Uso: node imagencamino.js <dir_build>
 'use strict';
@@ -50,10 +52,10 @@ async function boot(name, native) {
   // por qué camino sale cada trama de voz (vf): 'lan', 'net', 'p2p' o 'ble'
   const via = [];
   const bi = win.bleInterface, orig = bi._sendMessageNative.bind(bi);
-  const ctl = { tarde: 0, pierde: 0, nunca: 0, esa: null };
+  const ctl = { tarde: 0, pierde: 0, nunca: 0, esa: null, mudo: false };
   bi._sendMessageNative = function (dev, txt) {
     if (typeof txt === 'string' && txt.indexOf('"type":"vf"') >= 0) {
-      const foto = /"k":"v"/.test(txt);
+      const foto = /"k":"v"/.test(txt); if (ctl.mudo && /^lan:/.test(String(dev))) return Promise.resolve({ sent: true }); // I7: el Wi-Fi no pasa nada y nadie lo dice
       if (!foto) { const d = String(dev); via.push({ t: Date.now(), k: /^lan:/.test(d) ? 'lan' : /^net:/.test(d) ? 'net' : /^p2p:/.test(d) ? 'p2p' : 'ble' }); }
       // el camino, no la app: una imagen que tarda 400 ms más que las demás, o que se pierde
       if (foto && ctl.nunca) { const s = /"s":(\d+)/.exec(txt)[1]; if (ctl.esa === null) ctl.esa = s; if (ctl.esa === s) return Promise.resolve({ sent: true }); }
@@ -131,6 +133,17 @@ const camino = (p) => { const now = Date.now(), c = {}; p.via.filter((v) => now 
   r.I1_vuelve_s = await waitFor(() => B.media.fotos.length > desde + 5, 90000);
   const nuevas = B.media.fotos.slice(desde); const iK = nuevas.findIndex((x) => x.k);
   r.I1_primera_completa_ms = iK < 0 ? null : nuevas[iK].t - nuevas[0].t;
+  // I7: conexión directa de mentira entre los dos, lista
+  await waitFor(() => camino(A) === 'lan' && camino(B) === 'lan', 30000); await sleep(3000);
+  const une = (p, o, id) => { const c = p.win.bleInterface.calls; c.p2p = { ready: () => true, trying: () => false, bin: () => false, send: (nx, x) => { p.via.push({ t: Date.now(), k: 'p2p' }); const t = String(x); setTimeout(() => o.win.bleInterface.calls.onFrame(JSON.parse(t), 'p2p:' + id), 20); return true; }, onSignal() {}, close() {}, end() {}, start() {}, stats() { return Promise.resolve(null); } }; };
+  une(A, B, idA); une(B, A, idB);
+  const cambios = () => [A, B].map((p) => p.win.bleInterface.calls.call.cambiosCamino || 0).join();
+  const paron = (l) => l.reduce((m, x, i) => (i ? Math.max(m, x.t - l[i - 1].t) : 0), 0), c0 = cambios();
+  for (let i = 0; i < 3; i++) { A.ctl.mudo = B.ctl.mudo = true; await sleep(800); A.ctl.mudo = B.ctl.mudo = false; await sleep(2500); }
+  r.I7_tropiezos_sin_cambio = cambios() === c0;
+  desde = B.media.fotos.length; const dA = A.media.fotos.length; A.ctl.mudo = B.ctl.mudo = true; await sleep(6000); A.ctl.mudo = B.ctl.mudo = false;
+  r.I7_paron_ms = [paron(B.media.fotos.slice(desde - 1)), paron(A.media.fotos.slice(dA - 1))]; r.I7_sigue = B.media.fotos.length - desde > 20;
+  // I6, al final: deja a B esperando imágenes de muy adelante, y lo que venga después ya no le entra
   { const o = B.win.bleInterface.calls.call.vOrden, t6 = Date.now(); [3e7].forEach((s) => o.llega(s, new Uint8Array([0]))); r.I6_ms = Date.now() - t6; r.I6_malos = [NaN, -1, 1.5].every((s) => o.llega(s, new Uint8Array([0])) === false); }
   try { A.win.bleInterface.calls.hangup(); } catch (e) {}
   await sleep(1500);
@@ -144,6 +157,7 @@ const camino = (p) => { const now = Date.now(), c = {}; p.via.filter((v) => now 
   if (!(r.I5 && r.I5.completa && r.I5.en_ms <= 1000 && r.I5.pedidas === 1)) fails.push('I5');
   if (!(r.I3_ms !== null && r.I3_ms <= 1000)) fails.push('I3');
   if (!(r.I6_ms < 100 && r.I6_malos)) fails.push('I6');
+  if (!(r.I7_tropiezos_sin_cambio && r.I7_sigue && r.I7_paron_ms.every((x) => x <= 1900))) fails.push('I7');
   if (r.errores.length) fails.push('errores');
   r.resultado = fails.length ? 'FALLO' : 'OK';
   if (fails.length) r.fallan = fails;

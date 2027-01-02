@@ -61,8 +61,9 @@ export const BLE_FRENO_METHODS = {
     var t = idTs(msgId), v = t ? this._llamadasVivas() : [];
     return v.length > 0 && t >= Math.min.apply(null, v.map(function(x) { return (x.c || x.g).createdAt || 0; })) - NUEVO_ANTES_MS;
   },
-  _frenoNuevo(nexoId, msgId) {
-    if (!this._frenoEsNuevo(msgId)) return;
+  // texto: F-267, una acción oculta (también dentro de un sobre de grupo) no es un mensaje: la búsqueda espera a colgar
+  _frenoNuevo(nexoId, msgId, texto) {
+    if (!this._frenoEsNuevo(msgId) || (typeof texto === 'string' && /"type\\*":\\*"nexo_act/.test(texto))) return;
     var s = this._frenoNuevos || (this._frenoNuevos = new Map()), nx = _normId(nexoId), rel = this.relay, ya = s.has(nx);
     s.set(nx, Math.max(s.get(nx) || 0, idTs(msgId)));
     if (ya) return;
