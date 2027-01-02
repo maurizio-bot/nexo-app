@@ -93,8 +93,10 @@ export function buscaGentePon(self, panel) {
     });
   }
   var mira = function() { return buscaPide('estado').then(function(e) { var antes = chip; chip = !(e && e.chip === false); pais = (e && e.pais) || ''; if (!va) ir.disabled = !chip; if (chip && !antes) di(''); if (!chip) { ir.style.display = ''; di(t('bg_no_aqui', 'En este teléfono no se puede buscar por correo ni número. Usa su Nexbeat ID o su QR.')); } return lista(); }); };
+  // Dueño 2-01 (que sea instantáneo): al abrir esta pantalla, y al escribir, los servidores se abren ya; antes, al tocar «Buscar»
+  var listo = 0, prepara = function() { if (chip && Date.now() - listo > 60000) { listo = Date.now(); buscaPide('prepara'); } };
   inp.addEventListener('input', function() {
-    var n = ++turno; if (chip) ir.style.display = ''; if (!inp.value.trim()) return di('');
+    prepara(); var n = ++turno; if (chip) ir.style.display = ''; if (!inp.value.trim()) return di('');
     buscaLee(inp.value, pais).then(function(q) { if (n === turno && !va && chip) revisa(q); });
   });
   var busca = async function() {
@@ -110,7 +112,7 @@ export function buscaGentePon(self, panel) {
     } catch (e) { di(t('bg_luego', 'Ahora no se pudo buscar. Prueba otra vez en un momento.')); } finally { va = false; ir.disabled = false; if (bien) { ir.style.display = 'none'; var v = sale.querySelector('.nx-bg-manda, .nx-bg-nada'); if (v) v.scrollIntoView({ block: 'nearest' }); } }
   };
   ir.onclick = busca; inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') busca(); });
-  buscaOye(lista); self._buscaGenteMira = mira; mira();
+  buscaOye(lista); self._buscaGenteMira = function() { return mira().then(prepara); }; mira();
 }
 
 // ===== F-222 (dueño 27-12): «Con su Nexbeat ID» en «Agregar contactos». Al escribir el ID (o su enlace) se ve quién es, con la MISMA tarjeta que

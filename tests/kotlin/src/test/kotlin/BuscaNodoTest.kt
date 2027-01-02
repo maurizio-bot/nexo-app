@@ -165,6 +165,14 @@ class BuscaNodoTest {
         // la misma red, sin nada nuevo que decir, no corta ni reabre
         val n = rele.cs.size; ana.n.red("datos", false); llegan(); assertEquals(n, rele.cs.size); ana.n.red("datos", true); llegan(); assertEquals(n, rele.cs.size); ana.n.red("wifi", false); llegan(); assertTrue(rele.cs.size > n, "otra red: lo de la vieja está muerto")
     }
+    @Test fun `N22 al abrir la pantalla de buscar ya se conecta, la busqueda se queda esas conexiones, y sin buscar se cierran a los 2 minutos`() {
+        aparece("numero"); pasa(2); fun de(q: String) = rele.cs.filter { it.de == q }
+        assertTrue(ana.pide("prepara").getBoolean("ok")); ana.corre(); val c = de("ana").single(); assertFalse(c.cerrado); assertEquals(0, c.mando); assertEquals(0, rele.evs.size, "aún no se pregunta nada")
+        ana.pide("prepara"); ana.corre(); assertEquals(1, de("ana").size, "una vez")
+        busca("numero"); ana.corre(); assertEquals(1, de("ana").size, "por la misma"); assertEquals(1, c.mando); llegan(); assertEquals(1, hay().length())
+        ana.disco.clear(); mueren(); rele.cs.clear(); ana.pide("prepara"); ana.corre(); pasa(1); assertFalse(de("ana").single().cerrado); pasa(2); assertTrue(de("ana").all { it.cerrado }, "sin buscar, se cierran"); pasa(3); assertEquals(1, de("ana").size)
+        ana.chipVale = false; assertFalse(ana.pide("prepara").getBoolean("ok")); ana.corre(); assertEquals(1, de("ana").size, "este teléfono no puede buscar")
+    }
     @Test fun `N17 si no pudo bajar la lista de Google, vuelve a probar al minuto y no a la hora`() {
         beto.fallaLista = 2; ana.fallaLista = 1; aparece("numero"); busca("numero"); pasa(6); assertEquals(1, hay().length()); val t = beto.trazas.joinToString("\n") + ana.trazas.joinToString("\n")
         assertTrue("lista de Google: no se pudo" in t && "llegó una pregunta" in t && "respuesta: encontrada" in t, t); assertFalse("gmail" in t || base in t, "lo que se busca no va al registro")

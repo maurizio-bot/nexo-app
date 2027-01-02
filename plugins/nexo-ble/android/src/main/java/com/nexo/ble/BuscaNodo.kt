@@ -93,7 +93,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         if (synchronized(redes) { parada }) return
         trasRed(); if (sinRed) return tel.otraVez(60_000L)
         val t = tel.hora(); paso("escucha") { escucha(t) }
-        if (tel.busca) paso("buzones") { buzones(t) }
+        if (tel.busca) paso("buzones") { buzones(t); previo(t) }
         paso("relés") { synchronized(redes) { redes.values.toList() }.forEach { it.mantiene() } }
         val si = encendidas().isNotEmpty()
         if (si || tel.busca) paso("contesta") { val nueva = synchronized(redes) { redes.isNotEmpty() } && bajaLista(t); if (nueva || repaso == 0L || t.el - repaso >= HORA_MS) { repaso = t.el; if (si) recibe.repasa(t); trato.limpia(t) }
@@ -142,15 +142,24 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         paso("limpieza") { caja.limpiaLlaves(pideTopes, t) }
         val at = t.el; buzonesAt = at; var faltan = false
         val l = mia.buzones(t) { faltan = true }.map { Pair(it.clase, BuscaRed.Oye(Secp256k1.hex(it.rid), Secp256k1.hex(it.pub), it.sk)) } + trato.buzones(t).map { Pair(it.clase, BuscaRed.Oye(SI + it.que, Secp256k1.hex(it.pub), it.sk)) }
-        for (c in CLASES) pon(MIAS + c, l.filter { it.first == c }.map { it.second }) { que, x -> if (que.startsWith(SI)) { val r = trato.aceptacion(que.substring(SI.length), x, tel.hora()); if (r) { buzonesAt = 0L; tel.cambio() }; r } else respondio(que, x) }
+        for (c in CLASES) l.filter { it.first == c }.map { it.second }.let { o -> if (o.isNotEmpty()) hereda(MIAS + c); pon(MIAS + c, o, ::alMio) }
         if (faltan && buzonesAt == at) buzonesAt = 0L
     }
+    private fun alMio(que: String, x: String): Boolean = if (que.startsWith(SI)) { val r = trato.aceptacion(que.substring(SI.length), x, tel.hora()); if (r) { buzonesAt = 0L; tel.cambio() }; r } else respondio(que, x)
+    /** Se abrió la pantalla de buscar (dueño 2-01: que sea instantáneo): las conexiones se abren ya, con una llave de usar y tirar que no dice nada de mí, y la primera búsqueda se las
+     *  queda. Sin búsqueda, a los 2 minutos se cierran. La comprobación del chip no se adelanta: va atada a cada pregunta. */
+    @Volatile private var previoAt = 0L
+    private fun previo(t: BuscaHora) {
+        val hace = previoAt != 0L && t.el - previoAt < PREVIO_MS; if (!hace) { previoAt = 0L; return pon(PREVIO, emptyList(), ::alMio) }
+        if (synchronized(redes) { PREVIO !in redes && CLASES.none { MIAS + it in redes } }) NetBg.randomSk().let { sk -> pon(PREVIO, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk)), ::alMio) }
+    }
+    private fun hereda(k: String) = synchronized(redes) { if (k !in redes) redes.remove(PREVIO)?.let { redes[k] = it; previoAt = 0L } }
     /** Un sí que falta por mandar de una clase que ya no se escucha: por una conexión con una llave de usar y tirar. */
     private fun salidas(t: BuscaHora) { val faltan = trato.porSalir(t); for (c in CLASES) {
         val hace = c in faltan && synchronized(redes) { c !in redes }
         if (!hace) pon(SOLO + c, emptyList()) { _, _ -> true } else if (synchronized(redes) { SOLO + c !in redes }) NetBg.randomSk().let { sk -> pon(SOLO + c, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk))) { _, _ -> true } } } }
     private fun pon(k: String, oye: List<BuscaRed.Oye>, llega: (String, String) -> Boolean) {
-        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, { mia.abrio(); trato.abrio(); mira() }, ::mira, if (k.startsWith(MIAS)) BuscaRed.RELES_BUSCA else BuscaRed.RELES) } }
+        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, { mia.abrio(); trato.abrio(); mira() }, ::mira, if (k.startsWith(MIAS) || k == PREVIO) BuscaRed.RELES_BUSCA else BuscaRed.RELES) } }
         if (oye.isEmpty()) r?.cierra() else r?.escucha(oye)
     }
     private fun respondio(rid: String, contenido: String): Boolean { val x = mia.llega(Secp256k1.unhex(rid), contenido, tel.hora()); tel.traza("búsquedas: llegó una respuesta: ${x.como}"); if (x.como == BuscaMia.ENCONTRADA) tel.cambio(); return x.como != BuscaMia.LUEGO }
@@ -169,7 +178,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         val no = NO(); val una = java.util.concurrent.atomic.AtomicBoolean(); lateinit var sale: (JSONObject) -> Unit
         sale = { r -> if (una.compareAndSet(false, true)) { synchronized(esperan) { esperan.remove(sale) }; contesta(r) } }; synchronized(esperan) { esperan.add(sale) }
         if (synchronized(redes) { parada }) return sale(no)
-        val f = { val r = try { hace(que, o) } catch (e: Throwable) { tel.nota("búsquedas, $que: ${e.javaClass.simpleName}"); no }; sale(r); if (que in CAMBIAN) { if (que != "ajustes" && que != "elige") buzonesAt = 0L; mira() } }
+        val f = { val r = try { hace(que, o) } catch (e: Throwable) { tel.nota("búsquedas, $que: ${e.javaClass.simpleName}"); no }; sale(r); if (que in CAMBIAN) { if (que != "ajustes" && que != "elige" && que != "prepara") buzonesAt = 0L; mira() } }
         if (!(if (que in LENTAS) tel.lento(f) else tel.rapido(f))) sale(no)
     }
     private val esperan = LinkedHashSet<(JSONObject) -> Unit>(); private fun NO() = JSONObject().put("como", BuscaPide.NO_PUDO).put("ok", false)
@@ -188,6 +197,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         "recogido" -> r.put("ok", trato.recogido(o.getString("ref")))
         "ajustes" -> r.put("ok", ajusta(o, t))
         "elige" -> r.put("ok", elige(o.getString("clase"), t))
+        "prepara" -> { previoAt = if (tel.busca && tel.chip() == true) t.el else 0L; r.put("ok", previoAt != 0L) }
         "google" -> return tel.google(o.optInt("nuevas") == 1) ?: r.put("ok", false)
         else -> r.put("ok", false)
     }; return r }
@@ -231,10 +241,10 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     override fun avisa(acepta: Boolean, id: String, nombre: String) { try { tel.aviso(acepta, id, nombre) } finally { tel.cambio() } }
 
     companion object {
-        private const val DIA_MS = 86_400_000L; private const val HORA_MS = 3_600_000L; private const val MIAS = "m:"; private const val SOLO = "s:"; private const val PUERTA = "p|"; private const val SI = "a|"
+        private const val DIA_MS = 86_400_000L; private const val HORA_MS = 3_600_000L; private const val MIAS = "m:"; private const val SOLO = "s:"; private const val PREVIO = "p:"; private const val PREVIO_MS = 120_000L; private const val PUERTA = "p|"; private const val SI = "a|"
         private val CLASES = listOf("correo", "numero"); private val BASE = Regex("[0-9a-f]{64}"); private val MES = Regex("\\d{4}-\\d\\d")
         /** Usan el chip, internet o lo que cada rato está usando. */
-        private val LENTAS = setOf("busca", "ajustes", "elige", "google"); private val CAMBIAN = setOf("busca", "cierra", "firma", "recogido", "ajustes", "elige")
+        private val LENTAS = setOf("busca", "ajustes", "elige", "google"); private val CAMBIAN = setOf("busca", "cierra", "firma", "recogido", "ajustes", "elige", "prepara")
         private fun a64(x: ByteArray) = Base64.getEncoder().encodeToString(x)
         private fun un(s: String) = Base64.getDecoder().decode(s)
     }

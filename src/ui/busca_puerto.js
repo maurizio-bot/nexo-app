@@ -5,6 +5,7 @@
  * Contrato con el nativo, un solo método: NexoBLE.buscaGente({ que, … }) →
  *  que:'estado'  → { chip: bool, pais: 'MX', correo: bool, numero: bool, mio: { correo, numero } }   chip = este teléfono puede buscar (sin él: aún no se sabe); correo/numero = ya se eligió con qué me encuentran; mio = cuáles, para calcular sus bases
  *  que:'busca', clase, base (64 hex), mes ('AAAA-MM'), valor → { como: 'nueva'|'ya'|'pronto'|'mañana'|'otro mes'|'no aquí'|'no pudo', rid, faltaMs, mes }
+ *  que:'prepara' → { ok: bool }      se abrió la pantalla de buscar: los servidores se abren ya, y la búsqueda sale por ellos. Sin buscar, a los 2 minutos se cierran
  *  que:'lista'   → { l: [{ rid, clase, valor, hay: [{ n, nombre, foto (b64), enviada: bool }] }] }   las búsquedas abiertas; de esa persona, solo su nombre y su foto
  *  que:'manda', rid, n, k (mi llave), nombre, foto (b64) → { ref, dato (b64, a firmar) } | { ok: true } si ya se mandó | { ok: false }
  *  que:'acepta', suK, k, nombre → { ref, dato } | { ok: false, falta: 'solicitud' (ya caducó) | 'testigo' (aún no se tiene el de Google) }
