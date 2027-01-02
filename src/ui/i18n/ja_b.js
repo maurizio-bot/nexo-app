@@ -364,6 +364,7 @@ export default {
   pri_saludo: "やあ！Nexbeat 始めたよ 👋",
   pri_espera_t: "{name} さんが待っています",
   pri_avisado_t: "完了。{name} さんにお知らせしました",
+  pri_sin_net: "インターネットがありません。つながり次第、{name} さんにお知らせします。",
   pri_espera_s: "Nexbeat に招待されました。タップするとつながります。",
   pri_hablar: "{name} さんと話す",
   pri_luego: "あとで",

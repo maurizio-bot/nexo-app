@@ -3,6 +3,8 @@
 //      siguiente era a los 15 s (a quien acaba de invitar no le llegaba nada en ese rato)
 //  P3  a quien instala por un enlace, «Ana te está esperando» le sale enseguida, no a los 4 s de ver la lista
 //  P2  «Hablar con Ana» tocado sin internet todavía: la solicitud sale en cuanto lo hay, no al cabo de 3 s fijos
+//  P4  sin internet lo dice (antes, «Conectando con Ana…» hasta un minuto y el botón muerto) y deja irse: la solicitud sale sola al volver la red
+//  P5  Ana lo acepta cuando él ya está en su lista: sale un letrero, y al tocarlo se abre su chat con el saludo listo (antes, nada)
 // Uso: node primerinternet.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -64,9 +66,15 @@ const ready = (p) => waitFor(() => p.win.NEXO && p.win.NEXO.initialized && p.bi,
   await waitFor(() => !!$(L, 'nexo-name-input'), 3000); const nin = $(L, 'nexo-name-input'); if (nin) { nin.value = 'Luis'; nin.dispatchEvent(new L.win.Event('input', { bubbles: true })); click(L, $(L, 'nexo-name-ok')); }
   await waitFor(() => /Conectando con/.test(txt(L, 'nx-espera')), 5000); await sleep(400); r.P2_esperando = $(L, 'nx-espera-ok').disabled === true;
   const sale = net.sendRequest.bind(net); let cuando = 0; net.sendRequest = function() { const p = sale.apply(null, arguments); p.then(() => { cuando = cuando || Date.now(); }, () => {}); return p; };
+  r.P4_lo_dice = await waitFor(() => /No hay internet/.test(txt(L, 'nx-espera')) && /Ana/.test(txt(L, 'nx-espera')), 7000); const no = $(L, 'nx-espera-no'); r.P4_deja_irse = !!no && no.style.display !== 'none';
+  click(L, no); await sleep(300); r.P4_se_va = !$(L, 'nx-espera');
   const t0 = Date.now(); hay = true; await waitFor(() => cuando, 15000); r.P2_sale_s = cuando ? (cuando - t0) / 1000 : null;
+  const idL = L.bi.localNexoId.toLowerCase(); await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idL), 15000); await sleep(3500); try { await A.bi.acceptRequest(idL); } catch (e) {}
+  const pq = L.win.document.createElement('div'); pq.id = 'nexo-permisos'; L.win.document.body.append(pq); await waitFor(() => (L.win.vaultLoadContacts() || []).some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === idA), 20000); await sleep(1500); r.P5_no_tapa = !$(L, 'nx-pri-toast') || !/te aceptó/.test(txt(L, 'nx-pri-toast')); pq.remove();
+  r.P5_letrero = await waitFor(() => /Ana te aceptó/.test(txt(L, 'nx-pri-toast')), 20000); click(L, $(L, 'nx-pri-toast'));
+  r.P5_abre_con_saludo = await waitFor(() => { const c = L.win.NEXO.app && L.win.NEXO.app.activeContact; return !!c && String(c.nexoId || c.id || '').toLowerCase() === idA && /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''); }, 6000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.P1_internet_s !== null && r.P1_internet_s < 3 && r.P2_esperando && r.P2_sale_s !== null && r.P2_sale_s < 1.5 && r.P3_espera_s < 2.5 && !r.errores.length;
+  const ok = r.P1_internet_s !== null && r.P1_internet_s < 3 && r.P2_esperando && r.P2_sale_s !== null && r.P2_sale_s < 1.5 && r.P3_espera_s < 2.5 && r.P4_lo_dice && r.P4_deja_irse && r.P4_se_va && r.P5_no_tapa && r.P5_letrero && r.P5_abre_con_saludo && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRIMERINTERNET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_primerinternet.txt'), logs.join('\n')); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('PRIMERINTERNET ' + JSON.stringify({ prueba: 'primerinternet', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); process.exit(1); });

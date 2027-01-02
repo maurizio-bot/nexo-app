@@ -364,6 +364,7 @@ export default {
   pri_saludo: "Hi! Ich bin jetzt auf Nexbeat 👋",
   pri_espera_t: "{name} wartet auf dich",
   pri_avisado_t: "Erledigt, wir haben {name} Bescheid gegeben",
+  pri_sin_net: "Kein Internet. Sobald es wieder da ist, geben wir {name} Bescheid.",
   pri_espera_s: "Du wurdest zu Nexbeat eingeladen. Tippe und ihr seid verbunden.",
   pri_hablar: "Mit {name} schreiben",
   pri_luego: "Später",

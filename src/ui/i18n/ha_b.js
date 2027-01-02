@@ -349,6 +349,7 @@ export default {
   pri_saludo: "Sannu! Ina Nexbeat yanzu 👋",
   pri_espera_t: "{name} yana jiran ka",
   pri_avisado_t: "An gama, mun sanar da {name}",
+  pri_sin_net: "Babu intanet. Da zarar ta dawo, za mu sanar da {name}.",
   pri_espera_s: "Ya gayyace ka zuwa Nexbeat. Taɓa, sai ku haɗu.",
   pri_hablar: "Yi magana da {name}",
   pri_luego: "Anjima",

@@ -11,6 +11,7 @@
 import { guiaAviso } from './guia_chat.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
+import { avisosAntesDeInvitar } from './permisos_fila.js'; // F-269
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: mi clave va en el enlace
 import { sha256 } from '@noble/hashes/sha2.js'; // S19 (P-30): el secreto no se guarda en claro
 
@@ -164,7 +165,7 @@ export function shareInvite(target, myId, myName, cerca) { // cerca (F-227): a q
   return conNombre(null, t('name_gate_invitar', 'Antes de invitar, pon tu nombre: así sabe quién le escribe.')).then(function(ok) {
     if (!ok) return null;
     var bi = (typeof window !== 'undefined') && window.bleInterface;
-    return _shareInvite(target, myId, (bi && bi.localDeviceName) || myName, cerca);
+    return avisosAntesDeInvitar().then(function() { return _shareInvite(target, myId, (bi && bi.localDeviceName) || myName, cerca); });
   });
 }
 function _shareInvite(target, myId, myName, cerca) {

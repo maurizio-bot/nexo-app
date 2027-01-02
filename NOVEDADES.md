@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al invitar a alguien, Nexbeat te pide permiso para avisarte cuando llegue.
+- Si no hay internet, te lo dice y avisa a tu amigo en cuanto vuelve.
+- Cuando te aceptan, sale un letrero para empezar a hablar.
+</es-419>
+<it-IT>
+- Quando inviti qualcuno, Nexbeat ti chiede il permesso di avvisarti quando arriva.
+- Se non c’è internet, te lo dice e avvisa il tuo amico appena torna.
+- Quando ti accettano, appare un avviso per iniziare a parlare.
+</it-IT>
+<en-US>
+- When you invite someone, Nexbeat asks permission to let you know when they arrive.
+- If there is no internet, it tells you and lets your friend know as soon as it is back.
+- When someone accepts you, a notice lets you start talking.
+</en-US>
+<pt-BR>
+- Ao convidar alguém, o Nexbeat pede permissão para avisar quando a pessoa chegar.
+- Sem internet, ele diz isso e avisa seu amigo assim que voltar.
+- Quando aceitam você, aparece um aviso para começar a conversar.
+</pt-BR>
+<fr-FR>
+- Quand tu invites quelqu’un, Nexbeat demande l’autorisation de te prévenir à son arrivée.
+- Sans internet, il te le dit et prévient ton ami dès que ça revient.
+- Quand on t’accepte, un avis te permet de commencer à parler.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4067 (la imagen sigue si el Wi-Fi se calla; 1-01-2027)
+
+<es-419>
 - En las videollamadas, si el Wi-Fi se queda callado un momento, la imagen sigue por la conexión directa en vez de congelarse.
 - Menos gasto de batería durante las llamadas: ya no busca caminos de más.
 </es-419>
@@ -33,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En appel vidéo, si le Wi-Fi se bloque un instant, l’image continue par la connexion directe au lieu de se figer.
 - Moins de batterie utilisée pendant les appels : plus de recherches inutiles.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4065 (los mensajes ya están en el chat al abrirlo; 1-01-2027)
 

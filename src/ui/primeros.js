@@ -50,8 +50,9 @@ function _nameOf(nx) {
 function _toast(txt, ms) {
   try {
     var d = _el('div', '', txt); d.id = 'nx-pri-toast'; d.setAttribute('role', 'status');
-    ponLetrero(d, ms);
+    ponLetrero(d, ms); return d;
   } catch (e) {}
+  return null;
 }
 
 /** ¿Sigue la bienvenida (de la portada al primer chat, 3 días como mucho)? Mientras, nada de preguntas que no hagan falta ya. */
@@ -175,6 +176,14 @@ export function portadaGate(checkGranted) {
 
 // ── INVITACIÓN (#2/#3/#7) ──────────────────────────────────────────────────────────────────────────────────────────────────
 var _pending = null, _nameReady = false;
+// F-269: la solicitud que espera internet. Si cierran la app antes de que vuelva, al abrirla sale otra vez «Ana te está esperando» (el enlace vale 7 días)
+var K_INV = 'nexbeat_invitacion_espera', INV_MS = 7 * 86400000, SIN_NET_MS = 4000;
+function _guardaInv(inv) { try { if (inv) localStorage.setItem(K_INV, JSON.stringify({ i: inv, at: Date.now() })); else localStorage.removeItem(K_INV); } catch (e) {} }
+export function invitacionEnEspera() {
+  var g = null; try { g = JSON.parse(localStorage.getItem(K_INV) || 'null'); } catch (e) {}
+  if (!g || !g.i) return false; _guardaInv(null);
+  return Date.now() - g.at < INV_MS && !_pending ? invitacionLlego(g.i) : false;
+}
 /** Llegó una invitación (enlace tocado o desde Play). Si el nombre ya está, la pantalla sale ya; si no, al confirmarlo. */
 export function invitacionLlego(d) {
   var id = _nid(d && d.id);
@@ -221,7 +230,7 @@ function _showEspera() {
   var go = _el('button', 'nx-pri-btn', t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, put)); go.id = 'nx-espera-ok';
   var later = _el('button', 'nx-pri-ghost', t('pri_luego', 'Luego')); later.id = 'nx-espera-no';
   box.append(go, later);
-  var done = false, timer = null;
+  var done = false, sigue = false, timer = null; // sigue: se fue a sus chats sin internet; la solicitud sale sola al volver
   function close() { done = true; clearTimeout(timer); window.removeEventListener('nexo:ble:reqAccepted', onAcc); if (ov.parentNode) ov.parentNode.removeChild(ov); }
   function onAcc(e) {
     var d = (e && e.detail) || {};
@@ -239,23 +248,29 @@ function _showEspera() {
     sub.textContent = t('pri_conectando', 'Conectando con {name}…').replace(/\{name\}/g, put);
     window.addEventListener('nexo:ble:reqAccepted', onAcc);
     // Recién instalada, el internet de Nexbeat tarda unos segundos en conectar: si aún no hay, se reintenta solo (hasta ~1 min)
-    var tries = 0;
+    var tries = 0, sinRed = function() { return !(bi.net && bi.net.online()); };
+    timer = setTimeout(function() {
+      if (done || !sinRed()) return;
+      _guardaInv(inv); sub.textContent = t('pri_sin_net', 'No hay internet. En cuanto vuelva, le avisamos a {name}.').replace(/\{name\}/g, put);
+      later.textContent = t('pri_ir_chats', 'Ir a mis chats'); later.style.display = ''; later.className = 'nx-pri-btn'; go.style.display = 'none'; later.onclick = function() { sigue = true; close(); }; // «Hablar con…» no hacía nada sin internet
+    }, SIN_NET_MS);
     var attempt = function() {
       return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x, inv.name)).catch(function(err) {
-        if (done || !(err && err.code === 'NET_DOWN') || ++tries > 20) throw err;
-        return new Promise(function(res) { var t0 = Date.now(); (function mira() { if (done || Date.now() - t0 >= 3000 || (bi.net && bi.net.online())) res(); else setTimeout(mira, 200); })(); }).then(attempt); // F-269: en cuanto hay internet, no a los 3 s
+        if ((done && !sigue) || !(err && err.code === 'NET_DOWN') || (!sinRed() && ++tries > 20)) throw err; // sin internet se espera lo que haga falta
+        return new Promise(function(res) { var t0 = Date.now(); (function mira() { if ((done && !sigue) || Date.now() - t0 >= 3000 || (bi.net && bi.net.online())) res(); else setTimeout(mira, 200); })(); }).then(attempt); // F-269: en cuanto hay internet, no a los 3 s
       });
     };
     attempt().then(function(res) {
+      clearTimeout(timer); _guardaInv(null); later.style.display = 'none'; go.style.display = '';
       saludoPendiente(inv.id); // F-94: el saludo, también si la acepta con esta pantalla ya cerrada
       // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
-      if (done) return;
+      if (done) { if (sigue) _toast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put), 6000); return; }
       sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
       if (!(res && res.cerca === 'falta')) tit.textContent = t('pri_avisado_t', 'Listo, ya le avisamos a {name}').replace(/\{name\}/g, put); // F-269: ya es uno quien espera
       go.disabled = false; go.textContent = t('pri_ir_chats', 'Ir a mis chats');
       go.onclick = function() { close(); };
     }).catch(function(err) {
-      window.removeEventListener('nexo:ble:reqAccepted', onAcc);
+      clearTimeout(timer); _guardaInv(null); go.style.display = ''; later.className = 'nx-pri-ghost'; window.removeEventListener('nexo:ble:reqAccepted', onAcc);
       sub.textContent = (err && err.message) || t('pri_espera_err', 'No se pudo conectar ahora. Inténtalo desde «Agregar contactos».');
       go.disabled = false; later.style.display = ''; go.textContent = t('pri_reintentar', 'Reintentar');
       if (err && err.bloqueado) { // F-104: esta pantalla tapa las hojas: se desbloquea con su propio botón, y ya se puede volver a tocar
@@ -360,6 +375,15 @@ export function primerosInstall() {
     var bi = _bi(), nm = _nameOf(nx); if (!nm || !bi || typeof bi._bleReadyFor !== 'function' || !bi._bleReadyFor(nx)) return;
     import('./prueba_sin_net.js').then(function(m) { prueba = m; if (abierto() === nx) m.pruebaSinNet(nx, nm); }).catch(function() {});
   };
+  // F-269: lo aceptaron con su lista a la vista: se dice, y tocando el letrero se abre su chat (con «X te está esperando» abierta, se abre solo)
+  var aceptado = function(d) {
+    if (!d.id || document.getElementById('nx-espera') || abierto()) return;
+    if (document.getElementById('nexo-permisos')) { setTimeout(function() { aceptado(d); }, 500); return; } // nunca encima de una pregunta
+    var quien = function() { return nombreO(d.name || _nameOf(d.id)); }, x = _toast(t('add_accepted', '{name} te aceptó. Ya están conectados.').replace(/\{name\}/g, quien), 8000); if (!x) return;
+    var b = _el('div', '', t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, quien)); b.style.cssText = 'margin-top:8px;padding:10px;border-radius:12px;background:rgba(0,0,0,.28);text-align:center;font-weight:700;'; x.append(b);
+    x.onclick = function() { x.remove(); _openChat(_nid(d.id)); };
+  };
+  window.addEventListener('nexo:ble:reqAccepted', function(e) { aceptado((e && e.detail) || {}); });
   window.addEventListener('nexo:ble:linkChange', miraPrueba); window.addEventListener('nexo:ble:peerReady', miraPrueba);
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(miraPrueba, 600); }); window.addEventListener('nexo:ble:closeChat', function() { setTimeout(miraPrueba, 0); });
   window.addEventListener('nexo:ble:messageReceived', function(e) {

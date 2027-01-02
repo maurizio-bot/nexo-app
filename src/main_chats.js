@@ -34,7 +34,7 @@ import { cercanosInstall } from './ui/cercanos.js'; // D-17
 import { saludaVideoInstall } from './ui/saluda_video.js'; // F-281
 import { tecleaSeguroInstall } from './ui/teclea_seguro.js';
 import { estadosLineaInstall } from './ui/estados_linea.js'; import { pistaOpcionesInstall } from './ui/pista_opciones.js'; // F-103
-import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
+import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, invitacionEnEspera, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
 import { buscaTarjeta } from './ui/busca_ajustes.js'; import { buscaTratoPon } from './ui/busca_trato.js';
@@ -519,7 +519,7 @@ async function initializeNexoApp() {
       loadDisplayName().then(function() { applyDisplayName(window.bleInterface); return _permisos; }).then(function() {
         notifBannerInit(); buscaTarjeta(); // F-165 (apagado)
         if (_nuevo) { primeraVezHecha(); _finBienvenida(); }
-        var sigue = function() { trasElNombre(); _guiaVista(); };
+        var sigue = function() { invitacionEnEspera(); trasElNombre(); _guiaVista(); };
         if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue();
       }).catch(function() {});
     }, _nuevo ? 1200 : 4000); // F-269: recién instalada no hay nada más que esperar

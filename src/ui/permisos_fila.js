@@ -124,7 +124,7 @@ function _fila(pl, pasos, vendor, seguido, fin) {
 
 // F-269 (dueño 29-12: «que no salgan todos de golpe»): en una cuenta nueva, al arrancar solo sale el del Bluetooth; cada uno de los demás, en el momento
 // en que se entiende para qué es, y una sola vez. A quien ya tenía la app no le cambia nada.
-//   avisos: al mandar la primera solicitud o el primer mensaje, o si alguien escribe antes; si no pasó nada, al abrir la app por segunda vez
+//   avisos: al invitar (avisosAntesDeInvitar), al mandar la primera solicitud o el primer mensaje, o si alguien escribe antes; si no pasó nada, al abrir la app por segunda vez
 //   segundo plano: cuando ya hubo mensajes de ida y vuelta
 //   pantalla completa y sobre otras apps: después de la primera llamada que se contestó
 var K_MOMENTOS = 'nexbeat_permisos_momentos', CUANDO = { avisos: ['notifications'], fondo: ['battery'], llamada: ['fullScreen', 'overlay'] }, TRAS_MS = 1500;
@@ -138,6 +138,12 @@ export function permisoMomento(cual) {
   m[cual] = 1; _momPon(m);
   _pidiendo = (_pidiendo || Promise.resolve()).then(function() { return _enFila(CUANDO[cual], false); }).catch(function() {});
   return _pidiendo;
+}
+/** Antes de irse a otra app a mandar su primera invitación: los avisos. Sin ellos, la solicitud de su amigo llega callada y nadie la acepta. Si no hay
+ *  nada que pedir, o algo tapa la pantalla, no se espera. */
+export function avisosAntesDeInvitar() {
+  var p = permisoMomento('avisos');
+  return Promise.race([p, new Promise(function(si) { setTimeout(function() { if (!document.getElementById('nexo-permisos')) si(); }, 700); })]);
 }
 var _puestos = false;
 export function permisosMomentosInstall() {

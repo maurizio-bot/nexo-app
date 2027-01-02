@@ -349,6 +349,7 @@ export default {
   pri_saludo: "হ্যালো! আমি এখন Nexbeat-এ 👋",
   pri_espera_t: "{name} আপনার অপেক্ষায় আছেন",
   pri_avisado_t: "হয়ে গেছে, আমরা {name}-কে জানিয়েছি",
+  pri_sin_net: "ইন্টারনেট নেই। ফিরে এলেই আমরা {name}-কে জানাব।",
   pri_espera_s: "তিনি আপনাকে Nexbeat-এ ডেকেছেন। একবার চাপলেই যুক্ত হবেন।",
   pri_hablar: "{name}-এর সঙ্গে কথা বলুন",
   pri_luego: "পরে",

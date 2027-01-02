@@ -351,6 +351,7 @@ export default {
   pri_saludo: "Bonjou! Mwen sou Nexbeat kounye a 👋",
   pri_espera_t: "{name} ap tann ou",
   pri_avisado_t: "Fini, nou avèti {name}",
+  pri_sin_net: "Pa gen entènèt. Kou li tounen, n ap avèti {name}.",
   pri_espera_s: "Li envite w sou Nexbeat. Peze epi nou konekte.",
   pri_hablar: "Pale ak {name}",
   pri_luego: "Pita",

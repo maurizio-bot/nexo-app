@@ -37,6 +37,8 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubb
   r.v1_aviso = await wait(() => !bi.isScanning && !!doc.querySelector('#ble-new-device .nx-add-empty'), 25);
   if (!r.v1_aviso) r.dbg = [bi.isScanning, bi._autoScanActive, bi._userScanWanted - Date.now(), bi._userScanEmptyAt, doc.getElementById('ble-new-device').innerHTML.slice(0, 120)];
   r.v1_botones = !!doc.querySelector('#ble-new-device .nx-add-empty-retry') && !!doc.querySelector('#ble-new-device .nx-add-empty-invite');
+  // F-269: un solo mensaje (antes, a la vez, «Toca «Buscar» para encontrar…»)
+  r.v1_uno_solo = !Array.from(doc.querySelectorAll('#ble-panel .ble-empty')).some((e) => e.style.display !== 'none' && /Toca «Buscar»/.test(e.textContent));
   // V2: Reintentar → busca otra vez y el aviso se va
   click(win, doc.querySelector('#ble-new-device .nx-add-empty-retry'));
   r.v2_busca = await wait(() => bi.isScanning, 5);
@@ -45,7 +47,7 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubb
   win.localStorage.setItem('nexo_bt_skipped', '1');
   bi.renderNewDeviceBar();
   r.v3_aviso = !!doc.querySelector('#ble-new-device .nx-add-nobt') && !!doc.querySelector('#ble-new-device .nx-add-nobt-btn');
-  r.resultado = (r.v1_aviso && r.v1_botones && r.v2_busca && r.v2_sin_aviso && r.v3_aviso) ? 'OK' : 'FALLO';
+  r.resultado = (r.v1_aviso && r.v1_botones && r.v1_uno_solo && r.v2_busca && r.v2_sin_aviso && r.v3_aviso) ? 'OK' : 'FALLO';
   fs.writeFileSync(path.join(__dirname, 'last_logs_agregarvacio.txt'), logs.join('\n'));
   console.log('AGREGARVACIO ' + JSON.stringify(r));
   process.exit(0);

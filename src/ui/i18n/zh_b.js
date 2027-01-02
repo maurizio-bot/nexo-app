@@ -364,6 +364,7 @@ export default {
   pri_saludo: "嗨！我现在在用 Nexbeat 👋",
   pri_espera_t: "{name} 在等你",
   pri_avisado_t: "好了，已通知 {name}",
+  pri_sin_net: "没有网络。恢复后我们会立即通知 {name}。",
   pri_espera_s: "对方邀请你加入 Nexbeat。点一下就能连接。",
   pri_hablar: "和 {name} 聊天",
   pri_luego: "稍后",

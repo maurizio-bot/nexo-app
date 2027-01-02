@@ -147,7 +147,7 @@ export const BLE_UI_METHODS = {
     hint.className = 'ble-empty';
     hint.textContent = this.isScanning ? t('add_near_list_on', 'Los teléfonos que encuentre aparecerán aquí.')
       : t('add_near_list_off', 'Toca «Buscar» para encontrar teléfonos con Nexbeat cerca. Tus contactos están en Chats.');
-    hint.style.display = this._conFilas ? 'none' : ''; // solo con la lista vacía (renderNewDeviceBar dice si hay filas)
+    hint.style.display = this._conFilas || (!this.isScanning && this._userScanEmptyAt) ? 'none' : ''; // solo con la lista vacía (renderNewDeviceBar dice si hay filas) y sin el aviso de add_empty.js
     list.appendChild(hint);
   },
   toggleVisibility() {
@@ -859,7 +859,7 @@ export const BLE_UI_METHODS = {
     var fresh = anonRows.filter(function(a) { return !a.waiting; }).length;
     if (newDevices.length === 0 && fresh === 0) {
       var emptyNote = (this.elements.panel && this.elements.panel.classList.contains('active')) ? addEmptyNote(this) : null; // 04-12
-      if (emptyNote) { bar.style.display = 'flex'; bar.style.flexDirection = 'column'; bar.innerHTML = ''; bar.appendChild(emptyNote); return; }
+      if (emptyNote) { var pista = this.elements.contactsList && this.elements.contactsList.querySelector('.ble-empty'); if (pista && emptyNote.className === 'nx-add-empty') pista.style.display = 'none'; bar.style.display = 'flex'; bar.style.flexDirection = 'column'; bar.innerHTML = ''; bar.appendChild(emptyNote); return; }
       bar.style.display = 'none'; bar.innerHTML = ''; if (anonRows.length && !this._anonRowTimer) { this._anonRowTimer = setTimeout(function() { self._anonRowTimer = null; try { self.renderNewDeviceBar(); } catch (e) {} }, 2500); } return; }
     bar.style.display = 'flex';
     bar.style.flexDirection = 'column';
