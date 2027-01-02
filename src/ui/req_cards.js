@@ -8,6 +8,7 @@
  *  - Rechazar la quita y ya. Más de 3: «Ver todas (N)» abre «Solicitudes para ti».
  * La fila (requestRow) es la misma en la lista y en el panel «Agregar» (sacada de ble_ui.js: tope de 1000 líneas).
  */
+import { tandaReq } from './req_cola.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js';
 import { nombreO, sinNombre } from './i18n.js'; // F-222
@@ -153,7 +154,7 @@ export function prependReqCards(self, list, invRow) {
   head.textContent = '👋 ' + n + ' ' + (n === 1 ? t('req_banner_one', 'solicitud para ti') : t('req_banner_many', 'solicitudes para ti'));
   box.appendChild(head);
   var items = invs.map(function(g) { return { k: 'g:' + g.id, el: function() { return invRow(g); } }; })
-    .concat(reqs.map(function(r) { return { k: 'r:' + r.id + (r.acc ? ':a' : ''), el: function() { return requestRow(self, r); } }; }));
+    .concat(tandaReq(reqs).van.map(function(r) { return { k: 'r:' + r.id + (r.acc ? ':a' : ''), el: function() { return requestRow(self, r); } }; }));
   // La lista se redibuja a menudo (mensajes, conexiones): el brillo sigue donde iba (retraso negativo) y no vuelve a empezar.
   var now = Date.now(), glowAt = 0;
   items.slice(0, SHOWN_MAX).forEach(function(it) {

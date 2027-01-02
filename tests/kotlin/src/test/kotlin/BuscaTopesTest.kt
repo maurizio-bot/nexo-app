@@ -123,9 +123,9 @@ class BuscaTopesTest {
         con().contestada(p.id, T); assertNull(toma(T)); assertTrue(con().vista(k(1), T + 5 * D - 1)); assertTrue(con().vista(k(1), T + 5 * D)); assertFalse(con().vista(k(1), T + 6 * D), "se borra un día después")
     }
 
-    @Test fun veinteAlMomentoLuegoCadaHoraHastaCienAlDia() {
-        for (i in 0 until 130) assertTrue(con().apunta(pend(i), T + i))
-        assertEquals(20, todas(T + 1000)); assertEquals(0, todas(T + H - 1), "la hora no ha pasado"); assertEquals(80, todas(T + H)); assertEquals(0, todas(T + 5 * H))
+    @Test fun veinteAlMomentoLuegoCadaHoraHastaQuinientasAlDia() {
+        for (i in 0 until 530) assertTrue(con().apunta(pend(i), T + i))
+        assertEquals(20, todas(T + 1000)); assertEquals(0, todas(T + H - 1), "la hora no ha pasado"); assertEquals(480, todas(T + H)); assertEquals(0, todas(T + 5 * H))
         for (h in listOf(9, 8)) assertEquals(0, todas(T + 5 * H, hoy = h), "el día no retrocede")
         assertEquals(30, todas(T + D, hoy = 11), "lo que sobró, al día siguiente")
     }
@@ -159,8 +159,8 @@ class BuscaTopesTest {
     /** Lo intenta [veces] con todas y no sale ninguna. */
     private fun fallan(ms: Long, hoy: Int, veces: Int, enviada: Boolean = false) { repeat(veces) { val p = toma(ms, hoy) ?: return; con().noSalio(p.id, enviada, ms) } }
     @Test fun loQueNoSalioUnDiaCuentaAlDiaSiguiente() {
-        for (i in 0 until 250) con().apunta(pend(i), T); fallan(T + 2 * H, 10, 400)
-        for (h in 0 until 23) assertTrue(todas(T + D + h * H, hoy = 11) == (if (h == 0) 100 else 0), "hora $h"); assertEquals(100, todas(T + 2 * D, hoy = 12)); assertEquals(50, todas(T + 3 * D, hoy = 13))
+        for (i in 0 until 650) con().apunta(pend(i), T); fallan(T + 2 * H, 10, 900)
+        for (h in 0 until 23) assertTrue(todas(T + D + h * H, hoy = 11) == (if (h == 0) 500 else 0), "hora $h"); assertEquals(150, todas(T + 2 * D, hoy = 12)); assertEquals(0, todas(T + 3 * D, hoy = 13))
     }
 
     @Test fun conEnLineaApagadoLoQueNoSalioTampocoSaleAlVolverLaRed() {
@@ -174,13 +174,13 @@ class BuscaTopesTest {
         con().apunta(pend(2), T); fallan(T, 10, 4, enviada = true); assertNotNull(toma(T))
     }
 
-    @Test fun adelantarUnDiaYVolverNoRenuevaLasCien() {
-        for (i in 0 until 290) con().apunta(pend(i), T); assertEquals(100, todas(T + H)); assertNotNull(con().toma(BuscaHora(11, T + D, H, 2), 0, true)); var n = 0
+    @Test fun adelantarUnDiaYVolverNoRenuevaLasQuinientas() {
+        for (i in 0 until 690) con().apunta(pend(i), T); assertEquals(500, todas(T + H)); assertNotNull(con().toma(BuscaHora(11, T + D, H, 2), 0, true)); var n = 0
         val t = BuscaHora(10, T + 3 * H, H, 3); while (true) { val p = con().toma(t, 0, true) ?: break; con().contestada(p.id, t); n++ }; assertTrue(n <= 1, "la que se quedó a medias, y ninguna más: $n")
     }
 
-    @Test fun atrasarLaFechaNoRenuevaLasCien() {
-        for (i in 0 until 250) con().apunta(pend(i), T); assertEquals(100, todas(T + H))
+    @Test fun atrasarLaFechaNoRenuevaLasQuinientas() {
+        for (i in 0 until 650) con().apunta(pend(i), T); assertEquals(500, todas(T + H))
         for (hoy in listOf(7, 8, 10)) assertEquals(0, todas(T + 2 * H, hoy = hoy), "$hoy")
     }
 

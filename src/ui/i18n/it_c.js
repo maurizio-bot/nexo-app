@@ -5,6 +5,7 @@
  */
 export default {
   // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  req_quedan: "Altre {n} persone vogliono aggiungerti",
   fxp_t: "💬 La tua domanda personale",
   fxp_inv: "💬 Aggiungi una domanda personale: chi chiede il tuo account via internet dovrà rispondere.",
   fxp_activa: "💬 La tua domanda personale protegge il tuo account: verrà chiesta a chi lo recupera via internet.",

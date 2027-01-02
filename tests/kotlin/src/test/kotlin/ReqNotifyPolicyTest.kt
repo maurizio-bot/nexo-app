@@ -22,15 +22,15 @@ class ReqNotifyPolicyTest {
         assertEquals(Verdict.NOTIFY, ReqNotifyPolicy.decide(st, "nxaaaaaaaa", t0 + 24 * H), "pasadas 24 h vuelve a avisar")
     }
 
-    @Test fun tresPorHoraYElRestoAgrupado() {
+    @Test fun diezPorHoraYElRestoAgrupado() {
         val st = ReqNotifyPolicy.State()
-        val v = (1..6).map { ReqNotifyPolicy.decide(st, "nx0000000$it", t0 + it * 1000L) }
-        assertEquals(listOf(Verdict.NOTIFY, Verdict.NOTIFY, Verdict.NOTIFY, Verdict.GROUP, Verdict.GROUP, Verdict.GROUP), v)
+        val v = (1..13).map { ReqNotifyPolicy.decide(st, "nx" + it.toString().padStart(8, '0'), t0 + it * 1000L) }
+        assertEquals(List(10) { Verdict.NOTIFY } + List(3) { Verdict.GROUP }, v)
         assertEquals(3, st.groupN, "el agrupado cuenta 3 personas más")
-        assertEquals(Verdict.SAME_SENDER, ReqNotifyPolicy.decide(st, "nx00000005", t0 + 10_000), "una del agrupado que insiste no suma")
+        assertEquals(Verdict.SAME_SENDER, ReqNotifyPolicy.decide(st, "nx00000012", t0 + 14_000), "una del agrupado que insiste no suma")
         assertEquals(3, st.groupN)
         // pasada la hora, vuelve a haber avisos sueltos y el agrupado empieza de cero
-        assertEquals(Verdict.NOTIFY, ReqNotifyPolicy.decide(st, "nx00000009", t0 + H + 7000))
+        assertEquals(Verdict.NOTIFY, ReqNotifyPolicy.decide(st, "nx00000019", t0 + H + 14_000))
         assertEquals(0, st.groupN)
     }
 
@@ -40,8 +40,8 @@ class ReqNotifyPolicyTest {
         for (i in 0 until 1000) when (ReqNotifyPolicy.decide(st, "nx" + i.toString().padStart(8, '0'), t0 + i * 100L)) {
             Verdict.NOTIFY -> sueltos++; Verdict.GROUP -> agrupados++; Verdict.SAME_SENDER -> {}
         }
-        assertEquals(3, sueltos, "un bot con mil IDs en 100 s: solo 3 avisos que suenan")
-        assertEquals(997, agrupados)
+        assertEquals(10, sueltos, "un bot con mil IDs en 100 s: solo 10 avisos que suenan")
+        assertEquals(990, agrupados)
         assertTrue(st.last.size <= ReqNotifyPolicy.KEEP_SENDERS, "lo recordado tiene tope: ${st.last.size}")
     }
 
@@ -53,10 +53,10 @@ class ReqNotifyPolicyTest {
 
     @Test fun seGuardaYSeRecupera() {
         val st = ReqNotifyPolicy.State()
-        (1..4).forEach { ReqNotifyPolicy.decide(st, "nx0000000$it", t0 + it) }
+        (1..11).forEach { ReqNotifyPolicy.decide(st, "nx" + it.toString().padStart(8, '0'), t0 + it) }
         val back = ReqNotifyPolicy.State.fromJson(st.toJson())
-        assertEquals(Verdict.SAME_SENDER, ReqNotifyPolicy.decide(back, "nx00000002", t0 + 10), "tras reiniciar el proceso recuerda a quién avisó")
-        assertEquals(Verdict.GROUP, ReqNotifyPolicy.decide(back, "nx00000007", t0 + 11), "y el tope de la hora")
+        assertEquals(Verdict.SAME_SENDER, ReqNotifyPolicy.decide(back, "nx00000002", t0 + 20), "tras reiniciar el proceso recuerda a quién avisó")
+        assertEquals(Verdict.GROUP, ReqNotifyPolicy.decide(back, "nx00000017", t0 + 21), "y el tope de la hora")
         assertEquals(2, back.groupN)
         for (bad in listOf(null, "", "{", "[]", "{\"l\":5}", "x".repeat(300_000))) assertEquals(Verdict.NOTIFY, ReqNotifyPolicy.decide(ReqNotifyPolicy.State.fromJson(bad), "nxaaaaaaaa", t0), "estado ilegible → de cero: $bad")
     }

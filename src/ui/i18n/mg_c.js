@@ -1,5 +1,6 @@
 // Nexbeat: malagasy (mg)
 export default {
+  req_quedan: "Misy olona {n} hafa te hanampy anao ao amin'i Nexbeat",
   fxp_t: "💬 Ny fanontaniana manokanao",
   fxp_inv: "💬 Asio fanontaniana manokana: mila mamaly azy izay mangataka ny kaontinao amin'ny internet.",
   fxp_activa: "💬 Miaro ny kaontinao ny fanontaniana manokanao: hapetraka amin'izay mamerina azy amin'ny internet izany.",
