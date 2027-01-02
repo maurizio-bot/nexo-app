@@ -1,4 +1,4 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 2-01 02:35 UTC, APK 4063
+# Pendientes (cuenta única; la lleva coordinación) · corte 2-01 02:57 UTC, APK 4065
 Por hacer: **18** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **5** · total: **23**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas, caminos y gasto (14):** F-292 (al abrir, el mensaje ya avisado tarda en aparecer: lo siguiente) · F-291 (llamada entrante: pantalla entera o barra, nunca las dos: en marcha) · F-289 (aviso de un grupo sin nada: arreglado en la 4046; falta saber qué mensaje no llegó) · F-278 (un texto tardó 52 min con la app oculta) · F-279 (imagen con poco detalle en la videollamada: segunda parte en la 4054, falta verla en una llamada real) · F-269 (primeros 60 segundos) · F-270 (2G en teléfono real) · F-271 (gama baja en teléfono real) · F-267 (S23: despertares por recibir) · F-265 (cámara en miniatura; en la 4017, falta verlo) · F-262 (aviso de llamada pegado; en la 4014, falta verlo) · F-259 (falta un corte con la 4017) · F-238 · F-100 (segundo servicio)
