@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Los mensajes que ya te avisó el teléfono están en el chat en cuanto lo abres, todos juntos.
+</es-419>
+<it-IT>
+- I messaggi già notificati dal telefono sono nella chat appena la apri, tutti insieme.
+</it-IT>
+<en-US>
+- Messages your phone already notified you about are in the chat as soon as you open it, all at once.
+</en-US>
+<pt-BR>
+- As mensagens que o celular já avisou estão na conversa assim que você abre, todas juntas.
+</pt-BR>
+<fr-FR>
+- Les messages déjà signalés par ton téléphone sont dans la discussion dès que tu l’ouvres, tous ensemble.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4063 (llamada a pantalla completa e imagen de la videollamada; 1-01-2027)
+
+<es-419>
 - En las videollamadas, si la conexión se para un momento, la imagen ya no pierde detalle por minutos.
 - Cuando te llaman sale solo la pantalla completa. Si sales sin contestar, queda la barra de arriba.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En appel vidéo, une brève coupure de connexion ne fait plus perdre du détail à l’image pendant des minutes.
 - Un appel entrant n’affiche que le plein écran. Si tu quittes sans répondre, la barre du haut reste.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4061 (primeros 60 segundos: chat limpio y consejos abajo; 1-01-2027)
 
