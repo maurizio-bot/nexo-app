@@ -48,3 +48,11 @@ export function tandaFin(net, t, pl, res) {
   }).catch(function(e) { console.warn('[NET] Lo recibido en segundo plano sin confirmar: ' + ((e && e.message) || e)); return false; }).then(function(ok) { net._bgVivas.delete(t); return ok; });
   return net._bgFila;
 }
+
+/** F-292 (dueño 1-01: «si ya había llegado, debe de estar ahí presente»): lo que ya dio aviso (_av, lo pone el teléfono: NetBg.onEvent) entra primero, en
+ *  su orden; los saludos, confirmaciones y demás, después. */
+export function avisoPrimero(evs) {
+  var si = [], no = [];
+  evs.forEach(function(e) { var o = e; if (typeof e === 'string') { try { o = JSON.parse(e); } catch (x) { o = null; } } if (o && typeof o === 'object') (o._av === 1 ? si : no).push(o); });
+  return si.concat(no);
+}

@@ -207,6 +207,14 @@ async function _save() {
   await pl.saveToFile({ filename: HW_FILE, content: JSON.stringify({ sv: _store.sv, at: _store.at }) }); // 3069: después del estado
 }
 
+// F-292: varios mensajes seguidos se abren uno tras otro y se guardan con UNA escritura, que lleva el estado de todos (antes, dos archivos por mensaje,
+// ~180 ms: 16 textos tardaban 3 s en aparecer). Va al final de lo que ya esperaba turno; ninguno se entrega hasta que está en el disco.
+var _junto = null;
+function _guardaJunto() {
+  if (!_junto) { _junto = _serial(function() { _junto = null; return _save(); }); _junto.catch(function() {}); }
+  return _junto;
+}
+
 async function _newSpk(id) {
   var kp = await _genDH();
   var sig = await _signSpk(id, kp.pub);
@@ -742,15 +750,7 @@ export function ratchetDecrypt(nexoId, packed, outerAd) {
           if (ks.length > SEEN_EK_MAX) ks.sort(function(a, b) { return _store.seenEk[a] - _store.seenEk[b]; }).slice(0, ks.length - SEEN_EK_MAX).forEach(function(k) { delete _store.seenEk[k]; });
         }
         _keepSession(nx, r.s);
-        await _save();
-        _pqrEvento(nx, r.s, r.pqr);
-        var out = { bytes: r.pt, senderKey: r.s.rik };
-        // Solo textos y cabeceras (un archivo grande no se guarda en memoria; sus repeticiones las filtra el flujo)
-        if (packed.length <= RECENT_MAX_CHARS) {
-          _recent.set(packed + '|' + outerAd, out);
-          if (_recent.size > RECENT_MAX) _recent.delete(_recent.keys().next().value);
-        }
-        return out;
+        return { nx: nx, r: r, disco: _guardaJunto() };
       } catch (e) {
         if (!lastErr || (e && e.code === 'DESYNC') || (e && e.code === 'DUP' && lastErr.code !== 'DESYNC')) lastErr = e;
       }
@@ -762,6 +762,17 @@ export function ratchetDecrypt(nexoId, packed, outerAd) {
     }
     if (lastErr && lastErr.code === 'DUP') throw lastErr;
     throw _err('No se pudo descifrar (protocolo 2)', 'BAD');
+  }).then(function(x) { // se entrega (y se confirma) cuando está en el disco
+    return x.disco.catch(function() { throw _err('No se pudo descifrar (protocolo 2)', 'BAD'); }).then(function() { // sin poder guardarlo, como siempre: no entra
+      _pqrEvento(x.nx, x.r.s, x.r.pqr);
+      var out = { bytes: x.r.pt, senderKey: x.r.s.rik };
+      // Solo textos y cabeceras (un archivo grande no se guarda en memoria; sus repeticiones las filtra el flujo)
+      if (packed.length <= RECENT_MAX_CHARS) {
+        _recent.set(packed + '|' + outerAd, out);
+        if (_recent.size > RECENT_MAX) _recent.delete(_recent.keys().next().value);
+      }
+      return out;
+    });
   });
 }
 

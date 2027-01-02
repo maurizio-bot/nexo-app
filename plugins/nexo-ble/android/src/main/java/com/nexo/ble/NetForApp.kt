@@ -18,6 +18,8 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         fun idDe(ev: String): String = try { org.json.JSONObject(ev).optString("id") } catch (e: Exception) { "" }
         /** F-201: el evento con la hora en que lo recibió el TELÉFONO (la app puede abrirse mucho después). Fuera de lo firmado: el id no cambia. */
         fun conHora(ev: org.json.JSONObject, ms: Long): org.json.JSONObject = ev.put("_rx", ms) // la nuestra manda sobre una que traiga
+        /** F-292: trae un mensaje que da aviso: la app lo abre antes que lo demás (net_bgtanda.js). Tampoco va en lo firmado. */
+        fun conAviso(ev: org.json.JSONObject, da: Boolean): org.json.JSONObject = ev.also { if (da) it.put("_av", 1) else it.remove("_av") }
         /** Grande 15 (cond. 2): recortes que no se pudieron guardar (el evento quedó en el archivo sin recortar): para el diagnóstico. */
         @Volatile var trimFallos = 0
     }

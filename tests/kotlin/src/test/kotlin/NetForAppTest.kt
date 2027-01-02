@@ -24,6 +24,8 @@ class NetForAppTest {
         assertEquals(1798268416000, org.json.JSONObject(x).getLong("_rx"))
         assertEquals(NetForApp.idDe(ev(1)), NetForApp.idDe(x))
         assertEquals(5L, NetForApp.conHora(org.json.JSONObject(x), 5).getLong("_rx"), "la del teléfono manda sobre una que traiga")
+        // F-292: lo que da aviso entra antes en la app; una marca que traiga el evento no vale
+        assertEquals(1, NetForApp.conAviso(org.json.JSONObject(ev(1)), true).getInt("_av")); assertTrue(!NetForApp.conAviso(org.json.JSONObject("{\"_av\":1}"), false).has("_av"))
         assertTrue(NetForApp(File(tmp(), NetForApp.FILE)).add(x))
     }
     @Test fun conTopeSaleLoMasViejo() {

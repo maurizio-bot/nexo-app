@@ -814,7 +814,7 @@ class NetBg(
         val sp = spool
         val fr = (if (sp != null) NetChunkSpool.frameOf(o.optString("p")) else null)?.takeUnless { MutedChats.deEntonces(c.nx, it.msgId, ts) } // F-90
         val ack = if (sp != null && fr != null) try { sp.add(c.nx, fr, ev.toString()).also { escucha.guardo() } } catch (e: Throwable) { null } else null
-        val confirma = synchronized(acuse) { val enDisco = if (ack == null) keepForApp(ev.toString()) else true; partsOf(o).map { acuse.toca(c.nx, it.optString("p"), it.optString("n"), enDisco, if (ack != null) sp else null) } } // F-65: qué ids van con ✓✓. 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
+        val confirma = synchronized(acuse) { val enDisco = if (ack == null) keepForApp(NetForApp.conAviso(ev, partsOf(o).any { it.optString("n").isNotEmpty() }).toString()) else true; partsOf(o).map { acuse.toca(c.nx, it.optString("p"), it.optString("n"), enDisco, if (ack != null) sp else null) } } // F-65: qué ids van con ✓✓. 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
         if (!ack.isNullOrEmpty()) publishBlockAck(c, ack, fr!!)
         // Fase 1b (29-11, contrato B.4.3 / F8): un sobre puede traer VARIOS paquetes juntos (pp: textos y confirmaciones al mismo
         // contacto). Antes se leía UN id por sobre: con la app dormida, de los juntados solo el primero habría dado aviso y ✓✓.
@@ -841,7 +841,7 @@ class NetBg(
     // 07-12: un sobre de un grupo mío (NetBgGrp): no se abre (el nativo no tiene la llave); queda para la app y avisa en el grupo
     // SEG-5 (07-12): aviso con grupo y remitente solo si la firma de la etiqueta cuadra (NetBgGrp.signed); si no, genérico (PORQUÉ allí)
     private fun onGrpEvent(ev: JSONObject, g: NetBgGrp.Tag, p: String) {
-        keepForApp(ev.toString())
+        keepForApp(NetForApp.conAviso(ev, true).toString())
         val nid = NetBgGrp.noticeId(ev.optString("id"))
         if (NetBgGrp.signed(ev, p)) {
             val name = contacts.firstOrNull { it.nx == g.from }?.name?.takeIf { it.isNotEmpty() } ?: known[g.from]?.takeIf { it.isNotEmpty() } ?: g.from

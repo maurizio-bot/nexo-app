@@ -38,10 +38,7 @@ export const BLE_RECEIVE_METHODS = {
     this._payloadChain = Promise.resolve();
     this._nativePayloadListener = this.nativePlugin.addListener('onPayloadReceived', function(data) {
       var tanda = rxTandaCaja(self, data); // F-73
-      self._payloadChain = self._payloadChain
-        .then(function() { return self._prePayload(data); })
-        .then(function(d) { if (d) self._handlePayload(d); })
-        .catch(function(e) { console.warn('[BLEInterface] Error procesando paquete:', e && e.message); });
+      self._enCola(data, '');
       if (data && data.caja > 0 && tanda) rxTandaFin(tanda).then(function(ok) { if (ok) rxConfirma(self.nativePlugin, { caja: data.caja }); }); // F-73: el último del buzón
     });
     // #dueño 04-11: el nativo avisa cuando SUELTA un mensaje por un enlace BT muerto/atascado (~6 s sin poder escribir).
@@ -50,6 +47,20 @@ export const BLE_RECEIVE_METHODS = {
     this._nativeWriteDroppedListener = this.nativePlugin.addListener('onWriteDropped', function(d) {
       if (d && d.mac && typeof self._markBleDead === 'function') self._markBleDead(d.mac, { alive: d.alive === true, rxAgoMs: d.rxAgoMs }); // 06-12 (hallazgo 4)
     });
+  },
+
+  /** Lo recibido, en orden y de uno en uno. F-292: los textos cifrados seguidos de contactos míos se ABREN sin esperar a que el anterior esté guardado
+   *  en el disco (e2e_ratchet los guarda juntos) y se ENTREGAN igual, en orden y ya guardados. Cualquier otro paquete espera a que acabe todo. */
+  _enCola(data, por) {
+    var self = this, fin0 = self._payloadChain || Promise.resolve(), ult = self._ultTexto, crudo = String((data && data.content) || '');
+    var texto = crudo.length < 20000 && /^\{"v":1,"type":"chat"/.test(crudo) && crudo.indexOf('"E2:') > 0 && crudo.indexOf('\\"sx\\"') < 0 && !!self.localNexoId && _normId((/"to":"([^"]+)"/.exec(crudo) || [0, self.localNexoId])[1]) === _normId(self.localNexoId) && _isBLEContact(_normId((/"from":"([^"]+)"/.exec(crudo) || [])[1]));
+    var abre = (texto && ult && ult.fin === fin0 ? ult.abre : fin0).then(function() { var p = Promise.resolve(self._prePayload(data)); p.catch(function() {}); return { p: p }; });
+    abre.catch(function() {});
+    var fin = fin0.then(function() { return abre; }).then(function(x) { return x.p; })
+      .then(function(d) { if (d) self._handlePayload(d); })
+      .catch(function(e) { console.warn('[BLEInterface] Error procesando paquete' + por + ':', e && e.message); });
+    self._ultTexto = texto ? { fin: fin, abre: abre.then(function() {}, function() {}) } : null;
+    self._payloadChain = fin;
   },
 
   _prePayload(data) {

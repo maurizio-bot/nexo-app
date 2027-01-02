@@ -215,10 +215,7 @@ export const BLE_LINK_METHODS = {
   _onLanPayload(nexoId, content) {
     var self = this;
     var data = { deviceId: _lanId(nexoId), content: content, data: content, source: 'lan', timestamp: Date.now(), reassembled: true };
-    self._payloadChain = (self._payloadChain || Promise.resolve())
-      .then(function() { return self._prePayload(data); })
-      .then(function(d) { if (d) self._handlePayload(d); })
-      .catch(function(e) { console.warn('[BLEInterface] Error procesando paquete (Wi-Fi):', e && e.message); });
+    self._enCola(data, ' (Wi-Fi)');
   },
 
   _netUp(nexoId) {
@@ -283,10 +280,7 @@ export const BLE_LINK_METHODS = {
     if (tz) { data.entero = tz.guardado; data.medio = !tz.guardado; }
     if (tz || tn) data.rxAt = (tz || tn).at;
     if (grp === true) data.grpSobre = true; else usoPaquete(content); // F-82
-    self._payloadChain = (self._payloadChain || Promise.resolve())
-      .then(function() { return self._prePayload(data); })
-      .then(function(d) { if (d) self._handlePayload(d); })
-      .catch(function(e) { console.warn('[BLEInterface] Error procesando paquete (internet):', e && e.message); });
+    self._enCola(data, ' (internet)');
   },
 
   _noteNetPeer(nexoId) {
