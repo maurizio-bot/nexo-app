@@ -5,6 +5,7 @@
  */
 export default {
   // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  req_quedan: "{n} orang lagi ingin menambahkan Anda di Nexbeat",
   fxp_t: "💬 Pertanyaan pribadimu",
   fxp_inv: "💬 Tambahkan pertanyaan pribadi: siapa pun yang meminta akunmu lewat internet harus menjawabnya.",
   fxp_activa: "💬 Pertanyaan pribadimu melindungi akunmu: akan ditanyakan kepada siapa pun yang memulihkannya lewat internet.",

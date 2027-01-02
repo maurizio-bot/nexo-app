@@ -7,7 +7,7 @@ import org.json.JSONObject
  * 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): el aviso del teléfono por una solicitud
  * de contacto que la escucha de internet en segundo plano (NetBg) oyó en mi buzón de solicitudes con la app en segundo plano o cerrada.
  * El NEXO ID es semipúblico (se pasa por WhatsApp): cualquiera que lo conozca puede dejar solicitudes, así que el aviso lleva FRENO:
- * como mucho UNO por remitente cada 24 h y TRES por hora en total; lo que pase de ahí va a un solo aviso agrupado y callado
+ * como mucho UNO por remitente cada 24 h y DIEZ por hora en total; lo que pase de ahí va a un solo aviso agrupado y callado
  * («N personas más quieren agregarte»). La solicitud no se pierde: la app la pone en «Solicitudes para ti» al abrirse (con su propio
  * freno, _reqFlood). Y el texto: el nombre saneado, sin el ID (F-222, dueño 27-12) y, si el nombre es el de un
  * contacto que ya tengo con otro ID, la advertencia de posible impostor (como la bandeja de la app, 3135).
@@ -16,8 +16,8 @@ import org.json.JSONObject
 object ReqNotifyPolicy {
     const val PER_SENDER_MS = 24 * 3600_000L
     const val WINDOW_MS = 3600_000L
-    const val MAX_PER_WINDOW = 3
-    const val KEEP_SENDERS = 300
+    const val MAX_PER_WINDOW = 10 // dueño 2-01: suenan 10, como las que se ven
+    const val KEEP_SENDERS = 1500
 
     enum class Verdict { NOTIFY, GROUP, SAME_SENDER }
 

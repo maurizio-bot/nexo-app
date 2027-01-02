@@ -1,5 +1,6 @@
 /** NEXO — Textos de la app en hausa (Hausa, boko), TERCERA PARTE. Mismas claves y mismo orden que es_c.js. */
 export default {
+  req_quedan: "Ƙarin mutane {n} suna so su ƙara ka a Nexbeat",
   fxp_t: "💬 Tambayarka ta sirri",
   fxp_inv: "💬 Ƙara tambayar sirri: duk wanda ya nemi asusunka ta intanet sai ya amsa ta.",
   fxp_activa: "💬 Tambayarka ta sirri tana kare asusunka: za a yi ta ga wanda yake so ya dawo da shi ta intanet.",

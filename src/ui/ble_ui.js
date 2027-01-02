@@ -14,6 +14,7 @@ import { t } from './i18n.js'; // #132 idioma
 import { _sinCodigo } from './chat_format.js'; import { notasFila, notasAvatar } from './notas.js'; // F-137; D-2
 import { shareInvite } from './invite.js'; import { buscaGenteHtml, buscaGentePon, fichaPon } from './busca_gente.js'; import { nombreO } from './i18n.js'; // 3129: enlace de invitación; F-165 (apagado)
 import { btIcono } from './bt_icono.js'; import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
+import { tandaReq, suenaReq } from './req_cola.js';
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
 import { enviadasFilas } from './enviadas.js'; // F-94
@@ -340,7 +341,7 @@ export const BLE_UI_METHODS = {
         // salía «Alguien quiere agregarte»)
         try {
           var d = (e && e.detail) || {};
-          if (d.id && !d.enlace) { var nm = nombreO(d.name), put = function() { return nm; }; _showToast(d.acc ? t('req_toast_acc', '✅ {name} aceptó tu solicitud — confírmala en «Solicitudes para ti»').replace(/\{name\}/g, put) : t('req_toast', '👋 {name} quiere agregarte — mira «Solicitudes para ti»').replace(/\{name\}/g, put), 'info'); }
+          if (d.id && !d.enlace && suenaReq(self.pendingRequests(), d.id)) { var nm = nombreO(d.name), put = function() { return nm; }; _showToast(d.acc ? t('req_toast_acc', '✅ {name} aceptó tu solicitud — confírmala en «Solicitudes para ti»').replace(/\{name\}/g, put) : t('req_toast', '👋 {name} quiere agregarte — mira «Solicitudes para ti»').replace(/\{name\}/g, put), 'info'); }
         } catch (x) {}
       });
       // Invitación a grupo (24-11): aviso y a «Solicitudes para ti»
@@ -583,7 +584,9 @@ export const BLE_UI_METHODS = {
     box.style.display = '';
     list.innerHTML = '';
     invs.forEach(function(g) { list.appendChild(self._groupInviteRow(g)); });
-    reqs.forEach(function(req) { list.appendChild(requestRow(self, req)); }); // 28-11: la fila vive en req_cards.js (también arriba de la lista)
+    var tanda = tandaReq(reqs);
+    tanda.van.forEach(function(req) { list.appendChild(requestRow(self, req)); }); // 28-11: la fila vive en req_cards.js (también arriba de la lista)
+    if (tanda.quedan) { var mas = document.createElement('div'); mas.id = 'nx-req-quedan'; mas.style.cssText = 'padding:8px;text-align:center;font-size:13px;color:var(--nx-muted,#aab);'; mas.textContent = t('req_quedan', '{n} personas más quieren agregarte').replace('{n}', String(tanda.quedan)); list.appendChild(mas); }
   },
 
   // Invitación a grupo (dueño 24-11): la fila con Aceptar / Rechazar (group_invite_row.js)

@@ -1,5 +1,6 @@
 // NEXO — Textos de la app en suajili
 export default {
+  req_quedan: "Watu {n} zaidi wanataka kukuongeza kwenye Nexbeat",
   fxp_t: "💬 Swali lako la siri",
   fxp_inv: "💬 Weka swali la siri: anayeomba akaunti yako kwa intaneti atalazimika kulijibu.",
   fxp_activa: "💬 Swali lako la siri linalinda akaunti yako: ataulizwa anayeirudisha kwa intaneti.",

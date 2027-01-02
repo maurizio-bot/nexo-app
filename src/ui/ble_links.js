@@ -17,7 +17,7 @@ import { avisaFuera, llegaFuera, meTiene, traeSuClave } from './sin_mi.js'; impo
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; import { fichaDe } from '../net/net_req.js'; // F-79; F-222
 import { miraAviso } from '../net/gw_texto.js'; import { hayNet } from '../net/net_oida.js';
-import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
+import { podarBandeja } from './req_poda.js'; import { BANDEJA_MAX } from './req_cola.js'; // S23 (E-11 bandeja)
 import { buscaAcepta, buscaNoAhora } from './busca_puerto.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
@@ -321,7 +321,7 @@ export const BLE_LINK_METHODS = {
       return a;
     } catch (e) { return []; }
   },
-  _reqSave(key, arr) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(key === 'nexo_req_in' ? podarBandeja(arr, 60) : (arr || []).slice(0, 60))); } catch (e) {} },
+  _reqSave(key, arr) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(key === 'nexo_req_in' ? podarBandeja(arr, BANDEJA_MAX) : (arr || []).slice(0, 60))); } catch (e) {} },
 
   // Anti-automatización / anti-IA (07-11): ¿se procesa esta solicitud entrante, o es parte de una INUNDACIÓN? Hasta hoy
   // no había NINGÚN freno: una IA/bot que conozca NEXO IDs (son semi-públicos) podía llenar el buzón de solicitudes y
@@ -335,7 +335,7 @@ export const BLE_LINK_METHODS = {
     var cfg = (typeof window !== 'undefined' && window.NEXO_REQ_FLOOD) || {};
     var MIN = cfg.min != null ? cfg.min : 30000;        // 30 s entre solicitudes del mismo origen
     var WIN = cfg.win != null ? cfg.win : 3600000;      // ventana de 1 h para el tope global
-    var MAX = cfg.max != null ? cfg.max : 20;           // máx. solicitudes nuevas por ventana (legítimo: unas pocas/día)
+    var MAX = cfg.max != null ? cfg.max : 500;          // máx. solicitudes nuevas por ventana (dueño 2-01: 500 por hora; se ven de 10 en 10, req_cola.js)
     var now = Date.now();
     this._reqSeen = this._reqSeen || new Map();
     this._reqWin = (this._reqWin || []).filter(function(t) { return now - t < WIN; });

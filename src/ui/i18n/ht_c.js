@@ -2,6 +2,7 @@
  * NEXO — Tèks aplikasyon an an kreyòl ayisyen (ht), TWAZYÈM PATI. Menm kle ak menm lòd ak es_c.js.
  */
 export default {
+  req_quedan: "{n} lòt moun vle ajoute w sou Nexbeat",
   fxp_t: "💬 Kesyon pèsonèl ou",
   fxp_inv: "💬 Ajoute yon kesyon pèsonèl: moun ki mande kont ou pa entènèt ap oblije reponn li.",
   fxp_activa: "💬 Kesyon pèsonèl ou ap pwoteje kont ou: n ap poze l bay moun ki vle reprann li pa entènèt.",

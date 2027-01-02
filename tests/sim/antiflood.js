@@ -76,6 +76,19 @@ const idN = (i) => 'nx' + ('0000000' + i.toString(36)).slice(-8);
   r.acc_normal_bloqueado = bi._reqFlood(idN(300), false) === false;   // nuevo normal: bloqueado por el tope 0
   r.acc_mia_exenta = bi._reqFlood(idN(301), true) === true;           // 'acc' a solicitud mía: pasa igual
 
+  // (6) Dueño 2-01 («Que sean 500»): 500 en una hora, sin perder ninguna; se ven 10, las que esperan desde antes, y solo esas dan letrero; al rechazar una entra
+  //     la siguiente, y la que contesta a algo mío no hace cola. La 501 de la misma hora, no.
+  reset(); setCfg({ min: 0 }); A.win.localStorage.setItem('nexo_req_in', '[]');
+  const filas = () => [...A.win.document.querySelectorAll('#ble-requests-list .ble-req-row')].map((e) => e.textContent), tiene = (n) => filas().some((x) => new RegExp('Persona' + n + '(?!\\d)').test(x));
+  let suenan = 0; const reloj = A.win.Date.now; let hora = reloj(); A.win.Date.now = () => hora;
+  const oye = new A.win.MutationObserver((m) => m.forEach((x) => x.addedNodes.forEach((e) => { if (/quiere agregarte/.test(e.textContent || '') && !/Solicitudes para ti|personas más/.test((e.id || '') ) && /mira «/.test(e.textContent)) suenan++; }))); oye.observe(A.win.document.body, { childList: true, subtree: true });
+  for (let i = 1; i <= 501; i++) { hora += 1000; bi._onNetRequest({ id: idN(1000 + i), pk: pk88, name: 'Persona' + i, kind: 'req', sgOk: true }); }
+  await sleep(100); oye.disconnect();
+  r.c_guardadas = inboxLen(); r.c_suenan = suenan; r.c_ven = filas().length; r.c_primeras = tiene(1) && tiene(10) && !tiene(11); r.c_quedan = ((A.win.document.getElementById('nx-req-quedan') || {}).textContent || '');
+  bi.rejectRequest(idN(1003)); await sleep(50); r.c_entra = !tiene(3) && tiene(11) && !tiene(12) && filas().length === 10;
+  A.win.Date.now = reloj; A.win.localStorage.setItem('nexo_req_in', '[]'); bi.renderRequests();
+  r.cola = r.c_guardadas === 500 && r.c_suenan === 10 && r.c_ven === 10 && r.c_primeras && /^490 /.test(r.c_quedan) && r.c_entra;
+
   // (5) F-104: alguien me manda su solicitud y, antes de 30 s, soy yo quien se la pide a él (la rechacé o lo bloqueé y cambié de idea): su
   //     «sí» no es «el mismo origen martillando». Antes se tiraba callado y mi solicitud quedaba esperando para siempre. Vale una vez:
   //     lo que mande después sí se frena. Con los topes de siempre.
@@ -94,7 +107,7 @@ const idN = (i) => 'nx' + ('0000000' + i.toString(36)).slice(-8);
   bi._onNetRequest({ id: otro, pk: pk88, name: 'Otro', kind: 'req', sgOk: true });
   r.despues_frenado = !enBandeja();
 
-  const ok = r.su_solicitud_entra && r.rechazada && r.su_si_entra && r.despues_frenado && r.flood_cortado && r.origen_primero_pasa && r.origen_repeticion_frenada &&
+  const ok = r.cola && r.su_solicitud_entra && r.rechazada && r.su_si_entra && r.despues_frenado && r.flood_cortado && r.origen_primero_pasa && r.origen_repeticion_frenada &&
     r.legitima_pasa && r.acc_normal_bloqueado && r.acc_mia_exenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ANTIFLOOD ' + JSON.stringify(r));

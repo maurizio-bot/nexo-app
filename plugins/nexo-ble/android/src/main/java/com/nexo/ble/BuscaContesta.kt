@@ -6,7 +6,7 @@ import java.util.Base64
 
 /**
  * F-165/F-166, pieza 5: a quién se contesta y cuándo. Cada pregunta se contesta una vez aunque la app se cierre a mitad: se apunta como pendiente antes
- * de contestar. 20 al momento; desde ahí, cada hora las de la hora anterior, hasta 100 al día (dueño 26-12); lo que sobra, al día siguiente. 200
+ * de contestar. 20 al momento; desde ahí, cada hora las de la hora anterior, hasta 500 al día (dueño 2-01); lo que sobra, al día siguiente. 200
  * comprobaciones de certificados por hora; lo que no cabe espera en disco, con límite. Lo que no se guarda no se pierde: quien busca lo repite cada día.
  * Lo caducado se esconde y tarda en borrarse (BuscaDia.cuenta). Sin disco ni reloj: [lee] y [guarda] (true = quedó escrito); la hora, en [BuscaHora].
  */
@@ -117,8 +117,8 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
     fun olvida(clase: String, t: BuscaHora): Boolean = hoja(t) { x -> x.p.filter { it.p.clase == clase }.forEach { x.acaba(it) }; x.e.removeAll { (q, _) -> (q.clase == clase).also { if (it) x.c[q.id] = BuscaEdad(t.ms) } }; x.u.keys.removeAll { it.first == clase }; disco.guarda(x.texto()) }
 
     companion object {
-        const val CONTESTA_YA = 20; const val CONTESTA_DIA = 100; const val COMPRUEBA_HORA = 200
-        const val PENDIENTES = 300; const val ESPERAN = 50; const val INTENTOS = 3; const val ENVIOS = 5
+        const val CONTESTA_YA = 20; const val CONTESTA_DIA = 500; const val COMPRUEBA_HORA = 200
+        const val PENDIENTES = 700; const val ESPERAN = 50; const val INTENTOS = 3; const val ENVIOS = 5
         const val VISTA_MS = 5 * 86_400_000L // una pregunta vale 3 días: más tarde ya no se abre
         const val PUERTA_MS = 9 * 86_400_000L // 3 días la respuesta, 3 para tocar a esa persona y 3 la solicitud
         private const val HORA_MS = 3_600_000L
