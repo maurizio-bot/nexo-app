@@ -37,6 +37,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 4074 (la búsqueda funciona aunque haya servidores que no abran; 2-01-2027)
+
+
+
 ### APK 4072 (el aviso de la invitación con la app cerrada; 2-01-2027)
 
 <es-419>
