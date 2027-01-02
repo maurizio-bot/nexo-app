@@ -39,7 +39,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 4074 (la búsqueda funciona aunque haya servidores que no abran; 2-01-2027)
 
-
+<es-419>
+- La búsqueda por número y correo (en prueba) ya funciona aunque algunos servidores no abran.
+- El registro para revisar fallas dice en qué paso va la búsqueda.
+</es-419>
+<it-IT>
+- La ricerca per numero ed email (in prova) funziona anche se alcuni server non si aprono.
+- Il registro dei problemi mostra a che punto è la ricerca.
+</it-IT>
+<en-US>
+- Search by number and email (in testing) works even if some servers do not open.
+- The problem log now shows each step of the search.
+</en-US>
+<pt-BR>
+- A busca por número e e-mail (em teste) funciona mesmo se alguns servidores não abrirem.
+- O registro de problemas mostra em que passo está a busca.
+</pt-BR>
+<fr-FR>
+- La recherche par numéro et e-mail (en test) marche même si certains serveurs ne répondent pas.
+- Le journal des problèmes montre chaque étape de la recherche.
+</fr-FR>
 
 ### APK 4072 (el aviso de la invitación con la app cerrada; 2-01-2027)
 
