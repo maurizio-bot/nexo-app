@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - En las videollamadas, si la conexión se para un momento, la imagen ya no pierde detalle por minutos.
+- Cuando te llaman sale solo la pantalla completa. Si sales sin contestar, queda la barra de arriba.
 </es-419>
 <it-IT>
 - Nelle videochiamate, se la connessione si ferma un attimo, l’immagine non perde più dettaglio per minuti.
+- Quando ti chiamano appare solo lo schermo intero. Se esci senza rispondere, resta la barra in alto.
 </it-IT>
 <en-US>
 - In video calls, a brief connection hiccup no longer leaves the picture with less detail for minutes.
+- Incoming calls now show only the full screen. If you leave without answering, the top bar stays.
 </en-US>
 <pt-BR>
 - Nas videochamadas, se a conexão para por um momento, a imagem não perde mais detalhe por minutos.
+- Ao receber uma chamada, aparece só a tela cheia. Se você sair sem atender, fica a barra de cima.
 </pt-BR>
 <fr-FR>
 - En appel vidéo, une brève coupure de connexion ne fait plus perdre du détail à l’image pendant des minutes.
+- Un appel entrant n’affiche que le plein écran. Si tu quittes sans répondre, la barre du haut reste.
 </fr-FR>
 <!-- /APK -->
 
