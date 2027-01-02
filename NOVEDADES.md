@@ -14,19 +14,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al volver el internet, la búsqueda por número y correo (en prueba) empieza de cero y revisa al momento si te buscaron.
+- La búsqueda por número y correo (en prueba) es más rápida: se conecta al abrir la pantalla y despierta al teléfono de quien buscas.
+- Recibe hasta 500 solicitudes por hora sin perder ninguna: las ves de 10 en 10.
 </es-419>
 <it-IT>
-- Quando torna Internet, la ricerca per numero ed email (in prova) riparte da zero e controlla subito se ti hanno cercato.
+- La ricerca per numero ed email (in prova) è più veloce: si collega quando apri la schermata e sveglia il telefono di chi cerchi.
+- Ricevi fino a 500 richieste all’ora senza perderne nessuna: le vedi 10 alla volta.
 </it-IT>
 <en-US>
-- When internet comes back, search by number and email (in testing) starts fresh and checks right away whether someone looked for you.
+- Search by number and email (in testing) is faster: it connects when you open the screen and wakes the phone of the person you look for.
+- Get up to 500 requests an hour without losing any: you see them 10 at a time.
 </en-US>
 <pt-BR>
-- Quando a internet volta, a busca por número e e-mail (em teste) recomeça do zero e verifica na hora se alguém procurou você.
+- A busca por número e e-mail (em teste) está mais rápida: conecta ao abrir a tela e acorda o telefone de quem você procura.
+- Receba até 500 solicitações por hora sem perder nenhuma: você vê 10 por vez.
 </pt-BR>
 <fr-FR>
-- Au retour d'Internet, la recherche par numéro et e-mail (en test) repart de zéro et vérifie aussitôt si on vous a cherché.
+- La recherche par numéro et e-mail (en test) est plus rapide : elle se connecte dès l'ouverture de l'écran et réveille le téléphone de la personne.
+- Recevez jusqu'à 500 demandes par heure sans en perdre : vous les voyez 10 par 10.
 </fr-FR>
 <!-- /APK -->
 

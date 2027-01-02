@@ -38,6 +38,7 @@ class BuscaNodoTest {
         val elegido = HashMap<String, String>(); override var busca = true; override var encontrar = true; var n = BuscaNodo(this, this); var parada = false; var chipVale: Boolean? = true
         var rota = ""; override fun lee(n: String): String? { if (rota.isNotEmpty() && n.startsWith(rota)) throw java.io.IOException("sin llave"); return disco[n] }; val orden = ArrayList<String>(); override fun escribe(n: String, t: String) { orden.add(n); disco[n] = t }; override fun llave() = true
         override fun hora() = BuscaHora(20_000 + Math.floorDiv(ms - T0, D).toInt(), ms, ms - T0 + 1_000, 1)
+        val toco = ArrayList<String>(); var suena = emptySet<String>(); override fun timbra(h: String) { toco.add(h) }; override fun timbres(l: Set<String>) { suena = l }
         override fun azar(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
         override fun certifica(reto: ByteArray) = listOf(reto)
         override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = if (!cert[0].contentEquals(reto)) "no" else if (tope()) "" else GwPrueba.ESPERA
@@ -184,6 +185,15 @@ class BuscaNodoTest {
         pon(base, null); pasa(2); ana.disco.clear(); mueren(); porBase(otra); pasa(3); assertEquals(0, hay().length(), "el segundo, quitado"); assertTrue(beto.notas.isEmpty(), "${beto.notas}")
         val r = ana.pide("busca", "clase" to "numero2", "base" to otra, "mes" to mes, "valor" to "x"); assertFalse(r.has("rid"), "no se busca por «segundo»")
     }
+    @Test fun `N24 con cada busqueda suena el despertador de quien se busca, uno, y al sonar contesta sin esperar al minuto`() {
+        aparece("numero"); pasa(1); assertEquals(1, beto.suena.size); assertTrue(beto.suena.single().matches(Regex("[A-Za-z0-9_-]{43}")))
+        rele.va = false; val rid = busca("numero"); pasa(1); assertEquals(0, ana.toco.size, "aún no hay nada que leer"); rele.va = true; pasa(3)
+        assertEquals(beto.suena.toList(), ana.toco, "el suyo, una vez"); busca2(); mueren(); pasa(5); assertEquals(1, ana.toco.size, "la misma búsqueda abierta no vuelve a sonar"); assertNotNull(rid)
+        // dormido, con lo abierto muerto: al sonar lo abre otra vez y contesta ya
+        ana.disco.clear(); mueren(); rele.evs.clear(); beto.n.mira(); beto.corre(); rele.cs.filter { it.de == "beto" }.forEach { it.cerrado = true }; busca("numero"); ana.corre(); beto.corre(); assertEquals(0, hay().length()); beto.n.toque(); llegan(); assertEquals(1, hay().length())
+        aparece("numero", a = 0); pasa(1); assertEquals(emptySet(), beto.suena, "quien no aparece no despierta")
+    }
+    private fun busca2() = assertEquals("ya", ana.pide("busca", "clase" to "numero", "base" to base, "mes" to mes, "valor" to "beto@gmail.com").getString("como"))
     @Test fun `N17 si no pudo bajar la lista de Google, vuelve a probar al minuto y no a la hora`() {
         beto.fallaLista = 2; ana.fallaLista = 1; aparece("numero"); busca("numero"); pasa(6); assertEquals(1, hay().length()); val t = beto.trazas.joinToString("\n") + ana.trazas.joinToString("\n")
         assertTrue("lista de Google: no se pudo" in t && "llegó una pregunta" in t && "respuesta: encontrada" in t, t); assertFalse("gmail" in t || base in t, "lo que se busca no va al registro")

@@ -109,6 +109,10 @@ export async function revokeMac(kB64, cid, ep) { return macOf(kB64, 'nexo-wake-r
 // del servicio y sobrevive a un arranque en frío; sin él, best-effort en memoria del isolate (lo de antes).
 const WINDOW_MS = 5 * 60 * 1000, MAX_PER_WINDOW = 8, MAX_TRACKED = 5000;
 const MAX_TEL = 8; // por teléfono, entre todos sus contactos; con 24, 8 por contacto (test_freno.mjs lee este número y prueba lo que toca)
+// F-165/F-166 (dueño 2-01: «junto a la búsqueda vas a mandar un despertador»): { busca: <43 car.> } despierta a quien aparece con ese correo o número. Es un
+// tema de FCM cuyo nombre es un hash que cambia cada mes: aquí no se sabe de quién es ni si alguien lo escucha, y no se guarda ninguna lista.
+// Uno por búsqueda (lo cuida la app); estos topes son solo contra programas: cada 5 min, 50 por persona buscada (600 por hora) y 30 por conexión.
+const BUSCA_RE = /^[A-Za-z0-9_-]{43}$/, BUSCA_TEMA_MAX = 50, BUSCA_IP_MAX = 30, BUSCA_TTL_S = 259200;
 const hits = new Map(), memRevoked = new Map();
 function rateLimitedMem(key, max) {
   const now = Date.now();
@@ -135,6 +139,7 @@ export async function guardOp(store, op, now) {
   const key = 'h:' + (op.kind === 'seal' ? 'seal' : 'wake');
   const arr = ((await store.get(key)) || []).filter((x) => now - x[0] < WINDOW_MS), c = op.cid || '';
   // F-161: MAX_PER_WINDOW por contacto (con boleto) y MAX_TEL por teléfono. Sin boleto no se sabe de quién es: todos esos comparten los suyos.
+  if (op.kind === 'busca') { if (arr.length >= BUSCA_TEMA_MAX) return { ok: false, why: 'tope' }; } else
   if (arr.length >= MAX_TEL || arr.filter((x) => x[1] === c).length >= MAX_PER_WINDOW) return { ok: false, why: 'tope' };
   const n = Math.max(now, (arr.length ? arr[arr.length - 1][0] : 0) + 1); // cada toque, su número: la hora
   arr.push([n, c]); await store.put(key, arr);
@@ -249,11 +254,12 @@ async function guard(env, tok, op) {
     try {
       const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(await tokHash(tok)));
       return await (await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
-    } catch (e) { if (op.kind !== 'wake') throw e; } // F-161: sin cupo del día en el objeto, el toque sale con el tope en memoria: antes se perdía
+    } catch (e) { if (op.kind !== 'wake' && op.kind !== 'busca') throw e; } // F-161: sin cupo del día en el objeto, el toque sale con el tope en memoria: antes se perdía
   }
   if (op.op === 'revoke') { const k = tok + '|' + op.cid; if (!(memRevoked.get(k) >= op.ep)) memRevoked.set(k, op.ep); return { ok: true }; }
   if (op.op === 'borra') return { ok: true }; // en memoria no se guarda ningún toque
   if (op.cid && op.ep < (memRevoked.get(tok + '|' + op.cid) || 0)) return { ok: false, why: 'retirado' };
+  if (op.kind === 'busca') return rateLimitedMem(tok, BUSCA_TEMA_MAX) ? { ok: false, why: 'tope' } : { ok: true };
   return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok + '|' + (op.cid || '')) || (op.kind === 'wake' && rateLimitedMem('tel:' + tok, MAX_TEL)) ? { ok: false, why: 'tope' } : { ok: true, n: Date.now() };
 }
 // F-76b (dueño 22-12): SERVIDOR DE PASO (TURN de Cloudflare) para las llamadas cuya red no deja la conexión directa. Aquí solo se dan
@@ -599,6 +605,13 @@ export default {
         await guard(env, tok, { op: 'revoke', cid, ep });
         anota('revoke');
         return reply({ ok: true });
+      }
+      if (body.busca !== undefined) {
+        const h = body.busca; if (typeof h !== 'string' || !BUSCA_RE.test(h)) return reply({ error: 'petición no válida' }, { status: 400 });
+        if (rateLimitedMem('busca-ip:' + (request.headers.get('CF-Connecting-IP') || ''), BUSCA_IP_MAX) || !(await guard(env, 'busca:' + h, { kind: 'busca' })).ok) return reply({ error: 'demasiadas peticiones; espera' }, { status: 429 });
+        // 3 días, lo que vive la pregunta: el teléfono apagado o sin red despierta al volver, y uno solo por muchos que lo buscaran
+        const f = await fcmSend(env, { topic: 'nxb-' + h, data: { t: 'wake', b: '1' }, android: { priority: 'high', ttl: BUSCA_TTL_S + 's', collapse_key: 'nexo_busca' } });
+        return f.ok ? reply({ ok: true }) : reply({ error: 'fcm' }, { status: 502 });
       }
       if (body.borra !== undefined) {
         const tok = await unsealToken(env, String(body.borra || '')), ts = Number(body.ts), k = tok && validToken(tok) ? await phoneKey(env, tok) : null;

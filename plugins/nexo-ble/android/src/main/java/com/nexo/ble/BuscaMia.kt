@@ -16,6 +16,8 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
         /** null = la lista tiene más de 7 días. */
         fun retiradas(): Set<String>?
         fun azar(n: Int): ByteArray
+        /** Un toque a quien busco, para que su teléfono despierte y conteste. Uno por búsqueda. */
+        fun timbra(h: String) {}
         fun guarda(rid: ByteArray, t: String): Boolean
         /** null = no hay. Si ahora no se puede leer, excepción. */
         fun lee(rid: ByteArray): String?
@@ -51,7 +53,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
         val pkR = BuscaFormato.publicaDe(skR); val buzR = Secp256k1.xOnly(skB)
         val cert = tel.certifica(BuscaFormato.retoPregunta(rid, ts, pkR, buzR, et, dia))?.takeIf { it.isNotEmpty() }
         val c = cert?.let { BuscaFormato.cierraPregunta(rid, ts, pkR, buzR, it, BuscaFormato.llave(clase, base), et, dia, tel.azar(12)) }
-        c != null && tel.guarda(rid, Una(clase, ts, et, skR, skB, c, valor, "", emptySet()).texto())
+        c != null && tel.guarda(rid, Una(clase, ts, et, skR, skB, c, valor, "", emptySet(), BuscaFormato.timbre(clase, base)).texto())
     } catch (_: Exception) { false }
     private fun nueva(vale: (ByteArray) -> Boolean): ByteArray { while (true) { val x = tel.azar(32); if (vale(x)) return x } }
 
@@ -69,7 +71,8 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
             van++; val nadie = ya.isEmpty() && si.isEmpty(); if (nadie) nadas.merge(k, 1, Int::plus) else nadas.remove(k)
             luego[k] = t.el + minOf(OTROS_MS, nadas[k]?.let { NADIE_MS shl minOf(it - 1, 10) } ?: OTROS_MS)
             if (nadie) { van = TANDA; continue } // cada una puede tardar segundos: las demás, a la siguiente
-            if (si.isNotEmpty() && !tel.guarda(rid, Una(u.clase, u.ts, u.et, u.skR, u.skB, u.pregunta, u.valor, hoy, ya + si).texto())) continue
+            if (si.isNotEmpty() && !tel.guarda(rid, Una(u.clase, u.ts, u.et, u.skR, u.skB, u.pregunta, u.valor, hoy, ya + si, "").texto())) continue
+            if (si.isNotEmpty() && u.timbre.isNotEmpty()) tel.timbra(u.timbre) // ya hay algo que leer en el buzón; guardado antes: la misma búsqueda no suena dos veces
             if (ya.isEmpty()) faltan--
         } catch (_: Exception) { faltan++ }
         return faltan == 0
@@ -127,11 +130,11 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
     fun cancela(rid: ByteArray, t: BuscaHora): Boolean = pide.cancela(rid, t)
 
     /** [van]: los relés que ya la tienen el día [dia]. */
-    private class Una(val clase: String, val ts: Long, val et: ByteArray, val skR: ByteArray, val skB: ByteArray, val pregunta: String, val valor: String, val dia: String, val van: Set<String>) {
-        fun texto(): String = JSONArray().put(clase).put(ts).put(a64(et)).put(a64(skR)).put(a64(skB)).put(pregunta).put(valor).put(dia).put(JSONArray(van)).toString()
+    private class Una(val clase: String, val ts: Long, val et: ByteArray, val skR: ByteArray, val skB: ByteArray, val pregunta: String, val valor: String, val dia: String, val van: Set<String>, val timbre: String) {
+        fun texto(): String = JSONArray().put(clase).put(ts).put(a64(et)).put(a64(skR)).put(a64(skB)).put(pregunta).put(valor).put(dia).put(JSONArray(van)).put(timbre).toString()
     }
     /** null = no hay o está dañada. */
-    private fun de(rid: ByteArray): Una? = tel.lee(rid)?.let { s -> try { val j = JSONArray(s); val v = j.getJSONArray(8); Una(j.getString(0), j.getLong(1), un(j.getString(2)), un(j.getString(3)), un(j.getString(4)), j.getString(5), j.getString(6), j.getString(7), (0 until v.length()).map { v.getString(it) }.toSet()) } catch (_: Exception) { null } }
+    private fun de(rid: ByteArray): Una? = tel.lee(rid)?.let { s -> try { val j = JSONArray(s); val v = j.getJSONArray(8); Una(j.getString(0), j.getLong(1), un(j.getString(2)), un(j.getString(3)), un(j.getString(4)), j.getString(5), j.getString(6), j.getString(7), (0 until v.length()).map { v.getString(it) }.toSet(), j.optString(9)) } catch (_: Exception) { null } }
 
     companion object {
         const val ENCONTRADA = "encontrada"; const val LUEGO = "luego"; const val FUERA = "fuera"; const val HAY = 5

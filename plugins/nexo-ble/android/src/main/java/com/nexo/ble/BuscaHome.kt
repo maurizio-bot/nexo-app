@@ -34,6 +34,11 @@ internal object BuscaHome {
     fun mira(ctx: Context) { if (va(ctx)) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
     /** La red del teléfono, por el aviso de siempre (NetBgHome.watchNet). Si las búsquedas aún no han arrancado, nada. */
     fun red(id: String?, vale: Boolean) { una?.nodo?.red(id, vale) }
+    /** Llegó el despertador de una búsqueda (NexoFcmService), quizá con el proceso recién nacido. */
+    fun toque(ctx: Context) { if (va(ctx)) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.toque() }
+    /** Otra dirección de Google: los despertadores de la vieja ya no valen. */
+    fun sinTimbres(ctx: Context) { prefs(ctx).edit().remove("timbres").apply(); timbresAt = 0L }
+    @Volatile private var timbresAt = 0L; private const val TIMBRE = "nxb-"
     /** null = se está pasando la cuenta a otro teléfono. */
     private fun deLaCuenta(app: Context): Una? = if ((NexoBlePlugin.live ?: NexoBlePlugin.orphan)?.moveFrozen == true) null else una ?: synchronized(this) { una ?: Una(app).also { una = it; it.cadaRato() } }
     /** Lo que pide la pantalla; el contrato, en src/ui/busca_puerto.js. [sale] se llama siempre, una vez. */
@@ -42,7 +47,7 @@ internal object BuscaHome {
         deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.pide(que, o, sale) ?: sale(JSONObject().put("como", BuscaPide.NO_PUDO).put("ok", false))
     }
     /** La cuenta sale de este teléfono: antes de borrar los archivos, para que lo que esté a medias no los vuelva a escribir. */
-    fun olvida() { synchronized(this) { una.also { una = null } }?.para() }
+    fun olvida() { synchronized(this) { una.also { una = null } }?.let { it.para(); it.timbres(emptySet()) } }
 
     /** Lo de una cuenta. Al borrarla se tira entero, con lo que recuerda en memoria. */
     private class Una(private val app: Context) : BuscaNodo.Tel, BuscaCaja.Disco {
@@ -73,6 +78,18 @@ internal object BuscaHome {
         override fun otraVez(ms: Long) { principal.removeCallbacks(rato); if (!parada) principal.postDelayed(rato, ms) }
         fun para() { parada = true; principal.removeCallbacks(rato); nodo.para(); lento.shutdownNow(); rapido.shutdownNow() }
 
+        /** Apuntarse a los que faltan y quitarse de los que sobran. Si Google no contesta, a los 5 minutos otra vez. */
+        override fun timbres(l: Set<String>) { try {
+            val p = prefs(app); val ya = p.getStringSet("timbres", emptySet())!!.toSet(); val el = android.os.SystemClock.elapsedRealtime(); if (ya == l || (l.isNotEmpty() && timbresAt != 0L && el - timbresAt < 300_000L)) return
+            timbresAt = el; val g = com.google.firebase.messaging.FirebaseMessaging.getInstance(); val apunta = { h: String, si: Boolean -> synchronized(BuscaHome) { val x = p.getStringSet("timbres", emptySet())!!.toSet(); p.edit().putStringSet("timbres", if (si) x + h else x - h).apply() } }
+            (l - ya).forEach { h -> g.subscribeToTopic(TIMBRE + h).addOnSuccessListener { apunta(h, true); traza("búsquedas: despertador puesto") }.addOnFailureListener { traza("búsquedas: el despertador no se pudo poner") } }
+            (ya - l).forEach { h -> g.unsubscribeFromTopic(TIMBRE + h).addOnSuccessListener { apunta(h, false) } }
+        } catch (e: Throwable) { traza("búsquedas: sin despertador (${e.javaClass.simpleName})") } } // sin servicios de Google
+        /** Por el mismo enviador y las mismas reglas que el toque de un mensaje (NetBgHome.wakePost): con «Usar Tor siempre», por Tor o nada. */
+        override fun timbra(h: String) { Thread({
+            for (i in 0 until 6) { if (parada) return@Thread; val c = try { if (TorRoute.always) torEnsureForBg(app) { traza(it) }; val via = TorRoute.awaitRoute(60_000).getOrThrow(); TorRoute.post("https://" + TorRoute.WAKE_HOST, JSONObject().put("busca", h).toString(), if (via != null) 30_000 else 10_000, via) } catch (e: Throwable) { 0 }
+                if (c == 200 || i == 5 || c in 400..499) { traza("búsquedas: despertador de quien busco: $c"); return@Thread }; try { Thread.sleep(5_000) } catch (e: InterruptedException) { return@Thread } }
+        }, "nexo-timbre").apply { isDaemon = true }.start() }
         override fun nota(t: String) = NetBgHome.log(app, t, "WARN") // al diagnóstico: antes solo a logcat, y no se veía
         override fun traza(t: String) = NetBgHome.log(app, t)
         override fun azar(n: Int) = ByteArray(n).also { java.security.SecureRandom().nextBytes(it) }

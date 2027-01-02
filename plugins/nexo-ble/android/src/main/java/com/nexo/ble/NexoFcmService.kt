@@ -70,6 +70,7 @@ class NexoFcmService : FirebaseMessagingService() {
         // SEC-3 (03-11): el token es la "dirección" para despertar ESTE teléfono. La Fase 1 ya se probó, así que al
         // diagnóstico va SOLO un prefijo + largo (no el token entero), para que un diagnóstico compartido no deje a nadie
         // despertar este teléfono. El token completo sí se comparte con los contactos, cifrado, por el camino normal.
+        try { BuscaHome.sinTimbres(applicationContext ?: this) } catch (e: Exception) { }
         nlog("Token FCM nuevo: ${token.take(12)}... (${token.length} car.)")
     }
 
@@ -123,6 +124,8 @@ class NexoFcmService : FirebaseMessagingService() {
         val n = message.data["n"]?.toLongOrNull() ?: 0L
         if (n > ultimoN) ultimoN = n
         try { NexoBlePlugin.live?.wakeTouchToApp(n) } catch (e: Throwable) { }
+
+        if (message.data["b"] != null && started) try { BuscaHome.toque(applicationContext ?: this) } catch (e: Throwable) { } // F-165: alguien me busca por mi correo o mi número
 
         // 2) 3076 (dueño 14-11: «notificaciones fantasmas… la de cuando recibo un diagnóstico me aparece como notificación»): ANTES
         //    cada toque ponía un aviso «NEXO · Mensaje nuevo», hubiera o no un mensaje: el toque no dice nada (solo despierta) y

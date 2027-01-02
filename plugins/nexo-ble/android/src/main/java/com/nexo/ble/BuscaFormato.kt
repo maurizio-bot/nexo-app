@@ -61,6 +61,8 @@ object BuscaFormato {
         val x = BigInteger(1, sha(b("${nombre(clase)}-TAG-v1|${Secp256k1.hex(base)}|$dia"))).mod(N_K1 - BigInteger.ONE) + BigInteger.ONE
         val sk = GwMarca.fijo(x); return Pair(sk, Secp256k1.xOnly(sk))
     }
+    /** El despertador (dueño 2-01): el nombre, distinto cada mes, con que se apunta quien aparece y que toca quien busca. No dice el correo ni el número. */
+    fun timbre(clase: String, base: ByteArray): String { require(base.size == 32); return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(sha(b("${nombre(clase)}-TIMBRE-v1|${Secp256k1.hex(base)}"))) }
     fun llave(clase: String, base: ByteArray): ByteArray { require(base.size == 32); return sha(b("${nombre(clase)}-ENC-v1|${Secp256k1.hex(base)}")) }
 
     // ----- la pregunta: llega a la etiqueta del día, cerrada con la llave de la clase y del mes -----

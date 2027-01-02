@@ -40,6 +40,8 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         /** Hay algo nuevo que enseñar. */
         fun cambio()
         fun nota(t: String)
+        /** Toca el despertador de quien se busca (no espera), y con cuáles despertadores se despierta este teléfono: los del mes y el que viene. Barato si no cambió nada. */
+        fun timbra(h: String) {}; fun timbres(l: Set<String>) {}
         /** En qué paso va, para el diagnóstico (dueño 2-01: no se encontraban y nada decía dónde). Nunca el correo, el número, la base ni el nombre. */
         fun traza(t: String) {}
         /** Que vuelva a mirar dentro de esto. Sin reloj aquí. */
@@ -96,6 +98,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         if (tel.busca) paso("buzones") { buzones(t); previo(t) }
         paso("relés") { synchronized(redes) { redes.values.toList() }.forEach { it.mantiene() } }
         val si = encendidas().isNotEmpty()
+        paso("despertador") { val a = ajustes(); val m = listOf(t.ms, t.ms + 31 * DIA_MS).map { BuscaPide.utc(it).substring(0, 7) }; tel.timbres(encendidas().flatMap { c -> m.mapNotNull { x -> bases(a, c).optString(x).takeIf { BASE.matches(it) }?.let { BuscaFormato.timbre(c, Secp256k1.unhex(it)) } } }.toSet()) }
         if (si || tel.busca) paso("contesta") { val nueva = synchronized(redes) { redes.isNotEmpty() } && bajaLista(t); if (nueva || repaso == 0L || t.el - repaso >= HORA_MS) { repaso = t.el; if (si) recibe.repasa(t); trato.limpia(t) }
             if (si) recibe.contesta(t, ajustes().optInt("en") == 1).let { n -> if (n > 0) { tel.traza("búsquedas: contesté $n"); escucha(t) } } } // la puerta que se abrió al contestar
         if (tel.busca) paso("busca") { mia.publica(t) }
@@ -115,10 +118,12 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         synchronized(CANDADO_R) { if (id == enRed && !(id != null && vale)) return; if (id != enRed && (id == null || enRed != "")) corta = true; enRed = id; sinRed = id == null; if (id != null) cero = true }
         mira()
     }
+    /** Alguien me busca (el despertador): lo abierto puede llevar rato muerto. Se abre de nuevo y se mira el buzón. */
+    fun toque() { synchronized(CANDADO_R) { corta = true; cero = true }; mira() }
     private fun trasRed() {
         val (k, c) = synchronized(CANDADO_R) { Pair(corta, cero).also { corta = false; cero = false } }; if (!k && !c) return
         synchronized(redes) { redes.values.toList() }.forEach { it.deCero(k) }
-        if (c) { mia.deCero(); trato.deCero(); if (listaNo > 0) { listaNo = 0; listaAt = 0L }; tel.traza("búsquedas: volvió internet, de cero") } else tel.traza("búsquedas: sin internet, en pausa")
+        if (c) { mia.deCero(); trato.deCero(); if (listaNo > 0) { listaNo = 0; listaAt = 0L }; tel.traza("búsquedas: de cero (volvió internet, o alguien me busca)") } else tel.traza("búsquedas: sin internet, en pausa")
     }
     /** Un fallo en uno no deja sordo a lo demás. */
     private fun paso(que: String, f: () -> Unit) = try { f() } catch (e: Exception) { tel.nota("búsquedas, $que: ${e.javaClass.simpleName}") }
@@ -210,6 +215,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = tel.comprueba(cert, reto, cuando, retiradas, tope).also { if (it.isNotEmpty()) tel.traza("búsquedas: el comprobante del otro teléfono: $it") }
     override fun certifica(reto: ByteArray) = tel.certifica(reto).also { if (it.isNullOrEmpty()) tel.traza("búsquedas: el chip no dio su comprobante") }
     override fun azar(n: Int) = tel.azar(n)
+    override fun timbra(h: String) = tel.timbra(h)
     override fun secreto() = caja.secreto(tel::azar)
     override fun guarda(id: String, contenido: String) = caja.pon(id, contenido)
     override fun lee(id: String) = caja.de(id)
