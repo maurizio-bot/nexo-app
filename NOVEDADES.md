@@ -14,24 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- La búsqueda por número y correo (en prueba) ya funciona aunque algunos servidores no abran.
-- El registro para revisar fallas dice en qué paso va la búsqueda.
+- Al volver el internet, la búsqueda por número y correo (en prueba) empieza de cero y revisa al momento si te buscaron.
 </es-419>
 <it-IT>
-- La ricerca per numero ed email (in prova) funziona anche se alcuni server non si aprono.
-- Il registro dei problemi mostra a che punto è la ricerca.
+- Quando torna Internet, la ricerca per numero ed email (in prova) riparte da zero e controlla subito se ti hanno cercato.
 </it-IT>
 <en-US>
-- Search by number and email (in testing) works even if some servers do not open.
-- The problem log now shows each step of the search.
+- When internet comes back, search by number and email (in testing) starts fresh and checks right away whether someone looked for you.
 </en-US>
 <pt-BR>
-- A busca por número e e-mail (em teste) funciona mesmo se alguns servidores não abrirem.
-- O registro de problemas mostra em que passo está a busca.
+- Quando a internet volta, a busca por número e e-mail (em teste) recomeça do zero e verifica na hora se alguém procurou você.
 </pt-BR>
 <fr-FR>
-- La recherche par numéro et e-mail (en test) marche même si certains serveurs ne répondent pas.
-- Le journal des problèmes montre chaque étape de la recherche.
+- Au retour d'Internet, la recherche par numéro et e-mail (en test) repart de zéro et vérifie aussitôt si on vous a cherché.
 </fr-FR>
 <!-- /APK -->
 

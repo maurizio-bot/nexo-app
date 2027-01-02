@@ -242,10 +242,11 @@ object NetBgHome {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     NetDatosHome.aviso(network, caps); apunta(ctx, bg) { caps } // F-88: primero, ¿sigue por datos?
                     // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
-                    if (vuelve.valida(network.toString(), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))) bg.outboxKick("internet validado") // F-280
+                    val ya = vuelve.valida(network.toString(), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)); if (ya) bg.outboxKick("internet validado") // F-280
+                    BuscaHome.red(network.toString(), ya) // dueño 2-01: la búsqueda, con el mismo aviso
                 }
                 // Al cambiar de red Android puede dar por perdida la vieja DESPUÉS de dar la nueva: «sin red» solo si de verdad no hay
-                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { vuelve.fuera(); apunta(ctx, bg) { null } } } catch (e: Exception) { } }
+                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { vuelve.fuera(); apunta(ctx, bg) { null }; BuscaHome.red(null, false) } } catch (e: Exception) { } }
             }
             cm.registerDefaultNetworkCallback(cb)
             netCb = cb

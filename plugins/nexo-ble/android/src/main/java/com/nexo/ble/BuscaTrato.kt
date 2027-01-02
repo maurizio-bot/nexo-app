@@ -104,7 +104,7 @@ class BuscaTrato(private val tel: Telefono) {
     }
     /** Lo firmado, hasta que algún relé lo tenga y como mucho 3 días. La misma siempre. Tarda: fuera del candado. */
     fun publica(t: BuscaHora) {
-        if (pronto) { pronto = false; synchronized(candado) { luego.clear() } }
+        if (pronto) { pronto = false; synchronized(candado) { luego.clear(); if (cero) { cero = false; nadas.clear() } } }
         val l = synchronized(candado) { con { ref, n -> s(t) < n.hasta && t.el >= (luego[ref] ?: 0L) }.map { it.first } }
         for (ref in l) try {
             val o = synchronized(candado) { de(ref) } ?: continue; val c = o.optString("contenido"); val hasta = o.getLong("ts") + VIVE_S; if (c.isEmpty() || s(t) >= hasta) continue
@@ -118,6 +118,9 @@ class BuscaTrato(private val tel: Telefono) {
     }
     /** Como BuscaMia.abrio. */
     fun abrio() { pronto = true }
+    /** Volvió internet: lo que se llevaba contado ya no vale. */
+    fun deCero() { cero = true; pronto = true }
+    @Volatile private var cero = false
     @Volatile private var pronto = false
     fun falta(el: Long): Long? = synchronized(candado) { nadas.keys.mapNotNull { luego[it] }.minOrNull()?.let { it - el } }
     /** Dónde se espera el sí de cada solicitud mía. */

@@ -32,6 +32,8 @@ internal object BuscaHome {
     internal const val AUD = "542237388502-mh2rdbu96v02scccb5g56aeaa6ebnbhv.apps.googleusercontent.com"
 
     fun mira(ctx: Context) { if (va(ctx)) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
+    /** La red del teléfono, por el aviso de siempre (NetBgHome.watchNet). Si las búsquedas aún no han arrancado, nada. */
+    fun red(id: String?, vale: Boolean) { una?.nodo?.red(id, vale) }
     /** null = se está pasando la cuenta a otro teléfono. */
     private fun deLaCuenta(app: Context): Una? = if ((NexoBlePlugin.live ?: NexoBlePlugin.orphan)?.moveFrozen == true) null else una ?: synchronized(this) { una ?: Una(app).also { una = it; it.cadaRato() } }
     /** Lo que pide la pantalla; el contrato, en src/ui/busca_puerto.js. [sale] se llama siempre, una vez. */

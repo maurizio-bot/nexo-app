@@ -84,6 +84,9 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     fun cuantos(): Int = abiertos().size
     /** Cuánto falta para el siguiente intento de abrir o de volver a pedir; null = nada pendiente. */
     fun falta(): Long? = synchronized(candado) { val llena = rs.values.count { it.s != null || (it.va != null && el() - it.vaAt < LENTO_MS) } >= cuantas; rs.values.mapNotNull { r -> if (r.s != null) r.otra.takeIf { it != 0L } else if (r.va != null) (r.vaAt + LENTO_MS).takeIf { it > el() } else if (llena) null else r.luego }.minOrNull()?.let { it - el() } }
+    /** Volvió internet (dueño 2-01): lo contado sin él no vale: se olvidan los fallos y las esperas, y se abre y se pide ya. [corta]: era otra red, y lo abierto por ella está muerto. */
+    fun deCero(corta: Boolean) { val l = synchronized(candado) { debe0 = 0L; debe1 = 0L; rs.values.mapNotNull { r -> r.fallos = 0; if (r.otra != 0L) r.otra = el()
+        val s = if (corta) r.s ?: r.va else null; if (corta) { r.vez++; r.s = null; r.va = null }; if (r.s == null && r.va == null) r.luego = el(); s }.also { sinNadie(); candado.notifyAll() } }; l.forEach { it.close() } }
     fun conectado(): Long? = synchronized(candado) { desde }
     /** Para siempre: la cuenta se borró o la clase se apagó. */
     fun cierra() { synchronized(candado) { parada = true; oye = emptyList() }; suelta() }

@@ -91,6 +91,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     fun mira() { if (enCola.compareAndSet(false, true) && !tel.lento { enCola.set(false); miraYa() }) enCola.set(false) }
     private fun miraYa() {
         if (synchronized(redes) { parada }) return
+        trasRed(); if (sinRed) return tel.otraVez(60_000L)
         val t = tel.hora(); paso("escucha") { escucha(t) }
         if (tel.busca) paso("buzones") { buzones(t) }
         paso("relés") { synchronized(redes) { redes.values.toList() }.forEach { it.mantiene() } }
@@ -105,6 +106,19 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         // Dueño 2-01: quien busca está mirando la pantalla; lo que falló, a los 5 segundos y no al siguiente minuto
         val el = tel.hora().el; val faltan = listOfNotNull(if (listaNo > 0) listaAt + BuscaRed.otra(listaAt - listaMal) - el else null, mia.falta(el), trato.falta(el)) + synchronized(redes) { redes.values.mapNotNull { it.falta() } }
         tel.otraVez(faltan.fold(60_000L) { a, b -> minOf(a, b) }.coerceAtLeast(1_000L))
+    }
+    // ---------- la red del teléfono ----------
+    private val CANDADO_R = Any(); private var enRed: String? = ""; @Volatile private var sinRed = false; private var corta = false; private var cero = false // enRed: "" = aún no se sabe; null = no hay
+    /** Lo dice Android (NetBgHome, el mismo aviso que usan los mensajes). null = sin red: no se intenta ni se cuenta nada. Otra red, o [vale] = ya da internet de verdad:
+     *  de cero, y se mira el buzón ya (dueño 2-01: «en cuanto regrese el internet empieza desde cero»). */
+    fun red(id: String?, vale: Boolean) {
+        synchronized(CANDADO_R) { if (id == enRed && !(id != null && vale)) return; if (id != enRed && (id == null || enRed != "")) corta = true; enRed = id; sinRed = id == null; if (id != null) cero = true }
+        mira()
+    }
+    private fun trasRed() {
+        val (k, c) = synchronized(CANDADO_R) { Pair(corta, cero).also { corta = false; cero = false } }; if (!k && !c) return
+        synchronized(redes) { redes.values.toList() }.forEach { it.deCero(k) }
+        if (c) { mia.deCero(); trato.deCero(); if (listaNo > 0) { listaNo = 0; listaAt = 0L }; tel.traza("búsquedas: volvió internet, de cero") } else tel.traza("búsquedas: sin internet, en pausa")
     }
     /** Un fallo en uno no deja sordo a lo demás. */
     private fun paso(que: String, f: () -> Unit) = try { f() } catch (e: Exception) { tel.nota("búsquedas, $que: ${e.javaClass.simpleName}") }

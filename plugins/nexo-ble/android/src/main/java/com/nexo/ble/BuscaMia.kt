@@ -57,7 +57,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
 
     /** La MISMA pregunta, cada día y en todos los relés que se pueda, hasta los 3 días: quien sepa el correo puede pedir que la borren. true = hoy cada una la tiene ya alguno. */
     fun publica(t: BuscaHora): Boolean {
-        if (pronto) { pronto = false; luego.clear() }
+        if (pronto) { pronto = false; luego.clear(); if (cero) { cero = false; nadas.clear() } }
         var faltan = 0; var van = 0; val hoy = BuscaPide.utc(t.ms); if (luegoDe != hoy) { luego.clear(); nadas.clear(); luegoDe = hoy }
         // La que espera menos, primero: si no, una que ningún relé quiere no dejaría salir a las demás
         for (rid in pide.publicables(t).sortedBy { luego[Secp256k1.hex(it)] ?: 0L }) try {
@@ -77,6 +77,9 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
 
     /** Se abrió un relé: lo que no tiene le sale ya; antes esperaba una hora, y si quien se busca solo lee ahí no se encontraban (dueño 2-01). */
     fun abrio() { pronto = true }
+    /** Volvió internet: lo que se llevaba contado ya no vale. */
+    fun deCero() { cero = true; pronto = true }
+    @Volatile private var cero = false
     @Volatile private var pronto = false
     fun falta(el: Long): Long? = nadas.keys.mapNotNull { luego[it] }.minOrNull()?.let { it - el }
 
