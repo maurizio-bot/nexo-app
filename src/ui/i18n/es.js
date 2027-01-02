@@ -909,7 +909,7 @@ export default {
   invite_title: "Invitar a Nexbeat",
   invite_sub: "Manda un enlace: quien lo toque te manda una solicitud y tú decides si la aceptas. Vale 7 días y para una persona.",
   invite_more: "Más",
-  invite_text: "Te invito a Nexbeat: mensajes y llamadas por internet y, sin señal, con quien esté cerca; sin número de teléfono y cifrado de punta a punta. Toca aquí para mandarme tu solicitud: {link}",
+  invite_text: "Te invito a Nexbeat: mensajes y llamadas por internet y, sin señal, con quien esté cerca; sin número de teléfono y cifrado de punta a punta. Toca aquí para aceptar: {link}",
   invite_copied: "Invitación copiada: pégala donde quieras.",
   invite_opened: "Te invitó {id}: toca «Agregar» para mandarle la solicitud.",
   req_from_invite: "te mandó su solicitud con tu enlace",

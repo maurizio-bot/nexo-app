@@ -68,6 +68,7 @@ const ready = (p) => waitFor(() => p.win.NEXO && p.win.NEXO.initialized && p.bi,
   const sale = net.sendRequest.bind(net); let cuando = 0; net.sendRequest = function() { const p = sale.apply(null, arguments); p.then(() => { cuando = cuando || Date.now(); }, () => {}); return p; };
   r.P4_lo_dice = await waitFor(() => /No hay internet/.test(txt(L, 'nx-espera')) && /Ana/.test(txt(L, 'nx-espera')), 7000); const no = $(L, 'nx-espera-no'); r.P4_deja_irse = !!no && no.style.display !== 'none';
   click(L, no); await sleep(300); r.P4_se_va = !$(L, 'nx-espera');
+  A.win.NEXO_INV_A_MANO = true; // aquí se mira el letrero con la aceptación a su hora (dueño 2-01: con el enlace se acepta sola)
   const t0 = Date.now(); hay = true; await waitFor(() => cuando, 15000); r.P2_sale_s = cuando ? (cuando - t0) / 1000 : null;
   const idL = L.bi.localNexoId.toLowerCase(); await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idL), 15000); await sleep(3500); try { await A.bi.acceptRequest(idL); } catch (e) {}
   const pq = L.win.document.createElement('div'); pq.id = 'nexo-permisos'; L.win.document.body.append(pq); await waitFor(() => (L.win.vaultLoadContacts() || []).some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === idA), 20000); await sleep(1500); r.P5_no_tapa = !$(L, 'nx-pri-toast') || !/te aceptó/.test(txt(L, 'nx-pri-toast')); pq.remove();

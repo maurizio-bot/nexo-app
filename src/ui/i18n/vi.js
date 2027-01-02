@@ -909,7 +909,7 @@ export default {
   invite_title: "Mời dùng Nexbeat",
   invite_sub: "Gửi một liên kết: ai chạm vào sẽ gửi cho bạn một lời mời kết bạn và bạn quyết định có chấp nhận hay không. Có hiệu lực 7 ngày và cho một người.",
   invite_more: "Thêm",
-  invite_text: "Tham gia Nexbeat cùng mình: nhắn tin và gọi qua internet và, khi không có sóng, với người ở gần; không cần số điện thoại, mã hóa đầu cuối. Chạm vào đây để gửi lời mời kết bạn cho mình: {link}",
+  invite_text: "Tham gia Nexbeat cùng mình: nhắn tin và gọi qua internet và, khi không có sóng, với người ở gần; không cần số điện thoại, mã hóa đầu cuối. Chạm vào đây để chấp nhận: {link}",
   invite_copied: "Đã sao chép lời mời: dán vào bất cứ đâu.",
   invite_opened: "{id} đã mời bạn: chạm «Thêm» để gửi lời mời cho họ.",
   req_from_invite: "đã gửi lời mời kết bạn qua liên kết của bạn",

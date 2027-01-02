@@ -10,9 +10,9 @@ import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './q
 import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { t } from './i18n.js'; import { esNotas } from './notas.js';
-import { _netHeld, _netRejected } from './ble_helpers.js';
+import { _netHeld, _netRejected, _getBLEContacts, _saveBLEContacts, _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaVieja, cuentaViejaYa } from './cuenta_vieja.js'; // F-79
-import { sinPruebaCerca } from './near_proof.js'; // S9
+import { sinPruebaCerca, sinComprobar, yaHablaron } from './near_proof.js'; // S9
 import { e1SendRetired, e1SendCutoffMs } from '../vault/e2e_proto.js';
 
 
@@ -47,6 +47,15 @@ function _esperanGrupo(b, gid) {
     d.appendChild(_filaEspera(bi, nx, _netRejected(c)));
     b.appendChild(d);
   });
+}
+
+// Dueño 2-01: pasado un día y con mensajes de los dos, el aviso de «sin comprobar en persona» se quita solo (near_proof.js)
+function _miraHablado(cid) {
+  Promise.resolve(_vaultLoadMessages(cid)).then(function(ms) {
+    var cs = _getBLEContacts(), c = cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === cid; });
+    if (!yaHablaron(c, ms, Date.now())) return;
+    c.habladoPk = c.publicKey; _saveBLEContacts(cs); if (_normId(_getCurrentContactId()) === cid) _renderE2EBanner();
+  }).catch(function() {});
 }
 
 // v9.9.36: aviso de cifrado al principio del chat (pulsar: huellas para comparar en persona)
@@ -89,6 +98,7 @@ export function _renderE2EBanner() {
   var bi = window.bleInterface;
   var miId = bi && bi.localNexoId, vieja = c.publicKey ? false : cuentaViejaYa(miId);
   if (vieja === null && miId) cuentaVieja(miId).then(function(v) { if (v && _normId(_getCurrentContactId()) === cid) _renderE2EBanner(); });
+  if (sinPruebaCerca(c) && yaHablaron(c, [{ _own: true }, {}], Date.now())) _miraHablado(cid);
   var txt;
   if (c.pendingKey) {
     // v9.9.40 (seguridad): clave nueva sin aceptar: puede ser un reinstalación o un impostor
@@ -110,7 +120,7 @@ export function _renderE2EBanner() {
   else if (c.publicKey && c.pkHearsay) txt = t('chat_e2e_hearsay_1', '⚠️ La clave de ') + name + t('chat_e2e_hearsay_2', ' llegó en una tarjeta compartida o por un grupo, SIN verificar. Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser (se confirma sola cuando conecten directo).');
   // 3247: la clave llegó en un kx SIN firma (pkNoSig): no se pudo atar a su Nexbeat ID; se pide verificar en persona (tocando el aviso)
   else if (c.publicKey && c.pkNoSig) txt = t('chat_e2e_nosig', '⚠️ No se pudo comprobar la llave de este contacto. Toca este aviso y verifíquenla en persona antes de contarle algo delicado.');
-  else if (sinPruebaCerca(c)) txt = t('chat_e2e_nonear', '⚠️ Agregado sin prueba de cerca: nadie comprobó en persona que {name} sea quien dice. Toca y comparen el número de seguridad.').replace('{name}', name); // S9
+  else if (sinPruebaCerca(c)) txt = t('chat_e2e_nonear', '🔒 Solo {name} y tú pueden leer estos mensajes. Cuando se vean, se comprueba solo.').replace('{name}', name); // S9; el texto, dueño 2-01
   else if (c.publicKey && c.keyAcceptedAt) txt = t('chat_e2e_accepted', '🔒 Cifrado de extremo a extremo. Aceptaste una clave nueva de ') + name + ' (' + new Date(c.keyAcceptedAt).toLocaleString() + t('chat_e2e_accepted_tail', '). Toca para verificar.');
   // DOC2 #10 (29-11): sin palabras técnicas en lo que ve un usuario nuevo («clave de cifrado», «poscuántica»): lo técnico, al tocar
   else if (c.publicKey) txt = t('chat_e2e_encrypted2', '🔒 Solo {name} y tú pueden leer estos mensajes. Toca para verificar.').replace('{name}', name);
@@ -137,7 +147,7 @@ export function _renderE2EBanner() {
       var fmt = function(x) { var g = x.split(' '); return g.slice(0, 4).join(' ') + '\n' + g.slice(4, 8).join(' ') + '\n' + g.slice(8).join(' '); };
       fp.textContent = c.pendingKey
         ? t('chat_safety_prev', 'Número de seguridad con la clave anterior:\n') + (n[0] ? fmt(n[0]) : '—') + t('chat_safety_new', '\nCon la clave NUEVA:\n') + fmt(n[1])
-        : (n[0] ? t('chat_safety_same', 'Número de seguridad (debe ser idéntico en el teléfono de ') + name + '):\n' + fmt(n[0]) : t('chat_safety_nokey', 'Sin clave aún')) + (_pq ? '\n' + t('chat_e2e_pq', ' Protección poscuántica activa.').trim() : '');
+        : (n[0] ? t('chat_safety_same', 'Número de seguridad (debe ser idéntico en el teléfono de ') + name + '):\n' + fmt(n[0]) : t('chat_safety_nokey', 'Sin clave aún')) + (sinComprobar(c) ? '\n' + t('chat_sin_ver', 'Todavía no se comprueba en persona.') : '') + (_pq ? '\n' + t('chat_e2e_pq', ' Protección poscuántica activa.').trim() : '');
       if (!c.pendingKey && c.publicKey && bi && typeof bi.setContactVerified === 'function') {
         var on = c.verified === c.publicKey;
         var vb = document.createElement('button');

@@ -909,7 +909,7 @@ export default {
   invite_title: "Zu Nexbeat einladen",
   invite_sub: "Sende einen Link: Wer darauf tippt, schickt dir eine Anfrage, und du entscheidest, ob du sie annimmst. Gültig für 7 Tage und eine Person.",
   invite_more: "Mehr",
-  invite_text: "Komm zu Nexbeat: Nachrichten und Anrufe über das Internet und ohne Netz mit Leuten in der Nähe; ohne Telefonnummer, Ende-zu-Ende-verschlüsselt. Tippe hier, um mir deine Anfrage zu senden: {link}",
+  invite_text: "Komm zu Nexbeat: Nachrichten und Anrufe über das Internet und ohne Netz mit Leuten in der Nähe; ohne Telefonnummer, Ende-zu-Ende-verschlüsselt. Tippe hier, um anzunehmen: {link}",
   invite_copied: "Einladung kopiert: Füge sie überall ein.",
   invite_opened: "{id} hat dich eingeladen: Tippe auf «Hinzufügen», um die Anfrage zu senden.",
   req_from_invite: "hat dir über deinen Link eine Anfrage geschickt",

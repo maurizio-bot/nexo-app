@@ -899,7 +899,7 @@ export default {
   invite_title: "Alika kwenye Nexbeat",
   invite_sub: "Tuma kiungo: atakayekigusa atakutumia ombi na wewe utaamua kulikubali au la. Kinadumu siku 7 na ni cha mtu mmoja.",
   invite_more: "Zaidi",
-  invite_text: "Nakualika kwenye Nexbeat: ujumbe na simu kwa intaneti na, bila mtandao, na walio karibu; bila namba ya simu na kwa siri kabisa. Gusa hapa unitumie ombi lako: {link}",
+  invite_text: "Nakualika kwenye Nexbeat: ujumbe na simu kwa intaneti na, bila mtandao, na walio karibu; bila namba ya simu na kwa siri kabisa. Gusa hapa kukubali: {link}",
   invite_copied: "Mwaliko umenakiliwa: ubandike popote unapotaka.",
   invite_opened: "Umealikwa na {id}: gusa “Ongeza” ili kumtumia ombi.",
   req_from_invite: "amekutumia ombi kwa kiungo chako",

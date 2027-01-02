@@ -158,7 +158,7 @@ async function boot(name, native) {
   const porNet = async (nom, extra) => { const L = await llave(); bi._reqSave('nexo_req_in', [Object.assign({ id: L.id, name: nom, pk: L.pk, at: Date.now() }, extra)].concat(bi._reqStore('nexo_req_in'))); try { await bi.acceptRequest(L.id); } catch (e) {} await sleep(300);
     const cs = bi.getBLEContacts(), c = cs.find((x) => (x.nexoId || '').toLowerCase() === L.id); if (c) { c.proto = 2; w.vaultSaveContacts(cs); } return L; }; // proto 2: ya cambió su paquete de llaves (si no, manda el aviso de versión vieja)
   const W1 = await porNet('Lejana'), W2 = await porNet('Escribio', { msg: 1 }), W3 = await porNet('Vecina');
-  const falta = (t) => /sin prueba de cerca/.test(t), t1 = await aviso(W1.id), t2 = await aviso(W2.id), c1 = cOf(W1.id) || {};
+  const falta = (t) => /Cuando se vean, se comprueba solo/.test(t), t1 = await aviso(W1.id), t2 = await aviso(W2.id), c1 = cOf(W1.id) || {};
   bi.setContactVerified(W1.id, true); const t1b = await aviso(W1.id);
   const t3 = await aviso(W3.id); bi._linkProof('EE:EE:EE:EE:EE:77', W3.id, 'probado'); const t3b = await aviso(W3.id);
   // con el chat abierto se va sin salir de él; una llave ACEPTADA después no hereda la prueba de la anterior; una tarjeta sin clave también avisa

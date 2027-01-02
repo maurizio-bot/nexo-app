@@ -899,7 +899,7 @@ export default {
   invite_title: "Gayyata zuwa Nexbeat",
   invite_sub: "Aika link: wanda ya taɓa shi zai aiko maka buƙata, kai kuma ka zaɓi ko za ka karɓa. Yana aiki kwana 7 kuma ga mutum ɗaya.",
   invite_more: "Ƙari",
-  invite_text: "Ina gayyatar ka zuwa Nexbeat: saƙonni da kira ta intanet, kuma ko babu sigina, da wanda ke kusa; ba a buƙatar lambar waya kuma mu kaɗai muke karanta saƙonninmu. Taɓa nan don aiko min da buƙatarka: {link}",
+  invite_text: "Ina gayyatar ka zuwa Nexbeat: saƙonni da kira ta intanet, kuma ko babu sigina, da wanda ke kusa; ba a buƙatar lambar waya kuma mu kaɗai muke karanta saƙonninmu. Taɓa nan don karɓa: {link}",
   invite_copied: "An kwafi gayyatar: liƙa ta inda kake so.",
   invite_opened: "{id} ya gayyace ka: taɓa «Ƙara» don aika masa buƙata.",
   req_from_invite: "ya aiko maka buƙata ta link ɗinka",

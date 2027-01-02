@@ -14,29 +14,39 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al invitar a alguien, Nexbeat te pide permiso para avisarte cuando llegue.
-- Si no hay internet, te lo dice y avisa a tu amigo en cuanto vuelve.
-- Cuando te aceptan, sale un letrero para empezar a hablar.
+- Aceptar una invitación ya los conecta: nadie tiene que aprobar después.
+- Si dejas una invitación para luego, se queda en tu lista.
+- La primera pantalla es más clara y corta.
+- Sin internet, te lo dice y sigue solo al volver.
+- Al invitar, te pide permiso para avisarte.
 </es-419>
 <it-IT>
-- Quando inviti qualcuno, Nexbeat ti chiede il permesso di avvisarti quando arriva.
-- Se non c’è internet, te lo dice e avvisa il tuo amico appena torna.
-- Quando ti accettano, appare un avviso per iniziare a parlare.
+- Accettare un invito vi collega subito: nessuno deve più approvare.
+- Se lasci un invito per dopo, resta nella tua lista.
+- La prima schermata è più chiara e breve.
+- Senza internet, te lo dice e riprende da solo.
+- Quando inviti, chiede il permesso di avvisarti.
 </it-IT>
 <en-US>
-- When you invite someone, Nexbeat asks permission to let you know when they arrive.
-- If there is no internet, it tells you and lets your friend know as soon as it is back.
-- When someone accepts you, a notice lets you start talking.
+- Accepting an invitation connects you right away: no extra approval.
+- If you leave an invitation for later, it stays in your list.
+- The first screen is clearer and shorter.
+- With no internet, it says so and continues when it is back.
+- When you invite, it asks permission to notify you.
 </en-US>
 <pt-BR>
-- Ao convidar alguém, o Nexbeat pede permissão para avisar quando a pessoa chegar.
-- Sem internet, ele diz isso e avisa seu amigo assim que voltar.
-- Quando aceitam você, aparece um aviso para começar a conversar.
+- Aceitar um convite já conecta vocês: ninguém precisa aprovar depois.
+- Se deixar um convite para depois, ele fica na sua lista.
+- A primeira tela está mais clara e curta.
+- Sem internet, ele avisa e continua sozinho quando voltar.
+- Ao convidar, pede permissão para avisar você.
 </pt-BR>
 <fr-FR>
-- Quand tu invites quelqu’un, Nexbeat demande l’autorisation de te prévenir à son arrivée.
-- Sans internet, il te le dit et prévient ton ami dès que ça revient.
-- Quand on t’accepte, un avis te permet de commencer à parler.
+- Accepter une invitation vous connecte aussitôt : plus rien à approuver.
+- Une invitation laissée pour plus tard reste dans ta liste.
+- Le premier écran est plus clair et plus court.
+- Sans internet, il te le dit et reprend tout seul.
+- Quand tu invites, il demande à pouvoir te prévenir.
 </fr-FR>
 <!-- /APK -->
 

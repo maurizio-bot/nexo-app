@@ -901,7 +901,7 @@ export default {
   invite_title: "Envite sou Nexbeat",
   invite_sub: "Voye yon lyen: moun ki peze l ap voye yon demann ba ou, epi se ou ki deside si w aksepte. Li bon pou 7 jou ak pou yon sèl moun.",
   invite_more: "Plis",
-  invite_text: "Mwen envite w sou Nexbeat: mesaj ak apèl pa entènèt epi, san siyal, ak moun ki toupre; san nimewo telefòn epi se ou menm ak moun w ap pale a sèlman ki ka li yo. Peze la a pou w voye demann ou ban mwen: {link}",
+  invite_text: "Mwen envite w sou Nexbeat: mesaj ak apèl pa entènèt epi, san siyal, ak moun ki toupre; san nimewo telefòn epi se ou menm ak moun w ap pale a sèlman ki ka li yo. Peze la a pou w aksepte: {link}",
   invite_copied: "Envitasyon an kopye: kole l kote w vle.",
   invite_opened: "{id} envite w: peze «Ajoute» pou w voye demann nan ba li.",
   req_from_invite: "voye demann li ba ou ak lyen ou",

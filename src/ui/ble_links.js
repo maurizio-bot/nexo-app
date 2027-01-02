@@ -513,7 +513,9 @@ export const BLE_LINK_METHODS = {
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || '', invite: true });
       return;
     }
-    // Prueba destructiva 3248 (decisión C del dueño, 08-12): quien entra con MI enlace ya NO se agrega solo: el enlace es un pase al
+    // DUEÑO 2-01 (escrito, avisado del riesgo): quien recibe un enlace solo lo acepta o no; quien lo mandó ya dijo que sí → se acepta solo (abajo, porEnlace),
+    // y se le avisa. Solo el PRIMERO que llega sellado, con el secreto del enlace y firmado; los demás, y los enlaces sin secreto, a mano.
+    // Prueba destructiva 3248 (decisión C del dueño, 08-12; cambiada el 2-01): quien entra con MI enlace ya NO se agrega solo: el enlace es un pase al
     // portador (quien lo tenga, reenviado o robado, entraba con su propia clave y el nombre que quisiera). Va a la bandeja como «aceptó tu
     // invitación» y se acepta a mano; al aceptar le devuelvo el código y él me agrega solo (lo pidió él al tocar mi enlace). Antes
     // (seguridad 07-12, puntos 2c/2d): el enlace nuevo con su secreto agregaba solo con aviso para deshacer.
@@ -522,7 +524,8 @@ export const BLE_LINK_METHODS = {
     // S8 (seguridad, P-16): el código se MIRA al llegar (no se gasta: si no, cualquiera que lo viera lo quemaba con una solicitud cualquiera)
     // y cuenta solo si llegó SELLADA a mi clave con el secreto (is) del enlace; se gasta al aceptarla (acceptRequest)
     // S8 (validador, condición 2): «aceptó tu invitación» de antes solo se hereda con la MISMA clave
-    var inv = !!(prev && prev.inv && prev.pk === pk) || (!isMyAcc && info.kind === 'req' && !!(info && info.ic) && !!info.sealed && _secretOk(info.ic, info.is) && takeInviteCode(info.ic, false));
+    var conCodigo = !isMyAcc && info.kind === 'req' && !!(info && info.ic) && !!info.sealed && _secretOk(info.ic, info.is) && takeInviteCode(info.ic, false), inv = !!(prev && prev.inv && prev.pk === pk) || conCodigo;
+    var porEnlace = conCodigo && !canc && info.sgOk === true && !info.near && !(prev && prev.pk !== pk) && !window.NEXO_INV_A_MANO; // NEXO_INV_A_MANO: pruebas
     var inbox = all.filter(function(x) { return x.id !== nx; });
     // 3248 (decisión C): con su firma comprobada (sg) o sin ella (la tarjeta lo dice), y si sabe abrir lo sellado (sl)
     // SEG-E: el nombre y los datos que ya vinieron firmados no los cambia una copia sin esa firma
@@ -539,7 +542,8 @@ export const BLE_LINK_METHODS = {
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
       sk: info && info.sgOk ? { t: info.kind === 'acc' ? 'acc' : 'req', ts: Number(info.ts) || 0, ic: typeof info.sic === 'string' ? info.sic : (info.ic || ''), is: typeof info.sis === 'string' ? info.sis : (info.is || '') } : null });
     self._reqSave('nexo_req_in', inbox);
-    _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc || !!canc });
+    _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc || !!canc, enlace: porEnlace });
+    if (porEnlace) self.acceptRequest(nx).then(function() { console.log('[INVITE] ' + nx + ' aceptó mi enlace: agregado'); _safeDispatchEvent('nexo:ble:entroConEnlace', { id: nx, name: name }); }).catch(function(e) { console.warn('[INVITE] ' + nx + ' se queda en la bandeja: ' + ((e && e.message) || e)); }); // i18n-ok: registro
     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
   },
 

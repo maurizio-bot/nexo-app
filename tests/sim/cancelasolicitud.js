@@ -48,7 +48,7 @@ const click = (p, el) => !!el && el.dispatchEvent(new p.win.MouseEvent('click', 
   const radio = new Radio(), cerca = new Radio();
   const nat = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => new NativePhone(n, [n + n, n + n, n + n, n + n, n + n, '0' + (i + 1)].join(':').replace(/G/g, '9'), Object.assign({}, base, i < 5 ? { wifi: 'red' + n } : {})));
   nat.forEach((n, i) => { (i < 5 ? radio : cerca).add(n); n.sinRed = i > 4; n.load(); });
-  const [A, B, C, D, E, F, G] = await Promise.all(nat.map((n) => boot(n.name, n))), red = [A, B, C, D, E];
+  const [A, B, C, D, E, F, G] = await Promise.all(nat.map((n) => boot(n.name, n))), red = [A, B, C, D, E]; C.win.NEXO_INV_A_MANO = true; // se cancela mientras espera: quien invitó no contesta solo (dueño 2-01)
   [A, B, C, D, E, F, G].forEach((p) => { p.id = p.bi.localNexoId.toLowerCase(); });
   const r = { prueba: 'cancelasolicitud' }, fallos = [];
   const ok = (k, v, info) => { r[k] = !!v; if (!v) fallos.push(k + (info !== undefined ? ' ' + JSON.stringify(info).slice(0, 300) : '')); };

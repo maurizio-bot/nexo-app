@@ -899,7 +899,7 @@ export default {
   invite_title: "Manasa ho ao amin'i Nexbeat",
   invite_sub: "Mandefasa rohy: izay manindry azy dia mandefa fangatahana aminao, ary ianao no manapa-kevitra raha manaiky. Mandeha 7 andro ary ho an'olona iray.",
   invite_more: "Hafa",
-  invite_text: "Manasa anao ho ao amin'i Nexbeat aho: hafatra sy antso amin'ny internet, ary miaraka amin'izay eo akaiky raha tsy misy rezo; tsy mila laharana finday, ary isika ihany no mahavaky ny resaka. Tsindrio eto raha handefa fangatahana amiko: {link}",
+  invite_text: "Manasa anao ho ao amin'i Nexbeat aho: hafatra sy antso amin'ny internet, ary miaraka amin'izay eo akaiky raha tsy misy rezo; tsy mila laharana finday, ary isika ihany no mahavaky ny resaka. Tsindrio eto raha hanaiky: {link}",
   invite_copied: "Voadika ny fanasana: apetaho amin'izay tianao.",
   invite_opened: "Nanasa anao i {id}: tsindrio «Ampio» raha handefa fangatahana aminy.",
   req_from_invite: "nandefa fangatahana tamin'ny alalan'ny rohinao",

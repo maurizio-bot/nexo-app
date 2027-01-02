@@ -67,7 +67,8 @@ const ready = (p) => waitFor(() => p.win.NEXO && p.win.NEXO.initialized && p.bi,
   new L.win.MutationObserver(() => { const s = banner(); if (s && vistos[vistos.length - 1] !== s) vistos.push(s); })
     .observe(L.win.document.documentElement, { childList: true, subtree: true });
   nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', x: m[4] || '', play: true });
-  r.espera = await waitFor(() => /Ana te está esperando/.test(txt(L, 'nx-espera')), 15000);
+  A.win.NEXO_INV_A_MANO = true; // aquí se mira la espera: quien invitó no contesta solo (dueño 2-01: con el enlace se acepta sola)
+  r.espera = await waitFor(() => /Ana te invitó a Nexbeat/.test(txt(L, 'nx-espera')), 15000);
   click(L, $(L, 'nx-espera-ok'));
   await waitFor(() => !!$(L, 'nexo-name-input'), 6000);
   const nin = $(L, 'nexo-name-input'); if (nin) { nin.value = 'Luis'; nin.dispatchEvent(new L.win.Event('input', { bubbles: true })); }

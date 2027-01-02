@@ -146,7 +146,7 @@ export function nameGate(bi, opts) {
   if (pre) input.value = pre;
   var warn = document.createElement('div'); warn.className = 'nm-warn';
   if (opts.corrige) warn.textContent = t('name_fix_body', 'Solo puedes corregirlo una vez. Tus contactos verán en el chat tu nombre de antes y el nuevo.');
-  else warn.innerHTML = t('name_gate_warn2', '✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo: así tus contactos siempre te reconocen.') + ' ' + t('name_gate_7d', 'Si te equivocas, puedes corregirlo una vez en los primeros 7 días.'); // DOC2 #5: sin el «NO» en rojo
+  else warn.textContent = t('name_gate_warn2', 'Pon tu nombre real: queda fijo y solo podrás corregirlo una vez, en los primeros 7 días.'); // dueño 2-01: en una frase
   var primary = document.createElement('button'); primary.className = 'nm-primary'; primary.id = 'nexo-name-ok';
   primary.textContent = t('name_gate_ok', 'Confirmar mi nombre');
   box.append(icon, title, body, input, warn, primary);

@@ -76,6 +76,7 @@ async function boot(name, native) {
   bi._kxPeers.delete(net.me());
   r.B2_ok = r.B2.kx === null && r.B2.bandeja === null && r.B2.contacto && r.B2.derivada;
 
+  A.win.NEXO_INV_A_MANO = true; // aquí, las reglas de la bandeja (B3 y B7); que la primera buena se acepta sola y las demás no (dueño 2-01), en invitacion.js I2 e I9
   // B3: el código no se gasta al llegar; «aceptó tu invitación» solo sellada + secreto bueno; se gasta al aceptar
   const inv = w.__nexoInvite, myPk = (req1 && req1.pk) || ''; // mi clave de identidad real (la del enlace)
   const c3 = inv.create(net.me(), 'Ana', myPk), e3 = Object.assign({}, inv.entry(c3.code) || {}, { s: (/&2\.\d{80}\.(\d{39})/.exec(c3.link) || [])[1] }); // S19: el secreto ya no se guarda: sale del enlace compartido

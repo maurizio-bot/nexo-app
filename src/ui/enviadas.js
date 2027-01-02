@@ -38,7 +38,7 @@ export function enviadasFilas(self, list, contactos, norm) {
     var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     nm.textContent = quien;
     var sub = document.createElement('div'); sub.style.cssText = 'font-size:13px;color:var(--nx-muted);margin-top:2px;';
-    sub.textContent = vencida ? t('env_caduco', 'Caducó sin respuesta. Toca para mandarla otra vez') : t('env_espera', 'Esperando que acepte');
+    sub.textContent = vencida ? t('env_caduco', 'Caducó sin respuesta. Toca para mandarla otra vez') : o.ic ? t('env_abra', 'Falta que abra Nexbeat') : t('env_espera', 'Esperando que acepte');
     info.append(nm, sub);
     var no = document.createElement('button'); no.type = 'button'; no.className = 'nx-env-canc'; no.textContent = t('cancel');
     no.style.cssText = 'flex-shrink:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--nx-line);background:transparent;color:var(--nx-text);font:inherit;font-size:14px;cursor:pointer;';

@@ -909,7 +909,7 @@ export default {
   invite_title: "Nexbeat'e davet et",
   invite_sub: "Bir bağlantı gönderin: dokunan kişi size bir istek gönderir, kabul edip etmeyeceğinize siz karar verirsiniz. 7 gün ve bir kişi için geçerli.",
   invite_more: "Daha fazla",
-  invite_text: "Nexbeat'te bana katıl: internet üzerinden mesaj ve arama, şebeke yokken de yakındakilerle; telefon numarası yok, uçtan uca şifreli. Bana isteğini göndermek için buraya dokun: {link}",
+  invite_text: "Nexbeat'te bana katıl: internet üzerinden mesaj ve arama, şebeke yokken de yakındakilerle; telefon numarası yok, uçtan uca şifreli. Kabul etmek için buraya dokun: {link}",
   invite_copied: "Davet kopyalandı: istediğiniz yere yapıştırın.",
   invite_opened: "{id} sizi davet etti: isteği göndermek için «Ekle»ye dokunun.",
   req_from_invite: "bağlantınızla size istek gönderdi",

@@ -31,6 +31,7 @@ import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
 import { permisosPorMomentos, terminosAcepta } from './permisos_fila.js';
 import { ponLetrero } from './toast.js';
+import { btIcono } from './bt_icono.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
@@ -151,7 +152,7 @@ var _dado = null, CERCA_MIN_MS = 900, CERCA_MAX_MS = 15000;
 function _cerca(box, ov) {
   var viejo = /Android (?:[5-9]|1[01])(?!\d)/.test(navigator.userAgent || ''), t0 = Date.now(), perdio = false, reloj = null, fuera = function() { clearInterval(reloj); ov.remove(); }; // hasta Android 11, el Bluetooth pide la ubicación
   ov.id = 'nx-pide-bt'; box.textContent = '';
-  var ico = _el('div', 'pc'); ico.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5 17 16.5 12 21V3l5 4.5L7 16.5"/></svg>'; // dibujo fijo
+  var ico = _el('div', 'pc'); ico.innerHTML = btIcono(44); // dibujo fijo
   box.append(ico, _el('div', 'pn', viejo ? t('in_ubic_t', 'Ubicación') : t('in_cerca_t', 'Dispositivos cercanos')),
     _el('div', 'pf', viejo ? t('in_ubic_p', 'Tu versión de Android la exige para usar el Bluetooth y hablar sin internet.') : t('in_cerca_p', 'Para hablar por Bluetooth aunque no haya internet.')));
   reloj = setInterval(function() {
@@ -178,10 +179,23 @@ export function portadaGate(checkGranted) {
 var _pending = null, _nameReady = false;
 // F-269: la solicitud que espera internet. Si cierran la app antes de que vuelva, al abrirla sale otra vez «Ana te está esperando» (el enlace vale 7 días)
 var K_INV = 'nexbeat_invitacion_espera', INV_MS = 7 * 86400000, SIN_NET_MS = 4000;
-function _guardaInv(inv) { try { if (inv) localStorage.setItem(K_INV, JSON.stringify({ i: inv, at: Date.now() })); else localStorage.removeItem(K_INV); } catch (e) {} }
+function _guardaInv(inv, luego) { try { if (inv) localStorage.setItem(K_INV, JSON.stringify({ i: inv, at: Date.now(), luego: luego ? 1 : 0 })); else localStorage.removeItem(K_INV); } catch (e) {} _invLuego(); }
+/** Dejó la invitación para luego (dueño 2-01): arriba de sus chats queda «Ana te invitó a Nexbeat» con «Aceptar»; antes se perdía y había que buscar el enlace. */
+function _invLuego() {
+  var ya = document.getElementById('nx-inv-luego'), host = document.getElementById('contacts-view'), g = null; if (ya) ya.remove();
+  try { g = JSON.parse(localStorage.getItem(K_INV) || 'null'); } catch (e) {}
+  if (!g || !g.i || !g.luego || !host || Date.now() - g.at > INV_MS) return;
+  _styles(); var quien = nombreO(g.i.name), c = _el('div'), si = _el('button', '', t('req_btn_accept', 'Aceptar')), no = _el('button', '', '✕'); c.id = 'nx-inv-luego';
+  c.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 14px;padding:12px 14px;border-radius:16px;border:1px solid var(--nx-line,#2a2b40);background:var(--nx-surface,#16172a);color:var(--nx-text,#fff);';
+  var tx = _el('div', '', t('pri_espera_t', '{name} te invitó a Nexbeat').replace(/\{name\}/g, function() { return quien; })); tx.style.cssText = 'flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.3;';
+  si.id = 'nx-inv-si'; si.style.cssText = 'min-height:44px;border:none;border-radius:12px;padding:8px 16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;';
+  no.id = 'nx-inv-no'; no.setAttribute('aria-label', t('close', 'Cerrar')); no.style.cssText = 'min-width:44px;min-height:44px;border:none;background:transparent;color:var(--nx-muted,#aab);font-size:16px;';
+  si.onclick = function() { var i = g.i; _guardaInv(null); _pending = i; _showEspera(true); }; no.onclick = function() { _guardaInv(null); };
+  c.append(tx, si, no); host.insertBefore(c, host.firstChild);
+}
 export function invitacionEnEspera() {
   var g = null; try { g = JSON.parse(localStorage.getItem(K_INV) || 'null'); } catch (e) {}
-  if (!g || !g.i) return false; _guardaInv(null);
+  if (!g || !g.i) return false; if (g.luego) { _invLuego(); return false; } _guardaInv(null);
   return Date.now() - g.at < INV_MS && !_pending ? invitacionLlego(g.i) : false;
 }
 /** Llegó una invitación (enlace tocado o desde Play). Si el nombre ya está, la pantalla sale ya; si no, al confirmarlo. */
@@ -213,7 +227,7 @@ export function saludoSugerido() {
     return true;
   } catch (e) { return false; }
 }
-function _showEspera() {
+function _showEspera(ya) { // ya: viene de tocar «Aceptar» en la que dejó para luego
   var inv = _pending; _pending = null;
   if (!inv || typeof document === 'undefined' || document.getElementById('nx-espera')) return;
   var bi = _bi();
@@ -224,13 +238,13 @@ function _showEspera() {
   var ov = _el('div'); ov.id = 'nx-espera'; ov.setAttribute('role', 'dialog');
   var box = _el('div', 'ei'); ov.appendChild(box);
   box.appendChild(_el('div', 'ea', (inv.name || 'N').charAt(0).toUpperCase()));
-  var tit = _el('div', 'et', t('pri_espera_t', '{name} te está esperando').replace(/\{name\}/g, put)); box.appendChild(tit);
+  var tit = _el('div', 'et', t('pri_espera_t', '{name} te invitó a Nexbeat').replace(/\{name\}/g, put)); box.appendChild(tit);
   // C2 (dueño 08-12): tocar el enlace MANDA UNA SOLICITUD; ya no «Toca y ya están conectados» (era falso: {name} la acepta a mano)
   var sub = _el('div', 'es', ''); box.appendChild(sub);
-  var go = _el('button', 'nx-pri-btn', t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, put)); go.id = 'nx-espera-ok';
-  var later = _el('button', 'nx-pri-ghost', t('pri_luego', 'Luego')); later.id = 'nx-espera-no';
+  var go = _el('button', 'nx-pri-btn', t('req_btn_accept', 'Aceptar')); go.id = 'nx-espera-ok'; // dueño 2-01: es una invitación: se acepta o no
+  var later = _el('button', 'nx-pri-ghost', t('pri_ahora_no', 'Ahora no')); later.id = 'nx-espera-no';
   box.append(go, later);
-  var done = false, sigue = false, timer = null; // sigue: se fue a sus chats sin internet; la solicitud sale sola al volver
+  var done = false, sigue = false, salio = false, timer = null; // sigue: se fue a sus chats sin internet; la solicitud sale sola al volver
   function close() { done = true; clearTimeout(timer); window.removeEventListener('nexo:ble:reqAccepted', onAcc); if (ov.parentNode) ov.parentNode.removeChild(ov); }
   function onAcc(e) {
     var d = (e && e.detail) || {};
@@ -239,12 +253,12 @@ function _showEspera() {
     close();
     _openChat(inv.id).then(function() { setTimeout(saludoSugerido, 350); });
   }
-  later.onclick = ov.__nexoClose = close; // F-95: «atrás» la cierra, no saca de la app (chat_nav.js)
+  later.onclick = ov.__nexoClose = function() { close(); if (!salio) _guardaInv(inv, true); }; // F-95: «atrás» la cierra, no saca de la app (chat_nav.js)
   // 05-12 (dueño, seguro del nombre): antes de aceptar la invitación, su nombre («Ahora no» → no se conecta todavía)
   go.onclick = function() { conNombre(bi, t('name_gate_aceptar', 'Antes de hablar con {name}, pon tu nombre: así sabe que eres tú.').replace(/\{name\}/g, put)).then(function(ok) { if (ok) conectar(); }); };
   var conectar = function() {
     if (!bi || typeof bi.addByNexoId !== 'function') { sub.textContent = t('pri_espera_err', 'No se pudo conectar ahora. Inténtalo desde «Agregar contactos».'); return; }
-    go.disabled = true; later.style.display = 'none';
+    salio = true; go.disabled = true; later.style.display = 'none';
     sub.textContent = t('pri_conectando', 'Conectando con {name}…').replace(/\{name\}/g, put);
     window.addEventListener('nexo:ble:reqAccepted', onAcc);
     // Recién instalada, el internet de Nexbeat tarda unos segundos en conectar: si aún no hay, se reintenta solo (hasta ~1 min)
@@ -264,22 +278,22 @@ function _showEspera() {
       clearTimeout(timer); _guardaInv(null); later.style.display = 'none'; go.style.display = '';
       saludoPendiente(inv.id); // F-94: el saludo, también si la acepta con esta pantalla ya cerrada
       // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
-      if (done) { if (sigue) _toast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put), 6000); return; }
-      sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
+      if (done) { if (sigue) _toast(t('pri_abra', 'En cuanto {name} abra Nexbeat, quedan conectados.').replace(/\{name\}/g, put), 6000); return; }
+      sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('pri_abra', 'En cuanto {name} abra Nexbeat, quedan conectados.').replace(/\{name\}/g, put);
       if (!(res && res.cerca === 'falta')) tit.textContent = t('pri_avisado_t', 'Listo, ya le avisamos a {name}').replace(/\{name\}/g, put); // F-269: ya es uno quien espera
       go.disabled = false; go.textContent = t('pri_ir_chats', 'Ir a mis chats');
       go.onclick = function() { close(); };
     }).catch(function(err) {
       clearTimeout(timer); _guardaInv(null); go.style.display = ''; later.className = 'nx-pri-ghost'; window.removeEventListener('nexo:ble:reqAccepted', onAcc);
       sub.textContent = (err && err.message) || t('pri_espera_err', 'No se pudo conectar ahora. Inténtalo desde «Agregar contactos».');
-      go.disabled = false; later.style.display = ''; go.textContent = t('pri_reintentar', 'Reintentar');
+      salio = false; go.disabled = false; later.style.display = ''; go.textContent = t('pri_reintentar', 'Reintentar');
       if (err && err.bloqueado) { // F-104: esta pantalla tapa las hojas: se desbloquea con su propio botón, y ya se puede volver a tocar
         var otra = go.onclick; sub.textContent = err.message + '. ' + t('unblock_ask_n', 'Para mandarle una solicitud, desbloquea primero este contacto.'); go.textContent = t('block_off', 'Desbloquear');
-        go.onclick = function() { if (isBlocked(inv.id)) openBlockSheet(inv.id, inv.name); sub.textContent = ''; go.textContent = t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, put); go.onclick = otra; };
+        go.onclick = function() { if (isBlocked(inv.id)) openBlockSheet(inv.id, inv.name); sub.textContent = ''; go.textContent = t('req_btn_accept', 'Aceptar'); go.onclick = otra; };
       }
     });
   };
-  document.body.appendChild(ov);
+  document.body.appendChild(ov); if (ya) go.onclick();
 }
 
 // ── LISTA VACÍA (#6; 05-12, §1.9 l: «0 usuarios cerca» no puede dejar la app vacía) ──────────────────────────────────────────
@@ -296,21 +310,22 @@ export function listaVacia(el) {
   el.textContent = '';
   var w = _el('div', 'nx-pri-empty');
   w.appendChild(_el('div', 'eh', t('pri_vacia_t2', 'Empieza por alguien cercano a ti')));
-  w.appendChild(_el('div', 'eb', t('pri_vacia_s', 'Invita a quien más te escribe: en cuanto toque el enlace te llega su solicitud. La aceptas y ya pueden hablar.')));
   var card = function(id, cls, ico, tt, ts, fn) {
     var b = _el('button', 'nx-pri-card' + (cls ? ' ' + cls : '')); b.id = id;
     var ci = _el('span', 'ci', ico), tx = _el('span');
     tx.append(_el('span', 'ct', tt), _el('span', 'cs', ts));
     b.append(ci, tx); b.onclick = fn; w.appendChild(b);
   };
-  card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con un enlace'), t('pri_c_link_s', 'Por WhatsApp o la app que quieras: te llega su solicitud y la aceptas.'), function() {
+  card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con mi enlace'), t('pri_c_link_s', 'Mándaselo a quien quieras agregar.'), function() {
     var bi = _bi(); shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).then(function(via) { if (via === 'copiado') _toast(t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 4000); }).catch(function() {});
   });
-  card('nx-pri-id', '', '🔑', t('pri_c_id', 'Tengo su ID o su enlace'), t('pri_c_id_s', 'Pégalo y le mandas tu solicitud.'), function() {
+  card('nx-pri-id', '', '🔑', t('pri_c_id', 'Tengo el enlace o ID de alguien'), t('pri_c_id_s', 'Pégalo aquí para agregarlo.'), function() {
     _openAgregar(false); var i = document.getElementById('ble-addid-input'); if (i) setTimeout(function() { try { i.focus(); } catch (e) {} }, 300);
   });
-  card('nx-pri-near', '', '📡', t('pri_c_cerca2', 'Cerca de ti'), t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.'), function() { _openAgregar(true); });
+  card('nx-pri-near', '', '', t('pri_c_cerca2', 'Cerca de ti'), t('pri_c_cerca2_s', 'Nadie por ahora. Aquí aparecerá.'), function() { _openAgregar(true); }); w.lastChild.querySelector('.ci').innerHTML = btIcono(24);
   var near = _el('div', 'cn'); near.id = 'nx-pri-near-list'; w.appendChild(near);
+  // dueño 2-01: quien bajó la app por su cuenta y no desde el enlace: la app no sabe quién lo invitó
+  var inv = _el('div', 'eb', t('pri_te_invitaron', '¿Te invitaron? Toca otra vez el enlace que te mandaron.')); inv.id = 'nx-pri-reenlace'; w.appendChild(inv);
   el.appendChild(w);
   _cercaVivo(el, near);
   return true;
@@ -343,8 +358,8 @@ function _cercaVivo(el, box) {
         row.append(n, add); box.appendChild(row);
       });
     } else if (s) {
-      s.textContent = bi.isScanning ? t('pri_cerca_busca', 'Buscando a tu alrededor… En cuanto haya alguien con Nexbeat lo verás aquí, aunque no haya internet.')
-        : t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.');
+      s.textContent = bi.isScanning ? t('bg_buscando', 'Buscando…')
+        : t('pri_c_cerca2_s', 'Nadie por ahora. Aquí aparecerá.');
     }
   };
   paint();
@@ -380,10 +395,16 @@ export function primerosInstall() {
     if (!d.id || document.getElementById('nx-espera') || abierto()) return;
     if (document.getElementById('nexo-permisos')) { setTimeout(function() { aceptado(d); }, 500); return; } // nunca encima de una pregunta
     var quien = function() { return nombreO(d.name || _nameOf(d.id)); }, x = _toast(t('add_accepted', '{name} te aceptó. Ya están conectados.').replace(/\{name\}/g, quien), 8000); if (!x) return;
-    var b = _el('div', '', t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, quien)); b.style.cssText = 'margin-top:8px;padding:10px;border-radius:12px;background:rgba(0,0,0,.28);text-align:center;font-weight:700;'; x.append(b);
     x.onclick = function() { x.remove(); _openChat(_nid(d.id)); };
   };
   window.addEventListener('nexo:ble:reqAccepted', function(e) { aceptado((e && e.detail) || {}); });
+  // Dueño 2-01: alguien aceptó mi enlace y ya quedó agregado: se dice, y tocándolo entra a su chat
+  var entro = function(d) {
+    if (!d.id) return; if (document.visibilityState === 'hidden' || document.getElementById('nexo-permisos') || document.getElementById('nx-espera')) { setTimeout(function() { entro(d); }, 700); return; }
+    var nx = _nid(d.id), quien = nombreO(d.name || _nameOf(nx)), x = _toast(t('pri_entro', '{name} aceptó tu invitación.').replace(/\{name\}/g, function() { return quien; }), 12000); if (!x) return;
+    x.onclick = function() { x.remove(); _openChat(nx); }; // dueño 2-01: sin botones: se toca y entra al chat, como con la notificación
+  };
+  window.addEventListener('nexo:ble:entroConEnlace', function(e) { entro((e && e.detail) || {}); });
   window.addEventListener('nexo:ble:linkChange', miraPrueba); window.addEventListener('nexo:ble:peerReady', miraPrueba);
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(miraPrueba, 600); }); window.addEventListener('nexo:ble:closeChat', function() { setTimeout(miraPrueba, 0); });
   window.addEventListener('nexo:ble:messageReceived', function(e) {

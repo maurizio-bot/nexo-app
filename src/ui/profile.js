@@ -606,6 +606,9 @@ export function refreshMyHeader() {
   var b = document.getElementById('nexo-profile-btn'); if (!b) return;
   var bi = window.bleInterface || {};
   var name = String(bi.localDeviceName || '').trim();
+  // dueño 2-01: recién instalada salía arriba el nombre del teléfono y parecía un contacto: «yo» aparece al poner el nombre
+  var nueva = false; try { nueva = !!localStorage.getItem('nexbeat_bienvenida') && !displayNameLocked(); } catch (e) {}
+  b.style.display = nueva ? 'none' : '';
   var nm = document.getElementById('nexo-hdr-name');
   var ver = name || (bi.localNexoId ? t('hdr_pon_nombre', 'Pon tu nombre') : ''); // F-269: una letra suelta no decía nada
   if (nm && nm.textContent !== ver) nm.textContent = ver;

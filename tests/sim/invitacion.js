@@ -5,6 +5,7 @@
 //  I2  B pega el TEXTO ENTERO en «Agregar por NEXO ID» y toca «Agregar». DOC2 #3 (dueño 29-11: «picar el link y entrar a través de
 //      un amigo cuenta como su sí»): A lo agrega SOLO (su código, un uso) y le devuelve el código; B lo agrega solo al ver SU código
 //      (un impostor no lo sabe: SEC-2 sigue cubierto); nadie confirma nada, a A le sale «B ya está en Nexbeat» y quedan conectados;
+//      Dueño 2-01: cambia la decisión C: el PRIMERO que llega sellado, firmado y con el secreto se agrega solo, con aviso; los demás, a mano
 //  I3  C usa el MISMO enlace después: su solicitud llega como una normal (el código es de UN uso);
 //  I4  un código de hace 8 días ya no vale; uno ajeno o mal formado tampoco;
 //  I5  la app de B se abre con el enlace (nativo onInviteLink, con nombre): DOC2 «Carla te está esperando» → [Hablar con Carla]
@@ -103,14 +104,11 @@ async function addByText(p, text) {
 
   // I2: B pega el texto entero
   await addByText(B, String(sh.text || ''));
-  // 3248 (decisión C del dueño): A ya NO lo agrega solo: «aceptó tu invitación» en su bandeja; A acepta a mano y B entra solo (su código)
-  r.I2_A_bandeja = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idB && x.inv === true), 40000);
-  r.I2_A_no_agrega_solo = !hasContact(A, idB);
-  try { await A.bi.acceptRequest(idB); } catch (e) {}
+  // Dueño 2-01 (cambia la decisión C del 08-12): con el enlace ya dijo que sí: A lo agrega solo y se lo dice, y tocándolo entra al chat
   r.I2_conectados = await waitFor(() => !!hasContact(A, idB) && !!hasContact(B, idA) && A.bi.net.canReach(idB) && B.bi.net.canReach(idA), 40000);
   r.I2_A_sin_bandeja = !A.bi.pendingRequests().some((x) => x.id === idB);
   r.I2_B_sin_bandeja = !B.bi.pendingRequests().some((x) => x.id === idA);
-  r.I2_aviso_ok = r.I2_A_bandeja && r.I2_A_no_agrega_solo;
+  const ent = () => A.win.document.getElementById('nx-pri-toast'); r.I2_aviso_ok = await waitFor(() => /aceptó tu invitación/.test((ent() || {}).textContent || ''), 5000) && !ent().querySelector('button'); click(A.win, ent()); r.I2_toca_y_entra = await waitFor(() => { const c = A.win.NEXO.app && A.win.NEXO.app.activeContact; return !!c && String(c.nexoId || c.id || '').toLowerCase() === idB; }, 5000); A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:closeChat', { detail: {} }));
   r.I2_enlace_seguro = /~[^\s&]*&2\.\d{80}\.\d{39}/.test(String(sh.text || ''));
   // I7: con solo el NEXO ID (lo que sabe un relé) no se lee ninguna solicitud entre A y B
   const readable = (id) => [].concat(r1.events, r2.events).filter((ev) => {
@@ -127,7 +125,7 @@ async function addByText(p, text) {
   r.I7_legibles = readable(idA) + readable(idB);
   r.I7_ok = r.I7_sellados >= 2 && r.I7_legibles === 0;
   // contraprueba SEC-2: una 'acc' con OTRO código no agrega sola (va a la bandeja)
-  r.I2_ok = r.I2_conectados && r.I2_A_sin_bandeja && r.I2_B_sin_bandeja && r.I2_aviso_ok && r.I2_enlace_seguro;
+  r.I2_ok = r.I2_conectados && r.I2_A_sin_bandeja && r.I2_B_sin_bandeja && r.I2_aviso_ok && r.I2_toca_y_entra && r.I2_enlace_seguro;
 
   // I3: C usa el mismo enlace después → solicitud normal (código de un uso)
   C.win.bleInterface.localDeviceName = B.win.bleInterface.localDeviceName; // I6: C se pone el nombre de B
@@ -164,7 +162,7 @@ async function addByText(p, text) {
   r.I5_boton = okBtn ? okBtn.textContent : '';
   if (okBtn) click(B.win, okBtn);
   await sleep(600);
-  r.I5_conectando = esp ? /Conectando con Carla|Solicitud enviada a Carla/.test(esp.textContent) : false;
+  r.I5_conectando = esp ? /Conectando con Carla|En cuanto Carla abra/.test(esp.textContent) : false;
   r.I5_solicitud = await waitFor(() => C.bi.pendingRequests().some((x) => x.id === idB), 20000);
   // sin código: como antes, «Agregar» abierto con el ID puesto
   const inpB = B.win.document.getElementById('ble-addid-input');
@@ -172,7 +170,7 @@ async function addByText(p, text) {
   nB.emit('onInviteLink', { id: idC, code: '' });
   await sleep(500);
   r.I5_campo = inpB ? inpB.value : '';
-  r.I5_ok = /Carla te está esperando/.test(r.I5_pantalla) && r.I5_boton === 'Hablar con Carla' && r.I5_conectando && r.I5_solicitud && r.I5_campo === idC.toUpperCase();
+  r.I5_ok = /Carla te invitó a Nexbeat/.test(r.I5_pantalla) && r.I5_boton === 'Aceptar' && r.I5_conectando && r.I5_solicitud && r.I5_campo === idC.toUpperCase();
 
   // I8: B con la clave de A del enlace: un «sí» con OTRA clave se descarta; con la del enlace, agregado
   const idX = 'nx8p2k4m6q', pkA = (hasContact(B, idA) || {}).publicKey || '';
@@ -194,28 +192,31 @@ async function addByText(p, text) {
     // S8 (P-16): «aceptó tu invitación» solo si llegó sellada y con el secreto del enlace
     A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', sgOk: true, ic: n9.code, sealed: true, is: ((/&2\.\d{80}\.(\d{39})/.exec(n9.link) || [])[1]) || '' });
     await sleep(300);
-    I9_nuevo_a_bandeja = !hasContact(A, idY) && A.bi.pendingRequests().some((x) => x.id === idY && x.inv === true);
+    I9_nuevo_a_bandeja = !!hasContact(A, idY) && !A.bi.pendingRequests().some((x) => x.id === idY); // dueño 2-01: el primero, sellado, firmado y con el secreto: solo
+    // el mismo enlace otra vez, sin la firma, o sin sellar: a la bandeja
+    const n10 = inv.create(idA, 'Ana'), is10 = ((/&2\.\d{80}\.(\d{39})/.exec(n10.link) || [])[1]) || '', is9 = ((/&2\.\d{80}\.(\d{39})/.exec(n9.link) || [])[1]) || '';
+    [['nx5a5a5a5a', { ic: n9.code, is: is9, sealed: true, sgOk: true }], ['nx5b5b5b5b', { ic: n10.code, is: is10, sealed: true }], ['nx5c5c5c5c', { ic: n10.code, is: is10, sgOk: true }], ['nx5d5d5d5d', { ic: n10.code, is: '1'.repeat(39), sealed: true, sgOk: true }]].forEach(([id, x]) => A.bi._onNetRequest(Object.assign({ id, pk: pkOtra, name: 'Otro', kind: 'req' }, x)));
+    await sleep(500); r.I9_los_demas_a_mano = ['nx5a5a5a5a', 'nx5b5b5b5b', 'nx5c5c5c5c', 'nx5d5d5d5d'].filter((id) => hasContact(A, id)).length === 0;
     A.bi._onNetRequest({ id: idZ, pk: pkOtra, name: 'Zeta', kind: 'req', sgOk: true, ic: v9.code });
     await sleep(400);
     // 3248 (decisión C): el enlace de antes tampoco agrega solo: a la bandeja (a mano). S8 (P-16): sin secreto ya no cuenta como invitación
     I9_viejo_solo = !hasContact(A, idZ) && A.bi.pendingRequests().some((x) => x.id === idZ && !x.inv);
     I9_deshacer = true;
     // S8 (validador 3): otra sin firma del MISMO ID con la MISMA clave (ya está en la bandeja) entra y la tarjeta dice «Sin firma»
-    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req' });
-    await sleep(200);
+    const idW = 'nx5e5e5e5e'; A.win.NEXO_INV_A_MANO = true; A.bi._onNetRequest({ id: idW, pk: pkOtra, name: 'Uve', kind: 'req', sgOk: true, ic: n10.code, sealed: true, is: is10 }); await sleep(200); A.bi._onNetRequest({ id: idW, pk: pkOtra, name: 'Uve', kind: 'req' }); await sleep(200);
     // I11 (3248, decisión C): la tarjeta dice «sin firma» si la solicitud no trae la firma de ese Nexbeat ID; con ella, no
     A.bi._onNetRequest({ id: 'nx4f6f8f2f', pk: pkOtra, name: 'Firmado', kind: 'req', sgOk: true });
     await sleep(200);
     try { A.bi.renderRequests(); } catch (e) {}
     await sleep(200);
     const fila = (id) => Array.from(A.win.document.querySelectorAll('.ble-req-row')).find((row) => row.dataset.id === id.toLowerCase());
-    const fY = fila(idY), fF = fila('nx4f6f8f2f');
+    const fY = fila(idW), fF = fila('nx4f6f8f2f');
     I11_sin_firma = !!fY && !!fY.querySelector('.ble-req-nosig') && /Sin firma/.test(fY.textContent);
     I11_con_firma = !!fF && !fF.querySelector('.ble-req-nosig');
   }
   r.I11_ok = I11_sin_firma && I11_con_firma;
   r.I9 = { I9_nuevo_a_bandeja, I9_viejo_solo, I9_deshacer, n9: !!n9 && /&2\.\d{80}\.\d{39}$/.test(n9.link), v9: !!v9 && !/&2\./.test(v9.link) };
-  r.I9_ok = I9_nuevo_a_bandeja && I9_viejo_solo && I9_deshacer && r.I9.n9 && r.I9.v9;
+  r.I9_ok = I9_nuevo_a_bandeja && r.I9_los_demas_a_mano === true && I9_viejo_solo && I9_deshacer && r.I9.n9 && r.I9.v9;
   // I10: contacto existente (B) con otra clave por internet: sin firma se ignora; firmada y posterior → «clave cambiada», nunca sustituida
   const pkBreal = (hasContact(A, idB) || {}).publicKey;
   A.bi._onNetRequest({ id: idB, pk: pkA, name: 'B', kind: 'req', sgOk: false, ts: Date.now() });

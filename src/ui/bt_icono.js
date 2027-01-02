@@ -1,0 +1,2 @@
+/** bt_icono.js — F-269 (dueño 2-01): el símbolo de Bluetooth, el mismo en el permiso de la primera vez y en «Cerca de ti» (antes, una antena). */
+export function btIcono(px) { return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5 17 16.5 12 21V3l5 4.5L7 16.5"/></svg>'; }

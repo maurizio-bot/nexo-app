@@ -100,7 +100,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P2_ok = r.P2_sin_nombre && r.P2_identidad && r.P2_sin_guia_larga;
 
   // P3: «Ana te está esperando» → un toque → conectados, chat abierto y saludo listo
-  r.P3_espera = await waitFor(() => /Ana te está esperando/.test(txt(L, 'nx-espera')), 8000);
+  r.P3_espera = await waitFor(() => /Ana te invitó a Nexbeat/.test(txt(L, 'nx-espera')), 8000);
   r.P3_boton = txt(L, 'nx-espera-ok');
   toques.push(r.P3_boton); click(L, $(L, 'nx-espera-ok'));
   // P12 (dueño 05-12, seguro del nombre): antes de aceptar la invitación, su nombre; sin él no se conecta
@@ -111,15 +111,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   toques.push('Confirmar mi nombre'); click(L, $(L, 'nexo-name-ok'));
   const idL = L.bi.localNexoId.toLowerCase();
   // C2: sale la solicitud (con el código del enlace) y NADIE se agrega solo (contraprueba: lo de antes agregaba al momento)
-  r.P3_solicitud = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idL && x.inv), 40000);
-  r.P3_dice_enviada = await waitFor(() => /Solicitud enviada a Ana/.test(txt(L, 'nx-espera')), 5000) && /Listo, ya le avisamos a Ana/.test(txt(L, 'nx-espera')) && !/te está esperando/.test(txt(L, 'nx-espera'));
-  await sleep(1500);
-  r.P3_nadie_solo = !hasContact(A, idL) && !hasContact(L, idA);
-  // P4: Ana la ve en su bandeja como «te mandó su solicitud con tu enlace», sin el aviso viejo «se agregó con tu enlace · Deshacer»
-  r.P4_bandeja = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
-  r.P4_sin_aviso_viejo = !/se agregó con tu enlace/.test(txt(A, 'nx-pri-toast')) && !$(A, 'nx-pri-undo');
-  // Ana acepta a mano → conectados; a Luis se le abre el chat con Ana (la pantalla seguía abierta)
-  try { await A.bi.acceptRequest(idL); } catch (e) {}
+  // Dueño 2-01: con el enlace Ana ya dijo que sí: nadie aprueba nada más; a Ana se le avisa
   r.P3_conectados = await waitFor(() => hasContact(A, idL) && hasContact(L, idA), 40000);
   r.P3_espera_txt = txt(L, 'nx-espera').slice(0, 160); r.P3_bandejaA = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
   r.P3_sin_bandeja = !A.bi.pendingRequests().length && !L.bi.pendingRequests().length;
@@ -127,8 +119,8 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no'; // F-269: recién agregado, no: taparía el primer mensaje
   r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
   r.P3_toques = toques.length;
-  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_solicitud && r.P3_dice_enviada && r.P3_nadie_solo && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
-  r.P4_aviso = r.P4_bandeja.indexOf(idL + '+inv') >= 0 && r.P4_sin_aviso_viejo;
+  r.P3_ok = r.P3_espera && r.P3_boton === 'Aceptar' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
+  r.P4_aviso = await waitFor(() => /aceptó tu invitación/.test(txt(A, 'nx-pri-toast')), 5000) && !A.bi.pendingRequests().length;
 
   // P5: con el primer contacto ya no se pide nada
   await sleep(2000);
@@ -151,12 +143,15 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   await ready(M);
   r.P7_tarjetas = await waitFor(() => ['nx-pri-link', 'nx-pri-id', 'nx-pri-near', 'nx-guia-fila'].every((id) => !!$(M, id)), 8000);
   r.P7_pionero = /Empieza por alguien cercano/.test(txt(M, 'main-contacts-empty-msg'));
-  r.P7_cerca_positivo = /Cerca de ti/.test(txt(M, 'nx-pri-near')) && /En cuanto llegue alguien/.test(txt(M, 'nx-pri-near'));
+  r.P7_cerca_positivo = /Cerca de ti/.test(txt(M, 'nx-pri-near')) && /Aquí aparecerá/.test(txt(M, 'nx-pri-near'));
   await sleep(7000); // pasan el arranque (4 s) y la pregunta del diagnóstico (6 s) de autodiag.js
   r.P7_sin_guia_larga = !$(M, 'nexo-welcome-overlay');
   r.P7_sin_nombre = !$(M, 'nexo-name-overlay');
   r.P7_sin_diag_ni_avisos = !$(M, 'nexo-diag-ask') && !nM.notifPermAsked && !$(M, 'nx-pri-ask');
   r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_cerca_positivo && r.P7_sin_guia_larga && r.P7_sin_nombre && r.P7_sin_diag_ni_avisos;
+  // P13 (dueño 2-01): «yo» no sale arriba hasta poner el nombre (parecía un contacto); en la lista, una línea por opción
+  const yo = (p) => { const b = $(p, 'nexo-profile-btn'); return !!b && b.style.display !== 'none'; };
+  r.P13_yo = !yo(M) && yo(L); r.P13_corto = ['nx-pri-link', 'nx-pri-id', 'nx-pri-near'].every((id) => ($(M, id).querySelector('.cs') || {}).textContent.length <= 34) && !/solicitud/.test(txt(M, 'main-contacts-empty-msg')); r.P13_enlace = /¿Te invitaron\? Toca otra vez el enlace/.test(txt(M, 'nx-pri-reenlace')); r.P13_ok = r.P13_yo && r.P13_corto && r.P13_enlace;
   // P12: invitar sin nombre → primero el nombre; «Ahora no» → no se comparte nada
   click(M, $(M, 'nx-pri-link'));
   r.P12_nombre_al_invitar = await waitFor(() => /Antes de invitar/.test(txt(M, 'nexo-name-overlay')), 3000);
