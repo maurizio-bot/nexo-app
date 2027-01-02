@@ -7,6 +7,7 @@ import { buscaOn, buscaPide } from './busca_puerto.js';
 import { presenciaOn } from './presencia_viva.js';
 import { myAvatar } from './avatar.js';
 
+var CLASES = ['correo', 'numero', 'numero2']; // numero2 (dueño 2-01): quien tiene dos números, que lo encuentren por los dos
 var HECHAS = 'nexo_busca_bases'; // el mes y las clases cuyas bases ya tiene el nativo; nunca el correo, el número ni la base
 var F8 = 10920, F4 = 5460; // en base64: 8.190 y 4.095 bytes
 
@@ -33,9 +34,9 @@ function _mes() { return new Date().toISOString().slice(0, 7); }
 /** Las del mes anterior (se escuchan los días de atrás), este y los 3 siguientes: con la app cerrada el nativo no puede calcularlas. */
 async function _bases(mio) {
   var B = await import('../core/busca_datos.js'), h = new Date(), o = {};
-  for (var c of ['correo', 'numero']) { if (!mio[c]) continue; o[c] = {};
+  for (var c of CLASES) { if (!mio[c]) continue; o[c] = {};
     for (var i = -1; i < 4; i++) {
-      var m = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth() + i, 1)).toISOString().slice(0, 10), b = await B.buscaBase(c, mio[c], m);
+      var m = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth() + i, 1)).toISOString().slice(0, 10), b = await B.buscaBase(c === 'numero2' ? 'numero' : c, mio[c], m);
       o[c][m.slice(0, 7)] = Array.from(b, function(x) { return ('0' + x.toString(16)).slice(-2); }).join('');
       await new Promise(function(s) { setTimeout(s, 30); }); // cada una es pesada: que la pantalla respire
     } }
@@ -48,13 +49,13 @@ async function _todo() {
   try { do {
     _otra = false; var ficha = null, bases = null, marca = '', mio = {};
     var e = await buscaPide('estado'); mio = (e && e.mio) || {};
-    var cl = ['correo', 'numero'].filter(function(c) { return mio[c]; }); marca = cl.length ? _mes() + '|' + cl.join() : ''; if (!cl.length) _hechas('');
+    var cl = CLASES.filter(function(c) { return mio[c]; }); marca = cl.length ? _mes() + '|' + cl.join() : ''; if (!cl.length) _hechas('');
     if (marca && _hechas() !== marca) bases = await _bases(mio); // solo si faltan: son caras
     ficha = { nombre: (window.bleInterface || {}).localDeviceName || '', fotos: [] };
     for (var max of [F8, F4]) { var f = await buscaFoto(max); if (f && ficha.fotos.indexOf(f) < 0) ficha.fotos.push(f); }
     await _enCola(async function() {
       var mas = { ficha: ficha };
-      if (bases) { var e2 = await buscaPide('estado'), m2 = (e2 && e2.mio) || {}; if (m2.correo !== mio.correo || m2.numero !== mio.numero) { _otra = true; return; } mas.bases = bases; } // eligió otro mientras se calculaban
+      if (bases) { var e2 = await buscaPide('estado'), m2 = (e2 && e2.mio) || {}; if (m2.correo !== mio.correo || m2.numero !== mio.numero || m2.numero2 !== mio.numero2) { _otra = true; return; } mas.bases = bases; } // eligió otro mientras se calculaban
       var s = JSON.stringify([presenciaOn(), mas]); if (s === _ultimo) return;
       if (await _manda(mas)) { _ultimo = bases ? JSON.stringify([presenciaOn(), { ficha: ficha }]) : s; if (mas.bases) _hechas(marca); } else _ultimo = '';
     });

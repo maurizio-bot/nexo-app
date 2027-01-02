@@ -53,7 +53,8 @@ object BuscaFormato {
     }
 
     // ----- la etiqueta del día y la llave: lo mismo que src/core/busca_datos.js -----
-    private fun nombre(clase: String) = when (clase) { "correo" -> "NEXBEAT-CORREO"; "numero" -> "NEXBEAT-NUMERO"; else -> throw IllegalArgumentException("clase") }
+    /** numero2 (dueño 2-01: que me encuentren por mis DOS números): solo en este teléfono; por fuera es un número más, y nada dice que sean de la misma persona. */
+    private fun nombre(clase: String) = when (clase) { "correo" -> "NEXBEAT-CORREO"; "numero", "numero2" -> "NEXBEAT-NUMERO"; else -> throw IllegalArgumentException("clase") }
     /** La privada y la pública de la etiqueta. [base]: la del mes de [dia]. */
     fun etiqueta(clase: String, base: ByteArray, dia: String): Pair<ByteArray, ByteArray> {
         require(base.size == 32 && dia(dia) != null)
@@ -113,7 +114,7 @@ object BuscaFormato {
     /** skB y pb: el buzón (secp256k1). skP y pk: la llave (P-256). */
     class Puerta(val skB: ByteArray, val pb: ByteArray, val skP: ByteArray, val pk: ByteArray)
 
-    private fun mira(secreto: ByteArray, clase: String, dia: String) = require(secreto.size == 32 && (clase == "correo" || clase == "numero") && dia(dia) != null)
+    private fun mira(secreto: ByteArray, clase: String, dia: String) = require(secreto.size == 32 && (clase == "correo" || clase == "numero" || clase == "numero2") && dia(dia) != null)
     private fun escalar(secreto: ByteArray, para: String, clase: String, dia: String, orden: BigInteger): ByteArray {
         var n = 0
         while (true) { val h = hmac(secreto, lv("nexo-puerta-1", para, clase, dia, n++)); val x = BigInteger(1, h); if (x.signum() > 0 && x < orden) return h }

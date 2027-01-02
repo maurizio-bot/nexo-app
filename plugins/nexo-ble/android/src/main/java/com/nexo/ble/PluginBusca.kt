@@ -20,7 +20,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 internal fun NexoBlePlugin.buscaGenteImpl(call: PluginCall) {
     val que = call.getString("que"); val va = BuscaHome.va(appCtx ?: context)
     if (que == "prueba") { call.resolve(JSObject().put("ok", BuscaHome.prueba(appCtx ?: context, call.getInt("on") == 1))); return }
-    if (va && que == "elige" && call.getString("clase") == "numero") hojaNumero(call)
+    if (va && que == "elige" && call.getString("clase").let { it == "numero" || it == "numero2" }) hojaNumero(call)
     else if (va && que == "elige" && call.getString("clase") == "correo") eligeCorreo(call)
     else if (va && que == "acepta") acepta(call)
     else buscaPasa(call)

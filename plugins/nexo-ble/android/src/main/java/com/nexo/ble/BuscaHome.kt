@@ -86,7 +86,7 @@ internal object BuscaHome {
             NetBgHome.requestNotify(app, NetBg.Req(nx, nombre.replace(Regex("[<>]"), "").take(40), if (acepta) "acc" else "req", busca = true))
         }
         /** Lo que la persona escogió en la hoja, que se abre antes de llamar aquí (PluginBusca.kt): el hilo de los relés no espera a una persona. */
-        override fun elige(clase: String): String? = if (clase == "numero") hoja.getAndSet(null) else cuenta.getAndSet(null)
+        override fun elige(clase: String): String? = if (clase != "correo") hoja.getAndSet(null) else cuenta.getAndSet(null)
         /** Solo si es de ese correo y para esa llave: con el de otra cuenta, a quien me buscó le saldría que no soy yo. */
         override fun testigo(correo: String, k: ByteArray): String? = jwt.getAndSet(null)?.takeIf { (n, j) -> n == BuscaGoogle.nonce(k) && BuscaGoogle.mio(j, AUD, n).first == BuscaGoogle.norm(correo) }?.second
         private var llaves: Pair<Long, JSONArray>? = null

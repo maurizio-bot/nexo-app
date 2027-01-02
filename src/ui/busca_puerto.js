@@ -3,7 +3,7 @@
  * APAGADO: ninguna pantalla sale, no se carga nada y no se llama al nativo. No se enciende sin el sí del dueño.
  *
  * Contrato con el nativo, un solo método: NexoBLE.buscaGente({ que, … }) →
- *  que:'estado'  → { chip: bool, pais: 'MX', correo: bool, numero: bool, mio: { correo, numero } }   chip = este teléfono puede buscar (sin él: aún no se sabe); correo/numero = ya se eligió con qué me encuentran; mio = cuáles, para calcular sus bases
+ *  que:'estado'  → { chip: bool, pais: 'MX', correo: bool, numero: bool, numero2: bool, mio: { correo, numero, numero2 } }   chip = este teléfono puede buscar (sin él: aún no se sabe); correo/numero = ya se eligió con qué me encuentran; mio = cuáles, para calcular sus bases
  *  que:'busca', clase, base (64 hex), mes ('AAAA-MM'), valor → { como: 'nueva'|'ya'|'pronto'|'mañana'|'otro mes'|'no aquí'|'no pudo', rid, faltaMs, mes }
  *  que:'prepara' → { ok: bool }      se abrió la pantalla de buscar: los servidores se abren ya, y la búsqueda sale por ellos. Sin buscar, a los 2 minutos se cierran
  *  que:'lista'   → { l: [{ rid, clase, valor, hay: [{ n, nombre, foto (b64), enviada: bool }] }] }   las búsquedas abiertas; de esa persona, solo su nombre y su foto
@@ -20,7 +20,7 @@
  *      ficha = { nombre, fotos: [b64 de 8 KB, b64 de 4 KB] }: lo único mío que sale (la parte del número o del correo la pone el teléfono de quien busca, de lo que él escribió). Sin ella, se queda la que había
  *      bases = { correo: { 'AAAA-MM': hex }, numero: {…} }, del mes anterior a dentro de 3. REEMPLAZA las que había; sin ella, se quedan
  *      Se manda al cambiarlo, al arrancar, tras 'elige' y al cambiar mi nombre, mi foto o «en línea»; bases, solo si es otro mes o se eligió otro correo o número
- *  que:'elige', clase  → { ok: bool, por }      la hoja de la cuenta ('correo') y la del número ('numero'): PluginBusca.kt. por:'dominio' = Google no responde por ese correo.
+ *  que:'elige', clase  → { ok: bool, por }      la hoja de la cuenta ('correo') y la del número ('numero'; 'numero2' = el segundo, si tiene dos): PluginBusca.kt. por:'dominio' = Google no responde por ese correo.
  * Cuando llega una respuesta el nativo avisa con el evento 'buscaGente' y aquí se vuelve a pedir la lista.
  */
 export var BUSCA_GENTE_ON = false;
@@ -44,9 +44,11 @@ export function buscaPide(que, mas) {
 }
 /** El número elegido sale de la SIM como esté escrito: aquí, en la misma forma única que calcula quien lo busca. Si no se entiende, es como no haberlo elegido. */
 async function _miNumero(e) {
-  var x = (e.mio || {}).numero; if (!x) return e;
-  var n = (await import('../core/numero.js')).numeroNorm(x, e.pais || ''), mio = Object.assign({}, e.mio); if (n) mio.numero = n; else delete mio.numero;
-  return Object.assign({}, e, { numero: !!n, mio: mio });
+  var x = e.mio || {}; if (!x.numero && !x.numero2) return e;
+  var norm = (await import('../core/numero.js')).numeroNorm, mio = Object.assign({}, x);
+  ['numero', 'numero2'].forEach(function(k) { var n = mio[k] && norm(mio[k], e.pais || ''); if (n) mio[k] = n; else delete mio[k]; });
+  if (mio.numero2 === mio.numero) delete mio.numero2; // eligió el mismo otra vez
+  return Object.assign({}, e, { numero: !!mio.numero, numero2: !!mio.numero2, mio: mio });
 }
 /** Lo que el núcleo (ble_links.js) le pide al trato (busca_trato.js se apunta al cargar): así el núcleo no arrastra pantallas. */
 var _trato = null;

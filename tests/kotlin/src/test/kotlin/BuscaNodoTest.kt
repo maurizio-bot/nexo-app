@@ -173,6 +173,17 @@ class BuscaNodoTest {
         ana.disco.clear(); mueren(); rele.cs.clear(); ana.pide("prepara"); ana.corre(); pasa(1); assertFalse(de("ana").single().cerrado); pasa(2); assertTrue(de("ana").all { it.cerrado }, "sin buscar, se cierran"); pasa(3); assertEquals(1, de("ana").size)
         ana.chipVale = false; assertFalse(ana.pide("prepara").getBoolean("ok")); ana.corre(); assertEquals(1, de("ana").size, "este teléfono no puede buscar")
     }
+    @Test fun `N23 me encuentran por mis dos numeros, cada uno por su conexion, y quitar o cambiar uno no toca al otro`() {
+        val otra = "09".repeat(32); beto.elegido["numero"] = "+525511111111"; beto.elegido["numero2"] = "+525522222222"; for (c in listOf("numero", "numero2")) assertTrue(beto.pide("elige", "clase" to c).getBoolean("ok"))
+        fun pon(b1: String, b2: String?) = beto.pide("ajustes", "a" to 1, "en" to 1, "ficha" to mapOf("nombre" to "Beto", "fotos" to listOf<String>()), "bases" to (mapOf("numero" to mapOf(mes to b1)) + (if (b2 == null) emptyMap() else mapOf("numero2" to mapOf(mes to b2)))))
+        pon(base, otra); pasa(2); val e = beto.pide("estado"); assertTrue(e.getBoolean("numero") && e.getBoolean("numero2")); assertEquals(2, rele.cs.count { it.de == "beto" && !it.cerrado }); assertTrue(rele.cs.filter { it.de == "beto" }.let { l -> l[0].pide.intersect(l[1].pide).isEmpty() })
+        fun porBase(b: String) = ana.pide("busca", "clase" to "numero", "base" to b, "mes" to mes, "valor" to "+525522222222").also { assertEquals("nueva", it.getString("como")) }.getString("rid")
+        val rid = porBase(otra); pasa(2); assertEquals(1, hay().length()); assertTrue(ana.firma(manda(rid))); pasa(2)
+        val s = beto.pide("llegadas").getJSONArray("l").getJSONObject(0); assertEquals("numero", s.getString("clase")); assertTrue(beto.firma(acepta())); pasa(2); assertTrue(ana.pide("llegadas").getJSONArray("l").getJSONObject(0).getBoolean("acepta"))
+        ana.disco.clear(); mueren(); porBase(base); pasa(2); assertEquals(1, hay().length(), "el primero, también")
+        pon(base, null); pasa(2); ana.disco.clear(); mueren(); porBase(otra); pasa(3); assertEquals(0, hay().length(), "el segundo, quitado"); assertTrue(beto.notas.isEmpty(), "${beto.notas}")
+        val r = ana.pide("busca", "clase" to "numero2", "base" to otra, "mes" to mes, "valor" to "x"); assertFalse(r.has("rid"), "no se busca por «segundo»")
+    }
     @Test fun `N17 si no pudo bajar la lista de Google, vuelve a probar al minuto y no a la hora`() {
         beto.fallaLista = 2; ana.fallaLista = 1; aparece("numero"); busca("numero"); pasa(6); assertEquals(1, hay().length()); val t = beto.trazas.joinToString("\n") + ana.trazas.joinToString("\n")
         assertTrue("lista de Google: no se pudo" in t && "llegó una pregunta" in t && "respuesta: encontrada" in t, t); assertFalse("gmail" in t || base in t, "lo que se busca no va al registro")

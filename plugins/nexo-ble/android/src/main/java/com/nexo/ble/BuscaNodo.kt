@@ -142,7 +142,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         paso("limpieza") { caja.limpiaLlaves(pideTopes, t) }
         val at = t.el; buzonesAt = at; var faltan = false
         val l = mia.buzones(t) { faltan = true }.map { Pair(it.clase, BuscaRed.Oye(Secp256k1.hex(it.rid), Secp256k1.hex(it.pub), it.sk)) } + trato.buzones(t).map { Pair(it.clase, BuscaRed.Oye(SI + it.que, Secp256k1.hex(it.pub), it.sk)) }
-        for (c in CLASES) l.filter { it.first == c }.map { it.second }.let { o -> if (o.isNotEmpty()) hereda(MIAS + c); pon(MIAS + c, o, ::alMio) }
+        for (c in BUSCAN) l.filter { it.first == c }.map { it.second }.let { o -> if (o.isNotEmpty()) hereda(MIAS + c); pon(MIAS + c, o, ::alMio) }
         if (faltan && buzonesAt == at) buzonesAt = 0L
     }
     private fun alMio(que: String, x: String): Boolean = if (que.startsWith(SI)) { val r = trato.aceptacion(que.substring(SI.length), x, tel.hora()); if (r) { buzonesAt = 0L; tel.cambio() }; r } else respondio(que, x)
@@ -151,7 +151,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     @Volatile private var previoAt = 0L
     private fun previo(t: BuscaHora) {
         val hace = previoAt != 0L && t.el - previoAt < PREVIO_MS; if (!hace) { previoAt = 0L; return pon(PREVIO, emptyList(), ::alMio) }
-        if (synchronized(redes) { PREVIO !in redes && CLASES.none { MIAS + it in redes } }) NetBg.randomSk().let { sk -> pon(PREVIO, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk)), ::alMio) }
+        if (synchronized(redes) { PREVIO !in redes && BUSCAN.none { MIAS + it in redes } }) NetBg.randomSk().let { sk -> pon(PREVIO, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk)), ::alMio) }
     }
     private fun hereda(k: String) = synchronized(redes) { if (k !in redes) redes.remove(PREVIO)?.let { redes[k] = it; previoAt = 0L } }
     /** Un sí que falta por mandar de una clase que ya no se escucha: por una conexión con una llave de usar y tirar. */
@@ -183,8 +183,8 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     }
     private val esperan = LinkedHashSet<(JSONObject) -> Unit>(); private fun NO() = JSONObject().put("como", BuscaPide.NO_PUDO).put("ok", false)
     private fun hace(que: String, o: JSONObject): JSONObject { val t = tel.hora(); val r = JSONObject(); when (que) {
-        "estado" -> { val m = ajustes().optJSONObject("mio") ?: JSONObject(); tel.chip()?.let { r.put("chip", it) }; r.put("pais", tel.pais()).put("correo", m.has("correo")).put("numero", m.has("numero")).put("mio", m) }
-        "busca" -> { val c = o.getString("clase"); val b = o.getString("base"); val v = o.getString("valor"); require(c in CLASES && BASE.matches(b) && v.length <= 254)
+        "estado" -> { val m = ajustes().optJSONObject("mio") ?: JSONObject(); tel.chip()?.let { r.put("chip", it) }; r.put("pais", tel.pais()).put("correo", m.has("correo")).put("numero", m.has("numero")).put("numero2", m.has("numero2")).put("mio", m) }
+        "busca" -> { val c = o.getString("clase"); val b = o.getString("base"); val v = o.getString("valor"); require(c in BUSCAN && BASE.matches(b) && v.length <= 254)
             if (!tel.busca || tel.chip() != true) r.put("como", "no aquí") else mia.busca(c, Secp256k1.unhex(b), o.getString("mes"), v, t).let { s -> r.put("como", s.como).put("faltaMs", s.faltaMs).put("mes", BuscaPide.utc(t.ms).substring(0, 7)); s.rid?.let { r.put("rid", Secp256k1.hex(it)) } } }
         "lista" -> r.put("l", JSONArray(mia.lista(t).map { a -> JSONObject().put("rid", Secp256k1.hex(a.rid)).put("clase", a.clase).put("valor", a.valor).put("hay", JSONArray(a.hay.map { x ->
             JSONObject().put("n", x.n).put("nombre", x.nombre).put("foto", a64(x.foto)).put("enviada", trato.enviada(a.rid, x.n)) })) }))
@@ -193,7 +193,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
             if (a == null || h == null) r.put("ok", false) else firmar(r, trato.manda(rid, a.clase, a.valor, h, un(o.getString("k")), o.getString("nombre"), un(o.optString("foto")), t)) }
         "acepta" -> try { firmar(r, trato.acepta(un(o.getString("suK")), un(o.getString("k")), o.getString("nombre"), t)) } catch (e: BuscaTrato.Falta) { r.put("ok", false).put("falta", e.que) }
         "firma" -> r.put("ok", trato.firma(o.getString("ref"), un(o.getString("sg"))))
-        "llegadas" -> r.put("l", JSONArray(trato.llegadas(t).map { x -> JSONObject().put("ref", x.ref).put("acepta", x.acepta).put("clase", x.clase).put("valor", x.valor).put("id", x.id).put("k", a64(x.k)).put("nombre", x.nombre).put("foto", a64(x.foto)).put("jwt", x.jwt).put("ts", x.ts) }))
+        "llegadas" -> r.put("l", JSONArray(trato.llegadas(t).map { x -> JSONObject().put("ref", x.ref).put("acepta", x.acepta).put("clase", if (x.clase == "numero2") "numero" else x.clase).put("valor", x.valor).put("id", x.id).put("k", a64(x.k)).put("nombre", x.nombre).put("foto", a64(x.foto)).put("jwt", x.jwt).put("ts", x.ts) }))
         "recogido" -> r.put("ok", trato.recogido(o.getString("ref")))
         "ajustes" -> r.put("ok", ajusta(o, t))
         "elige" -> r.put("ok", elige(o.getString("clase"), t))
@@ -242,7 +242,8 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
 
     companion object {
         private const val DIA_MS = 86_400_000L; private const val HORA_MS = 3_600_000L; private const val MIAS = "m:"; private const val SOLO = "s:"; private const val PREVIO = "p:"; private const val PREVIO_MS = 120_000L; private const val PUERTA = "p|"; private const val SI = "a|"
-        private val CLASES = listOf("correo", "numero"); private val BASE = Regex("[0-9a-f]{64}"); private val MES = Regex("\\d{4}-\\d\\d")
+        /** Por lo que me encuentran; y por lo que se busca. */
+        private val CLASES = listOf("correo", "numero", "numero2"); private val BUSCAN = listOf("correo", "numero"); private val BASE = Regex("[0-9a-f]{64}"); private val MES = Regex("\\d{4}-\\d\\d")
         /** Usan el chip, internet o lo que cada rato está usando. */
         private val LENTAS = setOf("busca", "ajustes", "elige", "google"); private val CAMBIAN = setOf("busca", "cierra", "firma", "recogido", "ajustes", "elige", "prepara")
         private fun a64(x: ByteArray) = Base64.getEncoder().encodeToString(x)

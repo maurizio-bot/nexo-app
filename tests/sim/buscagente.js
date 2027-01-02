@@ -87,7 +87,7 @@ async function telefono(browser, on, est) {
     T.estado = { como: 'no pudo', ok: false }; ok('G5_aun_no_se_sabe', await vuelve());
     T.estado = { chip: false }; await vuelve(); T.estado = { chip: true, pais: 'MX' }; ok('G5_ya_puede', await vuelve());
     T.estado = { chip: false }; await P.evaluate(() => { window.__nexoHandleBack(); }); await sleep(200); await P.evaluate(() => document.querySelector('#ble-fab-btn').click());
-    ok('G5_no_puede', !!(await hay(() => document.querySelector('#nx-bg-ir').disabled && document.querySelector('#nx-bg-nota').textContent))); await foto('4b_no_puede'); T.estado = { chip: true, pais: 'MX', correo: true, numero: true, mio: { correo: 'yo@gmail.com', numero: '+525587654321' } };
+    ok('G5_no_puede', !!(await hay(() => document.querySelector('#nx-bg-ir').disabled && document.querySelector('#nx-bg-nota').textContent))); await foto('4b_no_puede'); T.estado = { chip: true, pais: 'MX', correo: true, numero: true, mio: { correo: 'yo@gmail.com', numero: '+525587654321', numero2: '55 8765 4322' } };
     await P.evaluate(() => window.__nexoHandleBack()); await sleep(200);
 
     // G6 y G8
@@ -106,9 +106,9 @@ async function telefono(browser, on, est) {
 
     // G14: lo que el nativo necesita para contestar con la app cerrada
     const ult = async (f, ms) => { for (const t0 = Date.now(); Date.now() - t0 < (ms || 8000);) { const o = aj().filter(f).pop(); if (o) return o; await sleep(40); } return null; }, mas = (i) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1)).toISOString().slice(0, 7); }, meses = [-1, 0, 1, 2, 3].map(mas).join();
-    const b14 = await ult((o) => o.bases, 40000); ok('G14_bases', !!b14 && ['correo', 'numero'].every((c) => Object.keys(b14.bases[c]).join() === meses && new Set(Object.values(b14.bases[c])).size === 5 && Object.values(b14.bases[c]).every((x) => /^[0-9a-f]{64}$/.test(x))), b14 && b14.bases);
-    ok('G14_base_es_la_buena', !!b14 && b14.bases.correo[mas(0)] === Buffer.from(await (await require('./srcmod').importSrc('core/busca_datos.js')).buscaBase('correo', 'yo@gmail.com', mas(0) + '-01')).toString('hex')); ok('G14_nombre', !!b14 && b14.ficha.nombre === 'Yo' && Object.keys(b14.ficha).join() === 'nombre,fotos', b14 && b14.ficha);
-    ok('G14_no_se_apunta', !(await P.evaluate(() => /yo@gmail|5587654321|[0-9a-f]{64}/.test(localStorage.getItem('nexo_busca_bases') || '')))); let n14 = aj().length;
+    const b14 = await ult((o) => o.bases, 40000); ok('G14_bases', !!b14 && ['correo', 'numero', 'numero2'].every((c) => b14.bases[c] && Object.keys(b14.bases[c]).join() === meses && new Set(Object.values(b14.bases[c])).size === 5 && Object.values(b14.bases[c]).every((x) => /^[0-9a-f]{64}$/.test(x))), b14 && b14.bases);
+    ok('G14_base_es_la_buena', !!b14 && b14.bases.correo[mas(0)] === Buffer.from(await (await require('./srcmod').importSrc('core/busca_datos.js')).buscaBase('correo', 'yo@gmail.com', mas(0) + '-01')).toString('hex')); ok('G14_segundo', !!b14 && b14.bases.numero2[mas(0)] === Buffer.from(await (await require('./srcmod').importSrc('core/busca_datos.js')).buscaBase('numero', '+525587654322', mas(0) + '-01')).toString('hex')); ok('G14_nombre', !!b14 && b14.ficha.nombre === 'Yo' && Object.keys(b14.ficha).join() === 'nombre,fotos', b14 && b14.ficha);
+    ok('G14_no_se_apunta', !(await P.evaluate(() => /yo@gmail|558765432|[0-9a-f]{64}/.test(localStorage.getItem('nexo_busca_bases') || '')))); let n14 = aj().length;
     // Mi foto, por donde se pone: Perfil → «cambiar foto» (el recorte, ya hecho)
     await P.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); for (let i = 0; i < 1500; i++) { g.fillStyle = 'hsl(' + (i * 47 % 360) + ' 80% 50%)'; g.fillRect(i * 37 % 256, i * 91 % 256, 24, 24); } window.NEXO_makeAvatar = () => c.toDataURL('image/jpeg', 0.7); document.querySelector('#nexo-profile-btn').click(); });
     await hay(() => document.querySelector('#nexo-av-pick')); const [ch] = await Promise.all([P.waitForEvent('filechooser'), toca('#nexo-av-pick')]); await ch.setFiles({ name: 'yo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpg, 'base64') });
