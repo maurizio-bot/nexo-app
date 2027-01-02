@@ -14,24 +14,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app cerrada, te avisa cuando alguien acepta tu invitación.
-- La explicación del permiso de Bluetooth se queda hasta que contestes.
+- La búsqueda por número y correo (en prueba) ya funciona aunque algunos servidores no abran.
+- El registro para revisar fallas dice en qué paso va la búsqueda.
 </es-419>
 <it-IT>
-- Con l'app chiusa, ti avvisa quando qualcuno accetta il tuo invito.
-- La spiegazione del permesso Bluetooth resta finché non rispondi.
+- La ricerca per numero ed email (in prova) funziona anche se alcuni server non si aprono.
+- Il registro dei problemi mostra a che punto è la ricerca.
 </it-IT>
 <en-US>
-- With the app closed, it tells you when someone accepts your invitation.
-- The Bluetooth permission explanation stays until you answer.
+- Search by number and email (in testing) works even if some servers do not open.
+- The problem log now shows each step of the search.
 </en-US>
 <pt-BR>
-- Com o app fechado, avisa quando alguém aceita seu convite.
-- A explicação da permissão de Bluetooth fica até você responder.
+- A busca por número e e-mail (em teste) funciona mesmo se alguns servidores não abrirem.
+- O registro de problemas mostra em que passo está a busca.
 </pt-BR>
 <fr-FR>
-- App fermée, vous êtes prévenu quand quelqu'un accepte votre invitation.
-- L'explication de l'autorisation Bluetooth reste jusqu'à votre réponse.
+- La recherche par numéro et e-mail (en test) marche même si certains serveurs ne répondent pas.
+- Le journal des problèmes montre chaque étape de la recherche.
 </fr-FR>
 <!-- /APK -->
 

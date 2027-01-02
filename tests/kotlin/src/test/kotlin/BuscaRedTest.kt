@@ -139,4 +139,14 @@ class BuscaRedTest {
         assertEquals(BuscaRecibe.Salida.NO, como.first); assertNull(como.second); nunca.countDown()
     }
     private val listo = java.util.concurrent.CountDownLatch(1)
+    /** Un relé que no contesta mientras no se le diga. */
+    private class L(val s: S) : BuscaRed.Sock by s { var lista: ((Boolean) -> Unit)? = null; override fun conecta(lista: (Boolean) -> Unit) { this.lista = lista } }
+    @Test fun `R25 el que no abre deja su sitio al siguiente, y con los que hacen falta no abre mas`() {
+        val ls = ArrayList<L>(); urls = (1..9).map { "wss://r$it" }; val red = BuscaRed({ urls }, { u, t, c -> L(S(u, t, c)).also { ls.add(it) } }, { ms }, { el }, { f -> f(); true }, { _, _ -> true })
+        fun de(n: Int) = ls.last { it.s.url == "wss://r$n" }
+        red.escucha(listOf(oye(1))); assertEquals(listOf("wss://r1", "wss://r2", "wss://r3", "wss://r4"), ls.map { it.s.url }); de(3).lista!!(true); de(1).lista!!(false); red.mantiene(); assertEquals("wss://r5", ls.last().s.url, "uno no abrió: el siguiente, ya")
+        assertEquals(5_000L, red.falta()); el += 5_000; red.mantiene(); assertEquals(8, ls.size, "los que se quedan colgados también dejan sitio"); de(6).lista!!(true); de(7).lista!!(true); de(8).lista!!(true); assertEquals(4, red.cuantos())
+        red.mantiene(); assertTrue(listOf(2, 4, 5).all { de(it).s.cerrado }, "ya hay cuatro"); el += 1_000_000; red.mantiene(); assertEquals(8, ls.size); assertNull(red.falta())
+        de(3).s.cierra(); red.mantiene(); assertEquals(9, ls.size); assertTrue(ls.last().s.url != "wss://r3", ls.last().s.url)
+    }
 }

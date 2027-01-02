@@ -9,7 +9,7 @@ import org.json.JSONObject
  * por el de cada conexión. false = no cabe: volverá a llegar.
  */
 class BuscaRed(private val urls: () -> List<String>, private val abre: (String, (String) -> Unit, () -> Unit) -> Sock?, private val ms: () -> Long, private val el: () -> Long,
-               private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean, private val alAbrir: () -> Unit = {}, private val alCerrar: () -> Unit = {}) {
+               private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean, private val alAbrir: () -> Unit = {}, private val alCerrar: () -> Unit = {}, private val cuantas: Int = RELES) {
     /** Al crearla no toca la red: eso es [Sock.conecta]. */
     interface Sock { fun send(t: String): Boolean
         /** Y avisa cuando de verdad salió: con cola, el true solo dice que cabe. */
@@ -58,9 +58,15 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     /** Abre lo que falte y toque. Quien llama lo repite: aquí no hay reloj. */
     fun mantiene() {
         cuida()
-        val van = synchronized(candado) { if (parada || oye.isEmpty()) return; val q = urls().take(RELES)
-            rs.values.filter { it.url !in q }.forEach { r -> rs.remove(r.url); r.vez++; (r.s ?: r.va)?.close(); r.s = null; r.va = null }; sinNadie()
-            q.map { u -> rs.getOrPut(u) { R(u) } }.filter { it.s == null && it.va == null && el() >= it.luego }.map { r -> r.luego = el() + ABRE_MS; r.antes.clear(); Pair(r, ++r.vez) } }
+        // Dueño 2-01 (S24 y Vivo, mismo Wi-Fi): de los cuatro primeros de la lista solo abría uno, y se insistía en los otros tres teniendo más abajo dos que sí.
+        // El que no abre, o lleva más de 5 s abriendo, deja su sitio al siguiente; sigue probando a su hora
+        val sobran = ArrayList<Sock>()
+        val van = synchronized(candado) { if (parada || oye.isEmpty()) return; val q = urls(); val suelta = { r: R -> r.vez++; (r.s ?: r.va)?.let { sobran.add(it) }; r.s = null; r.va = null }
+            rs.values.filter { it.url !in q }.forEach { r -> rs.remove(r.url); suelta(r) }; val l = q.map { u -> rs.getOrPut(u) { R(u) } }
+            l.filter { it.s != null }.drop(cuantas).forEach { suelta(it); it.luego = el() }; if (l.count { it.s != null } == cuantas) l.filter { it.va != null }.forEach { suelta(it); it.luego = el() }; sinNadie()
+            val faltan = cuantas - l.count { it.s != null || (it.va != null && el() - it.vaAt < LENTO_MS) }
+            l.filter { it.s == null && it.va == null && el() >= it.luego }.sortedBy { it.fallos }.take(maxOf(0, faltan)).map { r -> r.luego = el() + ABRE_MS; r.antes.clear(); Pair(r, ++r.vez) } }
+        sobran.forEach { it.close() }
         for ((r, vez) in van) {
             val s = try { abre(r.url, { t -> if (synchronized(candado) { r.vez == vez && (r.s != null || r.antes.size >= 20 || !r.antes.add(t)) }) try { texto(r, t) } catch (_: Exception) {} }, { cerro(r, vez) }) } catch (_: Exception) { cerro(r, vez); null }
             if (s == null) continue // sin camino (aún no hay Tor) no es un fallo suyo
@@ -77,7 +83,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     /** Desde cuándo hay alguno abierto (elapsedRealtime); null = ninguno. */
     fun cuantos(): Int = abiertos().size
     /** Cuánto falta para el siguiente intento de abrir o de volver a pedir; null = nada pendiente. */
-    fun falta(): Long? = synchronized(candado) { rs.values.mapNotNull { r -> if (r.s != null) r.otra.takeIf { it != 0L } else if (r.va == null) r.luego else null }.minOrNull()?.let { it - el() } }
+    fun falta(): Long? = synchronized(candado) { val llena = rs.values.count { it.s != null || (it.va != null && el() - it.vaAt < LENTO_MS) } >= cuantas; rs.values.mapNotNull { r -> if (r.s != null) r.otra.takeIf { it != 0L } else if (r.va != null) (r.vaAt + LENTO_MS).takeIf { it > el() } else if (llena) null else r.luego }.minOrNull()?.let { it - el() } }
     fun conectado(): Long? = synchronized(candado) { desde }
     /** Para siempre: la cuenta se borró o la clase se apagó. */
     fun cierra() { synchronized(candado) { parada = true; oye = emptyList() }; suelta() }
@@ -171,7 +177,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         fun otra(lleva: Long): Long = if (lleva < 300_000L) 5_000L else (lleva / 5).coerceIn(60_000L, 900_000L)
         const val SUB = "nxb"; const val KIND = 1059; const val ESPERA_MS = 4000L
         private const val LARGO = 60_000; private const val COLA = 32; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val MAX_ESPERA_MS = 300_000L
-        private const val RELES = 4; private const val ABRE_MS = 20_000L; private const val CONECTA_MS = 45_000L; private const val VISTOS = 2000
+        const val RELES = 4; /** Quien busca: a todos los que pueda, mientras dura la búsqueda; el otro quizá solo abre unos pocos, y no los mismos. */ const val RELES_BUSCA = 8; private const val LENTO_MS = 5_000L; private const val ABRE_MS = 20_000L; private const val CONECTA_MS = 45_000L; private const val VISTOS = 2000
         private const val DIA_MS = 86_400_000L; private const val ATRAS_S = 3600L; private const val VIVE_S = 3 * 86_400L // regla del dueño: en el relé, 3 días
     }
 }

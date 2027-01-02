@@ -24,7 +24,7 @@ import javax.crypto.spec.SecretKeySpec
  * Pura, sin Android: el azar, la hora y las llaves entran por parámetro. Topes, repetidas y comprobar los certificados son de quien llama.
  */
 object BuscaFormato {
-    const val CLARO = 24576          // todos los mensajes miden lo mismo por dentro: largo (4) + texto + ceros
+    const val CLARO = 22528          // el evento entero queda por debajo de 32.768, lo que admite relay.primal.net (medido 2-01). Todos los mensajes miden lo mismo por dentro: largo (4) + texto + ceros
     private const val PUNTO = 65
     private const val PREGUNTA = 1 + 12 + CLARO + 16
     private const val RESPUESTA = 1 + PUNTO + 12 + CLARO + 16

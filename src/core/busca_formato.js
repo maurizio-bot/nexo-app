@@ -10,7 +10,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { p256 } from '@noble/curves/nist.js';
 
-export var CLARO = 24576, CERRADO = 32896 /* un mensaje cerrado a una llave, en base64 */, NOMBRE_MAX = 120, FOTO_MAX = 8192;
+export var CLARO = 22528 /* el evento entero, por debajo de 32.768: más que eso, relay.primal.net no lo quiere (medido 2-01) */, CERRADO = 30164 /* un mensaje cerrado a una llave, en base64 */, NOMBRE_MAX = 120, FOTO_MAX = 8192;
 var CERT_MAX = 10, JWT_MAX = 4096, CM_MAX = 320, NM_MAX = 64, TARDE_S = 3 * 86400, PRONTO_S = 600;
 var N_K1 = BigInt('0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141'); // orden de secp256k1 (los buzones)
 var N_R1 = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'); // orden de P-256 (las llaves)

@@ -1,6 +1,6 @@
 // De aquí sale tests/vectores/busca_formato.json: los ejemplos comunes de los cuatro mensajes de buscar a alguien (src/core/busca_formato.js y
 // su gemelo nativo). Está hecho APARTE, con node:crypto y sin mirar el código de la app: si uno y otro dan lo mismo, los dos siguen el formato.
-// Los mensajes cerrados miden 33 KB: se guarda su resumen (con las mismas llaves, IV y claro, el gemelo tiene que dar el mismo).
+// Los mensajes cerrados miden 30 KB: se guarda su resumen (con las mismas llaves, IV y claro, el gemelo tiene que dar el mismo).
 // Tras cambiar algo:  node tests/vectores/busca_formato.gen.cjs   (reescribe el JSON; buscaformato.js falla si no dicen lo mismo). Si cambia
 // algo de lo firmado, dice qué firma nueva hay que poner en FIRMAS (ECDSA lleva azar: por eso están escritas).
 'use strict';
@@ -15,7 +15,7 @@ const LV = (...l) => Buffer.concat(l.flatMap((x) => { const b = Buffer.isBuffer(
 const semilla = (t, n) => sha('ejemplo ' + t).subarray(0, n || 32);
 const pub = (sk, curva) => { const e = c.createECDH(curva || 'prime256v1'); e.setPrivateKey(sk); return e.getPublicKey(null, 'uncompressed'); };
 const buz = (sk) => pub(sk, 'secp256k1').subarray(1, 33);
-const relleno = (t) => { const o = Buffer.alloc(24576), b = Buffer.from(t, 'utf8'); o.writeUInt32BE(b.length); b.copy(o, 4); return o; };
+const relleno = (t) => { const o = Buffer.alloc(22528), b = Buffer.from(t, 'utf8'); o.writeUInt32BE(b.length); b.copy(o, 4); return o; };
 const aes = (k, iv, aad, d) => { const x = c.createCipheriv('aes-256-gcm', k, iv); x.setAAD(aad); return Buffer.concat([x.update(d), x.final(), x.getAuthTag()]); };
 const cierra = (nom, claro, sal, bz, pkD, skE, iv) => {
   const e = c.createECDH('prime256v1'); e.setPrivateKey(skE);

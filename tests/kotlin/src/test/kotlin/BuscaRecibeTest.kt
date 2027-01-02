@@ -27,7 +27,7 @@ class BuscaRecibeTest : FabricaChip() {
         if (cert != null) t = t.substringBefore("\"cert\":") + "\"cert\":[" + cert(MessageDigest.getInstance("SHA-256").digest(BuscaFormato.lv("nexo-bq-1", BuscaFormato.etiqueta(clase, BASE, dia).second, dia, rid, ts, un(claro.getString("pkR")), un(buz)))).joinToString(",") { "\"" + a64(it) + "\"" } + "]}"
         val texto = t.toByteArray()
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(BuscaFormato.llave(clase, BASE), "AES"), GCMParameterSpec(128, sha("iv $iv").copyOf(12))); updateAAD(BuscaFormato.lv("nexo-bq-1", BuscaFormato.etiqueta(clase, BASE, dia).second, dia)) }
-        return a64(byteArrayOf(1) + sha("iv $iv").copyOf(12) + c.doFinal(ByteBuffer.allocate(24576).putInt(texto.size).put(texto).array()))
+        return a64(byteArrayOf(1) + sha("iv $iv").copyOf(12) + c.doFinal(ByteBuffer.allocate(22528).putInt(texto.size).put(texto).array()))
     }
 
     // ----- el teléfono de mentira -----

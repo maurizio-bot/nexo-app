@@ -20,7 +20,7 @@ class BuscaFormatoTest {
 
     /** Cierra un texto cualquiera con la llave buena: así se prueba lo que se mira dentro. */
     private fun cierra(texto: ByteArray, dia: String = q.getString("dia"), toca: (ByteArray) -> Unit = {}, version: Byte = 1): String {
-        val claro = ByteBuffer.allocate(24576).putInt(texto.size).put(texto).array().also(toca)
+        val claro = ByteBuffer.allocate(22528).putInt(texto.size).put(texto).array().also(toca)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(q.b("llave"), "AES"), GCMParameterSpec(128, q.b("iv"))); updateAAD(BuscaFormato.lv("nexo-bq-1", q.b("etiqueta"), dia)) }
         return a64(byteArrayOf(version) + q.b("iv") + c.doFinal(claro))
     }
@@ -49,13 +49,13 @@ class BuscaFormatoTest {
     }
 
     @Test fun conAlgoCambiadoNoSeAbre() {
-        for (i in listOf(0, 1, 13, 20000, 24604)) assertNull(abre(a64(un(buena).also { it[i] = (it[i].toInt() xor 1).toByte() })), "byte $i")
+        for (i in listOf(0, 1, 13, 20000, 22556)) assertNull(abre(a64(un(buena).also { it[i] = (it[i].toInt() xor 1).toByte() })), "byte $i")
         assertNull(abre(cierra(q.getString("claro").toByteArray(), version = 2)), "otra versión")
         assertNull(abre(buena, llave = q.b("etiqueta"))); assertNull(abre(buena, etiqueta = q.b("llave"))); assertNull(abre(buena, llave = ByteArray(5)))
         for (d in listOf("2026-12-30", "2026-02-30", "", "2026-12-29\n", "+2026-12-29")) assertNull(abre(buena, dia = d), d)
         for (x in listOf("", "AAAA", buena.dropLast(4), buena + "AAAA", " " + buena.dropLast(1), "\n" + buena.dropLast(1), "*".repeat(buena.length), "ñ".repeat(buena.length))) assertNull(abre(x))
         val t = q.getString("claro").toByteArray()
-        for (toca in listOf<(ByteArray) -> Unit>({ it[24575] = 1 }, { it[t.size + 4] = 1 }, { it[0] = 0x7f }, { it[0] = -1 }, { it[2] = 0x7f })) assertNull(abre(cierra(t, toca = toca)))
+        for (toca in listOf<(ByteArray) -> Unit>({ it[22527] = 1 }, { it[t.size + 4] = 1 }, { it[0] = 0x7f }, { it[0] = -1 }, { it[2] = 0x7f })) assertNull(abre(cierra(t, toca = toca)))
     }
 
     @Test fun laHoraYElDia() {
@@ -111,7 +111,7 @@ class BuscaFormatoTest {
         // Lo que mide sin el nombre y con un certificado vacío; de ahí a [largo], letras del nombre (0 a 3) y un certificado de grupos de 4
         val fijo = c.substringBefore("\"cert\":").toByteArray().size - BuscaFormato.comillas(JSONObject(c).getString("nombre")).toByteArray().size + "\"\"\"cert\":[\"\"]}".length
         fun va(largo: Int) = BuscaFormato.cierraRespuesta(respuesta(c, nombre = "a".repeat((largo - fijo) % 4)), listOf(ByteArray((largo - fijo) / 4 * 3)), pkR, buzR, x.b("e"), x.b("iv"))
-        assertNotNull(va(24572), "justo"); assertNotNull(va(24571)); assertNull(va(24573), "uno de más")
+        assertNotNull(va(22524), "justo"); assertNotNull(va(22523)); assertNull(va(22525), "uno de más")
     }
 
     @Test fun conMedidasQueNoSonNoSeCierra() {
@@ -149,11 +149,11 @@ class BuscaFormatoTest {
         fun mac(k: ByteArray, d: ByteArray) = javax.crypto.Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(k, "HmacSHA256")); doFinal(d) }
         val k = mac(mac(MessageDigest.getInstance("SHA-256").digest(m.b("rid")), z), BuscaFormato.lv("nexo-br-1", buzR, pkR, pkE) + 1)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, x.b("iv"))); updateAAD(BuscaFormato.lv("nexo-br-1", buzR, pkE)) }
-        return a64(byteArrayOf(1) + pkE + x.b("iv") + c.doFinal(ByteBuffer.allocate(24576).putInt(t.size).put(t).array()))
+        return a64(byteArrayOf(1) + pkE + x.b("iv") + c.doFinal(ByteBuffer.allocate(22528).putInt(t.size).put(t).array()))
     }
     @Test fun laRespuestaTocadaODeOtraBusquedaNoSeAbre() {
         val t = v.getJSONObject("respuesta").getString("claro"); val c = cierraR(t.toByteArray()); assertNotNull(abreR(c)); val otro = ByteArray(32) { 7 }
-        for (i in listOf(0, 1, 40, 66, 78, 20000, 24669)) assertNull(abreR(a64(un(c).also { it[i] = (it[i].toInt() xor 1).toByte() })), "byte $i")
+        for (i in listOf(0, 1, 40, 66, 78, 20000, 22621)) assertNull(abreR(a64(un(c).also { it[i] = (it[i].toInt() xor 1).toByte() })), "byte $i")
         assertNull(abreR(c, rid = ByteArray(16)), "otra búsqueda"); assertNull(abreR(c, sk = otro)); assertNull(abreR(c, buz = otro)); assertNull(abreR(c, sk = ByteArray(32)), "llave que no vale")
         assertNotEquals(a64(abreR(c)!!.reto), a64(abreR(c, et = otro)!!.reto), "el reto ata la etiqueta")
         for (x in listOf("", "AAAA", c.dropLast(4), c + "AAAA", "*".repeat(c.length))) assertNull(abreR(x))

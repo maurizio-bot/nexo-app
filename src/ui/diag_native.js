@@ -49,7 +49,9 @@ export function nativeDiagText(log) {
   var alm = antes.filter(function(l) { return /\[ALMACEN\]/.test(l); }).slice(-NAT_ALM_MAX);
   // F-248 (S24 28-12: cuatro enlaces caídos con la app detrás y ni una línea que dijera por qué): los últimos cortes Bluetooth con su motivo
   var cortes = antes.filter(function(l) { return /\[LINK\] Enlace |\[GATT_(CLIENT_CB|SERVER)\].* newState=0/.test(l); }).slice(-NAT_CORTE_MAX);
-  var old = antes.filter(function(l) { return clave.indexOf(l) >= 0 || alm.indexOf(l) >= 0 || cortes.indexOf(l) >= 0; });
+  // F-165 (2-01): los pasos de la búsqueda quedaban fuera, tapados por el Bluetooth
+  var busca = antes.filter(function(l) { return /\] búsquedas/.test(l); }).slice(-30); // i18n-ok: diagnóstico
+  var old = antes.filter(function(l) { return busca.indexOf(l) >= 0 || clave.indexOf(l) >= 0 || alm.indexOf(l) >= 0 || cortes.indexOf(l) >= 0; });
   return '\n===== REGISTRO NATIVO (segundo plano / app cerrada) =====\n' +
     head +
     (old.length ? '--- antes: solo despertares, arranques, red, mensajes y cortes Bluetooth ---\n' + old.join('\n') + '\n--- últimas líneas ---\n' : '') + // i18n-ok: diagnóstico

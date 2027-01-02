@@ -136,7 +136,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         val hace = c in faltan && synchronized(redes) { c !in redes }
         if (!hace) pon(SOLO + c, emptyList()) { _, _ -> true } else if (synchronized(redes) { SOLO + c !in redes }) NetBg.randomSk().let { sk -> pon(SOLO + c, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk))) { _, _ -> true } } } }
     private fun pon(k: String, oye: List<BuscaRed.Oye>, llega: (String, String) -> Boolean) {
-        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, { mia.abrio(); trato.abrio(); mira() }, ::mira) } }
+        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, { mia.abrio(); trato.abrio(); mira() }, ::mira, if (k.startsWith(MIAS)) BuscaRed.RELES_BUSCA else BuscaRed.RELES) } }
         if (oye.isEmpty()) r?.cierra() else r?.escucha(oye)
     }
     private fun respondio(rid: String, contenido: String): Boolean { val x = mia.llega(Secp256k1.unhex(rid), contenido, tel.hora()); tel.traza("búsquedas: llegó una respuesta: ${x.como}"); if (x.como == BuscaMia.ENCONTRADA) tel.cambio(); return x.como != BuscaMia.LUEGO }
